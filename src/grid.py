@@ -14,8 +14,8 @@ WATT = {"lampe": 80, "moteur": 1500, "conv": 750, "radiateur": 2000, "mse": 3}
 GRID_OBJ = ["elec.load", "elec.heat", "elec.cal", "elec.kva", "elec.src", "elec.tr", "elec.cause", "elec.amp", "elec.pct", "elec.hpos"]
 SNEAK = "elec:sneak"
 
-js("data/elec/predicate/sneak.json", {"condition": "minecraft:entity_properties", "entity": "this",
-                                     "predicate": {"flags": {"is_sneaking": True}}})
+js("data/elec/predicate/sneak.json", {"type": "minecraft:entity_properties", "entity": "this",
+                                     "predicate": {"minecraft:flags": {"is_sneaking": True}}})
 
 # ---- initialisation / migration of old boards
 fn("grid/init",
