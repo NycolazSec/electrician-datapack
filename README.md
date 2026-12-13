@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
-  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
+  <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
   &nbsp;·&nbsp; <a href="#installation">Installation</a>
   &nbsp;·&nbsp; <a href="#quick-start">Quick start</a>
   &nbsp;·&nbsp; <a href="README.fr.md">Français</a>
@@ -83,8 +83,8 @@ test for absence of voltage with the tester, then remove. At MV / HV: open the d
 
 ## Installation
 
-1. Download both zips: [datapack](https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_DP.zip)
-   and [resource pack](https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip)
+1. Download both zips: [datapack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip)
+   and [resource pack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip)
    (folder [`dist/`](dist)).
 2. Put `ElectricienRealiste_DP.zip` in `saves/<your world>/datapacks/` (or `world/datapacks/` on a server),
    then run `/reload`.
@@ -111,13 +111,12 @@ inventories keep the name they were given with.
 The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
-resource-pack=https://github.com/NycolazSec/electrician-datapack/releases/download/v1.1.0/ElectricienRealiste_RP.zip
+resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
 resource-pack-sha1=935a225d4b3419b577865c5073a02e7fd94cd2d1
 require-resource-pack=true
 ```
 
-This is the v1.1.0 release; each [release](https://github.com/NycolazSec/electrician-datapack/releases) gives its own link and SHA-1.
-`./build.sh` prints the SHA-1 of a pack you build yourself.
+The SHA-1 matches the current resource pack in `dist/`; `./build.sh` prints it on every build.
 Players without operator rights can use everything: the menus go through `/trigger`.
 
 ## Quick start

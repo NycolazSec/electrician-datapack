@@ -11,8 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
-  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
+  <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
   &nbsp;·&nbsp; <a href="#installation">Installation</a>
   &nbsp;·&nbsp; <a href="#mise-en-service-rapide">Mise en service</a>
   &nbsp;·&nbsp; <a href="#construire-depuis-les-sources">Sources</a>
@@ -86,7 +86,7 @@ vérifier l'absence de tension à la VAT, puis démonter. En HTA / HTB : ouvrir 
 
 ## Installation
 
-1. Télécharge les deux zips : [datapack](https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_DP.zip) et [resource pack](https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip) (dossier [`dist/`](dist)).
+1. Télécharge les deux zips : [datapack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip) et [resource pack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip) (dossier [`dist/`](dist)).
 2. `ElectricienRealiste_DP.zip` va dans `saves/<ton monde>/datapacks/` (ou `world/datapacks/` sur un serveur),
    puis `/reload`.
 3. `ElectricienRealiste_RP.zip` est le resource pack : il est **indispensable**, car il contient les modèles 3D
@@ -113,13 +113,12 @@ les objets déjà dans les inventaires gardent le nom qu'ils avaient en étant d
 Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.properties` :
 
 ```properties
-resource-pack=https://github.com/NycolazSec/electrician-datapack/releases/download/v1.1.0/ElectricienRealiste_RP.zip
+resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
 resource-pack-sha1=935a225d4b3419b577865c5073a02e7fd94cd2d1
 require-resource-pack=true
 ```
 
-C'est la version v1.1.0 ; chaque [release](https://github.com/NycolazSec/electrician-datapack/releases) donne son lien et son SHA-1.
-`./build.sh` affiche le SHA-1 d'un pack que vous générez vous-même.
+Le SHA-1 correspond au resource pack actuel de `dist/` ; `./build.sh` l'affiche à chaque génération.
 Les joueurs sans droits d'opérateur peuvent tout utiliser : les fenêtres passent par `/trigger`.
 
 ## Mise en service rapide
