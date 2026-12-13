@@ -11,7 +11,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest"><b>⬇ Télécharger la dernière version</b></a>
+  <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
   &nbsp;·&nbsp; <a href="#installation">Installation</a>
   &nbsp;·&nbsp; <a href="#mise-en-service-rapide">Mise en service</a>
   &nbsp;·&nbsp; <a href="#construire-depuis-les-sources">Sources</a>
@@ -81,8 +82,7 @@ vérifier l'absence de tension à la VAT, puis démonter. En HTA / HTB : ouvrir 
 
 ## Installation
 
-1. Télécharge les deux zips de la [dernière version](https://github.com/NycolazSec/electrician-datapack/releases/latest)
-   (ils sont aussi dans [`dist/`](dist)).
+1. Télécharge les deux zips : [datapack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip) et [resource pack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip) (dossier [`dist/`](dist)).
 2. `ElectricienRealiste_DP.zip` va dans `saves/<ton monde>/datapacks/` (ou `world/datapacks/` sur un serveur),
    puis `/reload`.
 3. `ElectricienRealiste_RP.zip` est le resource pack : il est **indispensable**, car il contient les modèles 3D
@@ -95,11 +95,12 @@ vérifier l'absence de tension à la VAT, puis démonter. En HTA / HTB : ouvrir 
 Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.properties` :
 
 ```properties
-resource-pack=https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip
-resource-pack-sha1=<SHA-1 indiqué dans la release>
+resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
+resource-pack-sha1=0f6325846071ffcd10cce8ce4567a0cfd42236da
 require-resource-pack=true
 ```
 
+Le SHA-1 correspond au resource pack actuel de `dist/` ; `./build.sh` l'affiche à chaque génération.
 Les joueurs sans droits d'opérateur peuvent tout utiliser : les fenêtres passent par `/trigger`.
 
 ## Mise en service rapide
