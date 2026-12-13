@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
-"""Mini-interpréteur mcfunction (sous-ensemble) pour tester le moteur ladder et le rendu du datapack généré."""
+"""Mini mcfunction interpreter (subset) to test the ladder engine and the rendering of the generated datapack.
+ELEC_LANG=en runs the English side."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
@@ -21,6 +22,8 @@ class VM:
         self.scores = {}          # (holder, obj) -> int
         self.storage = {}         # "elec:tok" -> dict
         self.cache = {}
+        if os.environ.get("ELEC_LANG") == "en":   # English side of the datapack
+            self.scores[("#lang", "elec")] = 1
 
     # ---------------- scores
     def gs(self, holder, obj, ctx):
@@ -95,7 +98,7 @@ class VM:
             return ctx.nbt
         return self.storage.setdefault(target, {})
 
-    # ---------------- exécution
+    # ---------------- execution
     def run_function(self, name, ctx, args=None):
         path = os.path.join(ROOT, name.split(":")[1] + ".mcfunction")
         lines = open(path, encoding="utf-8").read().split("\n")
@@ -231,14 +234,14 @@ class VM:
         if m:
             v = self.gs(m.group(1), m.group(2), ctx)
             if v is None:
-                raise RuntimeError("score absent " + line)
+                raise RuntimeError("missing score " + line)
             return v
         m = re.match(r"scoreboard players operation (\S+) (\S+) (\S+) (\S+) (\S+)$", line)
         if m:
             a = self.gs(m.group(1), m.group(2), ctx) or 0
             b = self.gs(m.group(4), m.group(5), ctx)
             if b is None:
-                raise RuntimeError("score source absent " + line)
+                raise RuntimeError("missing source score " + line)
             op = m.group(3)
             if op == "=":
                 a = b
@@ -337,42 +340,42 @@ if __name__ == "__main__":
 
     def check(cond, msg):
         global fails
-        print(("  OK  " if cond else "  ÉCHEC ") + msg)
+        print(("  OK  " if cond else "  FAIL  ") + msg)
         if not cond:
             fails += 1
 
-    print("Ex1 marche/arrêt auto-maintien")
+    print("Ex1 start/stop self-holding")
     plc = new_plc(EXAMPLES[0][2])
     I(vm, plc, 1, 1); I(vm, plc, 2, 1)
     scan(plc, 2)
-    check(Q(plc, 0) == 0 and Q(plc, 2) == 1, "repos : moteur arrêté, voyant rouge")
+    check(Q(plc, 0) == 0 and Q(plc, 2) == 1, "at rest: motor stopped, red light")
     I(vm, plc, 0, 1); scan(plc, 3); I(vm, plc, 0, 0); scan(plc, 5)
-    check(Q(plc, 0) == 1 and Q(plc, 1) == 1 and Q(plc, 2) == 0, "impulsion marche : auto-maintien")
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 1 and Q(plc, 2) == 0, "start pulse: self-holding")
     I(vm, plc, 1, 0); scan(plc, 2); I(vm, plc, 1, 1); scan(plc, 3)
-    check(Q(plc, 0) == 0, "arrêt (NF ouvert) : moteur arrêté et reste arrêté")
+    check(Q(plc, 0) == 0, "stop (NC open): motor stops and stays stopped")
     I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); I(vm, plc, 2, 0); scan(plc, 2)
-    check(Q(plc, 0) == 0, "arrêt d'urgence coupe")
+    check(Q(plc, 0) == 0, "emergency stop cuts")
 
-    print("Ex2 inverseur")
+    print("Ex2 forward/reverse")
     plc = new_plc(EXAMPLES[1][2])
     I(vm, plc, 1, 1); I(vm, plc, 2, 1)
     I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 2)
-    check(Q(plc, 0) == 1 and Q(plc, 1) == 0, "marche avant")
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 0, "forward")
     I(vm, plc, 3, 1); scan(plc, 3); I(vm, plc, 3, 0)
-    check(Q(plc, 0) == 1 and Q(plc, 1) == 0, "verrouillage : arrière refusé tant que avant")
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 0, "interlock: reverse refused while forward")
     I(vm, plc, 1, 0); scan(plc, 2); I(vm, plc, 1, 1)
     I(vm, plc, 3, 1); scan(plc, 2); I(vm, plc, 3, 0); scan(plc, 2)
-    check(Q(plc, 0) == 0 and Q(plc, 1) == 1, "après arrêt : marche arrière")
+    check(Q(plc, 0) == 0 and Q(plc, 1) == 1, "after stop: reverse")
 
-    print("Ex3 étoile-triangle")
+    print("Ex3 star-delta")
     plc = new_plc(EXAMPLES[2][2])
     I(vm, plc, 1, 1); I(vm, plc, 2, 1)
     I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 10)
-    check(Q(plc, 0) == 1 and Q(plc, 1) == 1 and Q(plc, 2) == 0, "étoile pendant la tempo")
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 1 and Q(plc, 2) == 0, "star during the timer")
     scan(plc, 100)
-    check(Q(plc, 0) == 1 and Q(plc, 1) == 0 and Q(plc, 2) == 1, "triangle après 5 s")
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 0 and Q(plc, 2) == 1, "delta after 5 s")
 
-    print("Ex4 clignoteur")
+    print("Ex4 flasher")
     plc = new_plc(EXAMPLES[3][2])
     I(vm, plc, 4, 1)
     seq = []
@@ -381,51 +384,51 @@ if __name__ == "__main__":
         seq.append(Q(plc, 0))
     trans = sum(1 for a, b in zip(seq, seq[1:]) if a != b)
     on = sum(seq)
-    check(trans >= 6 and 30 <= on <= 50, f"clignote ({trans} transitions, {on}/80 ticks à 1)")
+    check(trans >= 6 and 30 <= on <= 50, f"flashing ({trans} transitions, {on}/80 ticks at 1)")
 
-    print("Ex5 minuterie (S/R)")
+    print("Ex5 stairwell timer (S/R)")
     plc = new_plc(EXAMPLES[4][2])
     I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 10)
-    check(Q(plc, 0) == 1, "lumière allumée")
+    check(Q(plc, 0) == 1, "light on")
     scan(plc, 600)
-    check(Q(plc, 0) == 0, "éteinte après 30 s")
+    check(Q(plc, 0) == 0, "off after 30 s")
 
-    print("Ex6 convoyeur + compteur")
+    print("Ex6 conveyor + counter")
     plc = new_plc(EXAMPLES[5][2])
     I(vm, plc, 1, 1)
     I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 2)
-    check(Q(plc, 0) == 1, "convoyeur en marche")
+    check(Q(plc, 0) == 1, "conveyor running")
     for k in range(5):
         I(vm, plc, 4, 1); scan(plc, 3); I(vm, plc, 4, 0); scan(plc, 3)
-    check(Q(plc, 0) == 0 and Q(plc, 1) == 1, "5 pièces : convoyeur arrêté, voyant lot complet")
+    check(Q(plc, 0) == 0 and Q(plc, 1) == 1, "5 parts: conveyor stopped, batch-complete light")
     I(vm, plc, 3, 1); scan(plc, 2); I(vm, plc, 3, 0); scan(plc, 2)
-    check(Q(plc, 1) == 0 and Q(plc, 0) == 1, "RAZ compteur : redémarre")
+    check(Q(plc, 1) == 0 and Q(plc, 0) == 1, "counter reset: restarts")
 
-    print("Ex7 télérupteur va-et-vient")
+    print("Ex7 impulse relay two-way")
     plc = new_plc(EXAMPLES[6][2])
     scan(plc, 2)
-    check(Q(plc, 0) == 0, "repos : éteint")
+    check(Q(plc, 0) == 0, "at rest: off")
     I(vm, plc, 0, 1); scan(plc, 4); I(vm, plc, 0, 0); scan(plc, 4)
-    check(Q(plc, 0) == 1, "impulsion I1 : allumé")
+    check(Q(plc, 0) == 1, "I1 pulse: on")
     I(vm, plc, 1, 1); scan(plc, 4); I(vm, plc, 1, 0); scan(plc, 4)
-    check(Q(plc, 0) == 0, "impulsion I2 (autre bout) : éteint")
+    check(Q(plc, 0) == 0, "I2 pulse (other end): off")
     I(vm, plc, 1, 1); scan(plc, 30)
-    check(Q(plc, 0) == 1, "appui maintenu : bascule une seule fois")
+    check(Q(plc, 0) == 1, "held press: toggles only once")
 
-    print("Liaisons automatiques de la dérivation")
+    print("Automatic branch links")
     import copy
     pc = Ent({"net": 1, "p": copy.deepcopy(vm.storage["elec:tok"]["empty"])})
     pc.nbt["data"]["p"]["r0"]["b3"] = {"t": 2, "k": 1, "n": 0}
     vm.storage.setdefault("elec:ui", {})["s"] = {"r": 0}
     vm.run_function("elec:ui/autolink", pc, {"r": 0})
     r0 = pc.nbt["data"]["p"]["r0"]
-    check([r0[f"l{i}"] for i in range(6)] == [0, 0, 1, 1, 0, 0], "contact seul en colonne 3 -> liaisons 2 et 3")
+    check([r0[f"l{i}"] for i in range(6)] == [0, 0, 1, 1, 0, 0], "single contact in column 3 -> links 2 and 3")
     pc.nbt["data"]["p"]["r0"]["b4"] = {"t": 1, "k": 0, "n": 0}
     pc.nbt["data"]["p"]["r0"]["b5"] = {"t": 2, "k": 0, "n": 4}
     vm.run_function("elec:ui/autolink", pc, {"r": 0})
-    check([r0[f"l{i}"] for i in range(6)] == [0, 0, 1, 0, 0, 1], "groupe colonnes 3-5 -> liaisons 2 et 5")
+    check([r0[f"l{i}"] for i in range(6)] == [0, 0, 1, 0, 0, 1], "group in columns 3-5 -> links 2 and 5")
 
-    print("Rendu écran (ex1 en ligne)")
+    print("Screen rendering (ex1 online)")
     plc = new_plc(EXAMPLES[0][2])
     I(vm, plc, 1, 1); I(vm, plc, 2, 1); I(vm, plc, 0, 1); scan(plc, 3)
     vm.ss("#live", "elec", 1, plc)
@@ -435,18 +438,18 @@ if __name__ == "__main__":
     print(render_ansi(vm.storage["elec:scr"]["out"]))
     with open(BUILD + "/rendu_ex1.json", "w") as f:
         json.dump(vm.storage["elec:scr"]["out"], f, ensure_ascii=False)
-    print("Rendu (ex3 étoile-triangle hors ligne)")
+    print("Rendering (ex3 star-delta offline)")
     plc = new_plc(EXAMPLES[2][2])
     vm.ss("#live", "elec", 0, plc)
     vm.storage["elec:scr"] = {"out": [{"text": ""}]}
     vm.run_function("elec:scr/rungs", plc)
     print(render_plain(vm.storage["elec:scr"]["out"]))
     widths = {len(l) for l in render_plain(vm.storage["elec:scr"]["out"]).split("\n") if l}
-    print("largeurs de ligne :", widths)
+    print("line widths:", widths)
 
-    print("Décodage UI (digits)")
+    print("UI decoding (digits)")
     vm.ss("#val", "elec", 1314, None)
     vm.run_function("elec:ui/digits", None)
     check([vm.gs(f"#d{i}", "elec", None) for i in range(4)] == [4, 1, 3, 1], "1314 -> d0..d3")
-    print("échecs :", fails)
+    print("failures:", fails)
     sys.exit(1 if fails else 0)

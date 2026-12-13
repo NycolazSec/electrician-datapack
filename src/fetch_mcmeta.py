@@ -1,4 +1,4 @@
-"""Télécharge l'arbre de commandes et les registres officiels (projet misode/mcmeta) dans ref/ pour validate.py."""
+"""Downloads the official command tree and registries (misode/mcmeta project) into ref/ for validate.py."""
 import os, urllib.request
 from paths import REF
 

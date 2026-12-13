@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Géométrie partagée : types d'appareils, modèles 3D (resource pack) et pièces animées (datapack).
-Coordonnées locales en blocs, origine au centre du bloc, face avant = +Z local.
-Appareils muraux : dos contre z = -0.5. Appareils posés : sol à y = -0.5."""
+"""Shared geometry: device types, 3D models (resource pack) and animated parts (datapack).
+Local coordinates in blocks, origin at the centre of the block, front face = local +Z.
+Wall devices: back against z = -0.5. Standing devices: floor at y = -0.5.
+Device ids and texture names are French (api = PLC, coffret = board, ...)."""
 
 # ---------------------------------------------------------------- types
-# cat : plc | pc | cof | in | out      mount : wall | stand
-# solid : bloc réel posé à l'emplacement (collision) ou None
-# volt : tag de tension (v24 / v230 / v400 / None)
+# cat: plc | pc | cof | in | out      mount: wall | stand
+# solid: real block placed at the position (collision) or None
+# volt: voltage tag (v24 / v230 / v400 / None)
 TYPES = {
     "api":     dict(name="Automate programmable (API)", color="aqua",   cat="plc", mount="wall",  solid="minecraft:barrier", volt="v230",
                     lore=["8 entrées %I0.0–%I0.7 · 8 sorties %Q0.0–%Q0.7", "Alimentation 230 V~ / E-S 24 V⎓", "Clic droit : RUN / STOP"]),
@@ -64,18 +65,18 @@ TOOLS = {
 def C(cx, cy, cz, sx, sy, sz):
     return ((cx, cy, cz), (sx, sy, sz))
 
-# Élément de modèle : (centre, taille, textures)
-# textures : str (toutes faces) ou dict {front, back, px, nx, up, down, all} ; valeur "tex" ou ("tex", "full")
+# Model element: (centre, size, textures)
+# textures: str (every face) or dict {front, back, px, nx, up, down, all}; value "tex" or ("tex", "full")
 def E(c, s, tex, **kw):
     d = dict(c=c, s=s, tex=tex)
     d.update(kw)
     return d
 
-# ---------------------------------------------------------------- modèles 3D (statiques)
+# ---------------------------------------------------------------- 3D models (static)
 MODELS = {}
 
 MODELS["api"] = [
-    E((0, 0, -0.49), (0.96, 0.14, 0.02), "metal"),                                   # rail DIN
+    E((0, 0, -0.49), (0.96, 0.14, 0.02), "metal"),                                   # DIN rail
     E((0, 0, -0.355), (0.84, 0.6, 0.27), {"all": "gris", "front": "gris", "up": "aeration", "down": "aeration"}),
     E((0, 0.24, -0.205), (0.80, 0.08, 0.03), {"all": "vert", "front": ("bornier", "full")}),
     E((0, -0.24, -0.205), (0.80, 0.08, 0.03), {"all": "vert", "front": ("bornier", "full")}),
@@ -84,12 +85,12 @@ MODELS["api"] = [
     E((-0.25, -0.09, -0.217), (0.14, 0.07, 0.01), {"all": "noir", "front": ("port_rj45", "full")}),
 ]
 MODELS["pc"] = [
-    E((-0.08, -0.485, -0.14), (0.32, 0.03, 0.20), "noir"),                           # pied
-    E((-0.08, -0.36, -0.19), (0.08, 0.22, 0.04), "noir"),                            # colonne
-    E((-0.08, -0.02, -0.15), (0.72, 0.46, 0.05), "noir"),                            # cadre écran
+    E((-0.08, -0.485, -0.14), (0.32, 0.03, 0.20), "noir"),                           # foot
+    E((-0.08, -0.36, -0.19), (0.08, 0.22, 0.04), "noir"),                            # column
+    E((-0.08, -0.02, -0.15), (0.72, 0.46, 0.05), "noir"),                            # screen frame
     E((-0.08, -0.015, -0.123), (0.66, 0.40, 0.005), {"all": "noir", "front": ("ecran", "full")}),
     E((-0.10, -0.49, 0.17), (0.52, 0.02, 0.18), {"all": "gris_fonce", "up": ("clavier", "full")}),
-    E((0.24, -0.49, 0.19), (0.06, 0.02, 0.10), "noir"),                              # souris
+    E((0.24, -0.49, 0.19), (0.06, 0.02, 0.10), "noir"),                              # mouse
     E((0.38, -0.25, -0.06), (0.20, 0.50, 0.46), {"all": "noir_mat", "front": ("tour", "full")}),
 ]
 MODELS["coffret"] = [
@@ -123,7 +124,7 @@ MODELS["au"] = [
     E((0, -0.16, -0.279), (0.24, 0.07, 0.005), {"all": "blanc", "front": ("etiquette", "full")}),
 ]
 MODELS["cap"] = [
-    E((0, 0, -0.48), (0.30, 0.30, 0.04), "metal"),                                   # équerre
+    E((0, 0, -0.48), (0.30, 0.30, 0.04), "metal"),                                   # bracket
     E((0, 0, -0.27), (0.14, 0.14, 0.40), {"all": "filetage", "front": ("capteur_face", "full")}),
     E((0, 0, -0.40), (0.20, 0.20, 0.04), "metal_fonce"),
     E((0, 0, -0.13), (0.20, 0.20, 0.04), "metal_fonce"),
@@ -160,7 +161,7 @@ MODELS["conv"] = [
     E((-0.475, -0.215, 0), (0.06, 0.57, 1.0), {"all": "alu", "up": "alu"}),
     E((0, 0.004, 0), (0.89, 0.008, 1.0), {"all": "caoutchouc", "up": ("bande", "full")}),
 ]
-# modèles « icône » des modules redstone (les blocs posés sont des blocs vanilla)
+# "icon" models of the redstone modules (the placed blocks are vanilla blocks)
 def _module(face):
     return [E((0, 0, 0), (1.0, 1.0, 1.0), {"front": (face, "full"), "back": "module_cote", "px": "module_cote",
                                           "nx": "module_cote", "up": ("module_dessus", "full"), "down": ("module_dessus", "full")})]
@@ -170,6 +171,25 @@ MODELS["mee"] = _module("ent_face_off")
 MODELS["mee_on"] = _module("ent_face_on")
 MODELS["mse"] = _module("rel_face_off")
 MODELS["mse_on"] = _module("rel_face_on")
+
+
+# English variants: same models, textures with English words (used when #lang elec = 1)
+def _retex(els, sub):
+    out = []
+    for e in els:
+        e = dict(e)
+        t = e["tex"]
+        if isinstance(t, dict):
+            t = {k: ((sub.get(v[0], v[0]),) + tuple(v[1:]) if isinstance(v, tuple) else sub.get(v, v)) for k, v in t.items()}
+        else:
+            t = sub.get(t, t)
+        e["tex"] = t
+        out.append(e)
+    return out
+
+
+LANG_TEX = {"etiq_api": "etiq_api_en", "ent_face_off": "ent_face_off_en", "ent_face_on": "ent_face_on_en",
+            "rel_face_off": "rel_face_off_en", "rel_face_on": "rel_face_on_en"}
 MODELS["transfo"] = [
     E((0, -0.49, 0), (0.62, 0.02, 0.42), "noir"),
     E((0, -0.14, 0), (0.6, 0.68, 0.5), {"all": "gris_tr", "front": "gris_tr"}),
@@ -210,20 +230,20 @@ MODELS["radiateur"] = [
     E((-0.36, -0.38, -0.48), (0.06, 0.06, 0.04), "metal"),
     E((0.36, -0.38, -0.48), (0.06, 0.06, 0.04), "metal"),
 ]
-# pièce animée : accouplement du moteur (item_display, tourne autour de Z)
+# animated part: motor coupling (item_display, spins around Z)
 MODELS["accouplement"] = [
     E((0, 0, 0), (0.22, 0.22, 0.06), "metal_fonce"),
     E((0, 0.065, 0.035), (0.04, 0.09, 0.012), "jaune"),
     E((0, 0, 0), (0.08, 0.08, 0.08), "metal"),
 ]
 
-# ---------------------------------------------------------------- pièces dynamiques (datapack)
-# kind block : bloc vanilla (block_display)   kind text : text_display   kind item : item_display (modèle custom)
+# ---------------------------------------------------------------- dynamic parts (datapack)
+# kind block: vanilla block (block_display)   kind text: text_display   kind item: item_display (custom model)
 def P(kind, **kw):
     kw["kind"] = kind
     return kw
 
-LBL_BG = -1  # fond blanc opaque
+LBL_BG = -1  # opaque white background
 PARTS = {
     "api": [P("text", tag="elec.led", c=(0.16, -0.105, -0.211), scale=0.22, text='{text:"API"}', bg=0, lw=200)],
     "pc": [P("text", tag="elec.scr", c=(0, 0.42, -0.1), scale=0.2, text='{text:"AutoLadder"}', bg=-15724009, lw=420)],
@@ -267,7 +287,7 @@ PARTS = {
             P("text", tag="elec.lbl", c=(0, -0.315, 0.507), scale=0.2, text='{text:""}', bg=LBL_BG, lw=200)],
 }
 
-# états animés (centre du bloc_display)
+# animated states (centre of the block_display)
 ANIM = {
     "bpv": dict(up=(0, 0.04, -0.245), down=(0, 0.04, -0.262)),
     "bpr": dict(up=(0, 0.04, -0.245), down=(0, 0.04, -0.262)),
@@ -277,3 +297,7 @@ ANIM = {
 VOYANT = {"vv": ("minecraft:lime_concrete", "minecraft:green_terracotta"),
           "vr": ("minecraft:redstone_block", "minecraft:red_terracotta"),
           "vo": ("minecraft:orange_concrete", "minecraft:brown_terracotta")}
+
+
+for _n in ("api", "mee", "mee_on", "mse", "mse_on"):
+    MODELS[_n + "_en"] = _retex(MODELS[_n], LANG_TEX)

@@ -1,5 +1,5 @@
-# =====================================================================  RÉSEAU HTB / HTA / BT, PROTECTIONS
-# exécuté en dernier par gen_dp.py : ajoute poste source, transformateur, calibres, surcharge, court-circuit.
+# =====================================================================  HV / MV / LV GRID, PROTECTION
+# executed by gen_dp.py after the other modules: adds substation, transformer, ratings, overload, short circuit.
 
 def patch(path, old, new, count=1):
     key = f"data/elec/function/{path}.mcfunction"
@@ -17,7 +17,7 @@ SNEAK = "elec:sneak"
 js("data/elec/predicate/sneak.json", {"condition": "minecraft:entity_properties", "entity": "this",
                                      "predicate": {"flags": {"is_sneaking": True}}})
 
-# ---- initialisation / migration des anciens coffrets
+# ---- initialisation / migration of old boards
 fn("grid/init",
    [f"scoreboard objectives add {o} dummy" for o in GRID_OBJ],
    "scoreboard players set #230 elec 230",
@@ -30,7 +30,7 @@ fn("grid/migrate",
    "execute store result score @s elec.cal run data get entity @s data.cal")
 F["data/elec/function/load.mcfunction"] += "function elec:grid/init\n"
 
-# ---- bus : tensions et charges
+# ---- bus: voltages and loads
 fn("bus/reset",
    [f"scoreboard players set n{N} elec.pw 0" for N in range(1, 9)],
    [f"scoreboard players set s{N} elec.pw 0" for N in range(1, 9)],
@@ -54,20 +54,20 @@ fn("tick",
    "execute as @e[type=minecraft:item_frame,tag=elec.place] at @s run function elec:place/run",
    "execute as @e[type=minecraft:interaction,tag=elec.hit] if data entity @s attack at @s run function elec:hit/attack",
    "execute as @e[type=minecraft:interaction,tag=elec.hit] if data entity @s interaction at @s run function elec:hit/use",
-   # 1. tensions amont -> aval
+   # 1. voltages upstream -> downstream
    "function elec:bus/reset",
    "execute as @e[type=minecraft:marker,tag=elec.source,scores={elec.st=1}] run function elec:grid/src_pub with entity @s data",
    "execute as @e[type=minecraft:marker,tag=elec.transfo] run function elec:grid/tr_pub",
    "execute as @e[type=minecraft:marker,tag=elec.coffret] run function elec:grid/cof_pub",
-   # 2. automatismes
+   # 2. automation
    "execute as @e[type=minecraft:marker,tag=elec.in] at @s run function elec:dev/in",
    "execute as @e[type=minecraft:marker,tag=elec.api] at @s run function elec:plc/tick",
    "execute as @e[type=minecraft:marker,tag=elec.out] at @s run function elec:dev/out",
    "execute as @e[type=minecraft:marker,tag=elec.borne] at @s run function elec:grid/borne",
-   # 3. protections aval -> amont
+   # 3. protection downstream -> upstream
    "execute as @e[type=minecraft:marker,tag=elec.coffret] at @s run function elec:grid/cof_prot",
    "execute as @e[type=minecraft:marker,tag=elec.transfo] at @s run function elec:grid/tr_prot",
-   # 4. affichages, défauts
+   # 4. displays, faults
    "execute if score #m10 elec matches 0 as @e[type=minecraft:marker,tag=elec.pc] at @s if entity @a[distance=..16] run function elec:pc/screen",
    "execute if score #m10 elec matches 5 run function elec:grid/slow")
 fn("grid/slow",
@@ -78,7 +78,7 @@ fn("grid/slow",
    "execute as @e[type=minecraft:marker,tag=elec.transfo,scores={elec.st=1}] at @s if entity @a[distance=..4] run function elec:grid/dma",
    "execute as @e[type=minecraft:marker,tag=elec.source,scores={elec.st=1}] at @s if entity @a[distance=..5] run function elec:grid/dma")
 
-# ---- publication des tensions
+# ---- voltage publication
 fn("grid/src_pub", "$scoreboard players set s$(net) elec.pw 1")
 fn("grid/tr_pub",
    "execute unless score @s elec.st matches 1 run return 0",
@@ -90,7 +90,7 @@ fn("grid/cof_pub",
    "function elec:cof/pub with entity @s data")
 fn("cof/pub", "$execute if score t$(tr) elec.pw matches 1 run scoreboard players set n$(net) elec.pw 1")
 
-# ---- charges (puissance consommée, en W, sur le réseau BT de chaque coffret)
+# ---- loads (power drawn, in W, on the LV network of each board)
 fn("grid/addload", "$scoreboard players operation n$(net) elec.load += #w elec")
 load_lines = ["execute unless score @s elec.sig matches 1 run return 0", "scoreboard players set #w elec 0"]
 for t, w in WATT.items():
@@ -103,7 +103,7 @@ load_lines += ["execute if entity @s[tag=elec.moteur] if score @s elec.tmr match
 fn("grid/outload", load_lines)
 patch("dev/out", "execute if score @s elec.sig matches 1 if entity @s[tag=elec.conv] run function elec:dev/conv_move",
       "function elec:grid/outload\nexecute if score @s elec.sig matches 1 if entity @s[tag=elec.conv] run function elec:dev/conv_move")
-# courant d'appel au démarrage des moteurs (6 x In pendant 1 s)
+# motor inrush current at start-up (6 x In for 1 s)
 patch("dev/out_chg", "scoreboard players operation #uid elec = @s elec.uid",
       "scoreboard players operation #uid elec = @s elec.uid\n"
       "execute if entity @s[tag=elec.moteur] if score @s elec.sig matches 1 run scoreboard players set @s elec.tmr 20\n"
@@ -113,7 +113,7 @@ patch("dev/out_chg", "scoreboard players operation #uid elec = @s elec.uid",
 patch("plc/tick", "scoreboard players set @s elec.last 1",
       "scoreboard players set @s elec.last 1\nscoreboard players set #w elec 50\nfunction elec:grid/addload with entity @s data")
 
-# ---- borne de recharge
+# ---- EV charger
 fn("grid/borne",
    "function elec:dev/pwr with entity @s data",
    "scoreboard players set #w elec 7360",
@@ -137,7 +137,7 @@ fn("use/borne",
    "execute if score @s elec.st matches 0 run " + bar("@a[tag=elec.actor]", "Recharge arrêtée", "gray"),
    "function elec:grid/borne_vis")
 
-# ---- protection des coffrets : thermique (surcharge) + magnétique (court-circuit)
+# ---- board protection: thermal (overload) + magnetic (short circuit)
 fn("grid/cof_prot",
    "execute unless score @s elec.st matches 1 run return run function elec:grid/cool",
    "function elec:grid/cof_load with entity @s data",
@@ -179,7 +179,7 @@ fn("grid/cof_trip_mag",
    "function elec:grid/cc_fx_small",
    tell("@a[distance=..24]", tc("⚡ Court-circuit : ", "red"), tc("déclenchement magnétique instantané du coffret n°", "yellow"), sc("@s", "elec.net")))
 
-# ---- protection des transformateurs
+# ---- transformer protection
 fn("grid/tr_prot",
    "execute unless score @s elec.st matches 1 run return run function elec:grid/cool",
    "function elec:grid/tr_load with entity @s data",
@@ -211,7 +211,7 @@ fn("grid/tr_trip_cc",
    "function elec:grid/cc_fx_small",
    tell("@a[distance=..48]", tc("⚡ Court-circuit BT au transformateur n°", "red"), sc("@s", "elec.net")))
 
-# ---- effets de court-circuit / arc
+# ---- short-circuit / arc effects
 fn("grid/cc_fx_small",
    "particle minecraft:electric_spark ~ ~0.3 ~ 0.3 0.3 0.3 0.8 60",
    "particle minecraft:large_smoke ~ ~0.3 ~ 0.2 0.2 0.2 0.02 12",
@@ -227,7 +227,7 @@ fn("grid/cc_fx_big",
    "execute as @a[distance=..2.5,gamemode=!creative,gamemode=!spectator] run damage @s 8 minecraft:lightning_bolt",
    "execute as @a[distance=..2.5] run " + f'title @s actionbar {tc("⚡ ARC ÉLECTRIQUE – brûlure !", "red", bold=True)}')
 
-# ---- eau sur un appareil sous tension -> court-circuit
+# ---- water on a live device -> short circuit
 fn("grid/water",
    "scoreboard players set #wet elec 0",
    "execute if block ~ ~ ~ minecraft:water run scoreboard players set #wet elec 1",
@@ -248,12 +248,12 @@ fn("grid/fault",
    "scoreboard players operation #net elec = @s elec.net",
    "execute as @e[type=minecraft:marker,tag=elec.coffret,scores={elec.st=1}] if score @s elec.net = #net elec at @s run function elec:grid/cof_trip_mag")
 
-# ---- zone de voisinage HTA / HTB (avertissement)
+# ---- MV / HV proximity zone (warning)
 fn("grid/dma",
    "execute if entity @s[tag=elec.transfo] run " + bar("@a[distance=..4]", "⚠ DANGER – zone de voisinage HTA 20 kV : ne pas démonter sans consignation", "red"),
    "execute if entity @s[tag=elec.source] run " + bar("@a[distance=..5]", "⚠ DANGER DE MORT – HTB 63 kV : consignation obligatoire avant toute intervention", "red"))
 
-# ---- affichages transfo / poste source
+# ---- transformer / substation displays
 def stat_lines(store="st"):
     return lambda txt, col, **kw: app(txt, col, store=store, **kw)
 
@@ -287,7 +287,7 @@ fn("grid/src_vis",
    "execute as @e[type=minecraft:text_display,tag=elec.stat,distance=..1.5] if score @s elec.uid = #uid elec run data modify entity @s text set from storage elec:scr st")
 fn("grid/src_hdr", '$data modify storage elec:scr st set value [{text:"POSTE SOURCE n°$(net) · 63 kV / 20 kV\\n",color:"white"}]')
 
-# ---- coffret : affichage complet (calibre, courant, cause du déclenchement)
+# ---- board: full display (rating, current, trip cause)
 fn("cof/stat",
    "$data modify storage elec:scr st set value [{text:\"Q1 · réseau n°$(net) · $(cal) A\\n\",color:\"white\"}]",
    "execute if score @s elec.st matches 1 run " + S_("● I  EN SERVICE", "red"),
@@ -315,7 +315,7 @@ fn("grid/cof_amp",
    "function elec:grid/cof_amp2 with storage elec:scr v")
 fn("grid/cof_amp2", '$data modify storage elec:scr st append value {text:"\\nI = $(ax),$(ay) A · $(p) %",color:"aqua"}')
 
-# ---- tension présente sur chaque appareil (VAT, multimètre, électrisation)
+# ---- voltage present on each device (tester, multimeter, shock)
 fn("comp/volt",
    "scoreboard players set #volt elec 0",
    "execute if entity @s[tag=elec.source] if score @s elec.st matches 1 run return run scoreboard players set #volt elec 63000",
@@ -328,7 +328,7 @@ fn("comp/volt",
 fn("grid/tr_volt",
    "$execute if score @s elec.st matches 1 if score s$(src) elec.pw matches 1 run scoreboard players set #volt elec 20000")
 
-# ---- démontage sous tension : BT (gants possibles) / HT (arc mortel)
+# ---- removal while live: LV (gloves possible) / HV (deadly arc)
 fn("comp/try_dismantle",
    "function elec:comp/volt",
    "execute if score #volt elec matches 1000.. run return run function elec:grid/ht_arc",
@@ -368,7 +368,7 @@ patch("comp/shock", "execute as @a[tag=elec.actor,limit=1] at @s run function el
       "execute as @a[tag=elec.actor,limit=1] at @s run function elec:p/shock\nscoreboard players set #cause elec 1")
 patch("cof/trip", "scoreboard players set @s elec.st 2", "scoreboard players set @s elec.st 2\nscoreboard players set @s elec.cause 1")
 
-# ---- actions clic droit
+# ---- right-click actions
 fn("use/coffret",
    "execute if entity @a[tag=elec.actor,predicate=elec:sneak] if score @s elec.st matches 1 run return run function elec:grid/cof_test",
    "scoreboard players operation #st elec = @s elec.st",
@@ -428,7 +428,7 @@ patch("comp/use", '''execute if score #tool elec matches 4 run return run functi
 execute as @a[tag=elec.actor,limit=1] if items entity @s weapon.mainhand *[minecraft:custom_data~{elec:"pince"}] run return run function elec:tool/pince_as''')
 fn("tool/pince_as", "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..1.5] if score @s elec.uid = #uid elec at @s run function elec:tool/pince")
 
-# ---- outils
+# ---- tools
 fn("tool/pince",
    "execute if entity @s[tag=elec.coffret] run return run function elec:tool/pince_cof",
    "execute if entity @s[tag=elec.transfo] run return run function elec:tool/pince_tr",
@@ -513,7 +513,7 @@ patch("lbl/upd", "execute if entity @s[tag=elec.api] run function elec:plc/leds"
       "execute if entity @s[tag=elec.borne] run function elec:grid/borne_vis")
 fn("lbl/borne", '$' + LBLSEL + ' {text:"Réseau n°$(net)",color:"black"}')
 
-# ---- pose : numéros, liens amont, valeurs par défaut
+# ---- placement: numbers, upstream links, default values
 patch("place/setup", "execute if entity @s[tag=elec.api] run function elec:place/free_net",
       "execute if entity @s[tag=elec.api] run function elec:place/free_net\n"
       "execute if entity @s[tag=elec.source] run function elec:place/free_src\n"
@@ -559,7 +559,7 @@ patch("comp/dismantle", "execute if entity @s[tag=elec.solid] run setblock ~ ~ ~
       "execute if entity @s[tag=elec.solid] run setblock ~ ~ ~ minecraft:air\n"
       "execute if entity @s[tag=elec.source] if block ~ ~1 ~ minecraft:barrier run setblock ~ ~1 ~ minecraft:air")
 
-# ---- câblage / réglages (palettes) : coffret, transfo, poste source
+# ---- wiring / settings (palettes): board, transformer, substation
 def btn_cfg(label, val, color="white", tip=None, w=34):
     b = {"label": {"text": label, "color": color}, "width": w, "action": {"type": "minecraft:run_command", "command": f"trigger elec.cfg set {val}"}}
     if tip:
@@ -680,5 +680,5 @@ fn("ui/cfg_src",
 fn("ui/cfg_cal", "$scoreboard players set @s elec.cal $(a)", "$data modify entity @s data.cal set value $(a)")
 fn("ui/cfg_kva", "$scoreboard players set @s elec.kva $(k)", "$data modify entity @s data.kva set value $(k)")
 
-# ---- kit : moins de convoyeurs, plus les nouveaux appareils
+# ---- kit: fewer conveyors, plus the new devices
 F["data/elec/function/kit.mcfunction"] = F["data/elec/function/kit.mcfunction"].replace("loot give @s loot elec:item/conv\n" * 6, "loot give @s loot elec:item/conv\n" * 3)

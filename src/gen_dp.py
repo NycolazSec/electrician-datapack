@@ -1,5 +1,8 @@
 # -*- coding: utf-8 -*-
-"""Générateur du datapack « Électricien Réaliste » (Minecraft Java 26.4, data pack 129)."""
+"""Generator of the "Électricien Réaliste" datapack (Minecraft Java 26.4, data pack 129).
+
+The in-game texts are written in French here; lang_en.py holds their English translation
+and i18n.py builds the English side (see lang.py)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
@@ -27,7 +30,7 @@ def js(path, obj):
     F[path] = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
 
 
-S = "elec"  # objectif principal
+S = "elec"  # main objective
 K_NAMES = ["I", "Q", "M", "T", "C"]
 TON_TICKS = [10, 20, 40, 60, 100, 200, 400, 600]
 TON_TXT = ["0,5 s", "1 s", "2 s", "3 s", "5 s", "10 s", "20 s", "30 s"]
@@ -84,7 +87,7 @@ fn("load",
            hover_event={"action": "show_text", "value": "Donne tous les appareils et outils"}),
         tc(" "), tc("[Catalogue]", "aqua", click_event={"action": "run_command", "command": "/function elec:catalogue"})))
 
-# ---- tables de rendu
+# ---- rendering tables
 symA = {"t0": {"text": "───────", "color": "gray"}, "t1": {"text": "───────", "color": "gray"},
         "t2": {"text": "──] [──"}, "t3": {"text": "──]/[──"}}
 symB = {"t0": {"text": "       "}, "t1": {"text": "───────", "color": "gray"},
@@ -143,7 +146,7 @@ rh = {f"r{r}": {"text": f"Réseau {r + 1}", "color": "gold"} for r in range(8)}
 rn = {f"r{r}": str(r + 1) for r in range(8)}
 
 
-# ---- programmes
+# ---- programs
 def cell(t=0, k=0, n=0):
     return {"t": t, "k": k, "n": n}
 
@@ -232,18 +235,18 @@ fn("init/tables",
 fn("tick",
    "scoreboard players add #tick elec 1",
    [f"scoreboard players operation #m{m} elec = #tick elec\nscoreboard players operation #m{m} elec %= #{m} elec" for m in (2, 4, 10, 40)],
-   # joueurs
+   # players
    "execute as @a unless score @s elec.pid matches 1.. run function elec:p/newpid",
    "execute as @a[scores={elec.ui=1..}] at @s run function elec:ui/t_ui",
    "execute as @a[scores={elec.cell=1..}] at @s run function elec:ui/t_cell",
    "execute as @a[scores={elec.coil=1..}] at @s run function elec:ui/t_coil",
    "execute as @a[scores={elec.cfg=1..}] at @s run function elec:ui/t_cfg",
    [f"scoreboard players enable @a {o}" for o in TRIG],
-   # pose / interactions
+   # placement / interactions
    "execute as @e[type=minecraft:item_frame,tag=elec.place] at @s run function elec:place/run",
    "execute as @e[type=minecraft:interaction,tag=elec.hit] if data entity @s attack at @s run function elec:hit/attack",
    "execute as @e[type=minecraft:interaction,tag=elec.hit] if data entity @s interaction at @s run function elec:hit/use",
-   # réseau électrique
+   # power grid
    "function elec:bus/reset",
    "execute as @e[type=minecraft:marker,tag=elec.coffret,scores={elec.st=1}] run function elec:cof/pub with entity @s data",
    "execute as @e[type=minecraft:marker,tag=elec.in] at @s run function elec:dev/in",
@@ -263,7 +266,7 @@ fn("bus/reset",
 fn("cof/pub", "$scoreboard players set n$(net) elec.pw 1")
 fn("dev/pwr", "$scoreboard players operation @s elec.pwr = n$(net) elec.pw")
 
-# =====================================================================  OBJETS
+# =====================================================================  ITEMS
 for t in ORDER:
     d = TYPES[t]
     funcs = [
@@ -325,7 +328,7 @@ js("data/elec/dialog/catalogue.json", {
                 for i, t in enumerate(ALL_ITEMS)],
     "exit_action": {"label": "Fermer"}})
 
-# =====================================================================  POSE
+# =====================================================================  PLACEMENT
 place_tags = []
 for t in ORDER:
     d = TYPES[t]
@@ -366,7 +369,7 @@ fn("place/setup",
    "execute if entity @s[tag=elec.wall] if score #face elec matches 0 run data modify entity @s Rotation[1] set value 90.0f",
    "execute if entity @s[tag=elec.wall] if score #face elec matches 1 run data modify entity @s Rotation[1] set value -90.0f",
    "data modify storage elec:tmp rot set from entity @s Rotation",
-   # numéro de réseau par défaut
+   # default network number
    "scoreboard players set #n elec 1",
    "execute as @e[type=minecraft:marker,tag=elec.api,tag=!elec.new,sort=nearest,limit=1,distance=..48] run scoreboard players operation #n elec = @s elec.net",
    "execute if entity @s[tag=elec.api] run function elec:place/free_net",
@@ -555,7 +558,7 @@ fn("comp/dismantle",
    "playsound minecraft:block.iron_trapdoor.open block @a ~ ~ ~ 0.6 1.4",
    "kill @s")
 
-# =====================================================================  ACTIONS (clic droit sans outil)
+# =====================================================================  ACTIONS (right-click without a tool)
 fn("use/api",
    "function elec:dev/pwr with entity @s data",
    "execute if score @s elec.pwr matches 0 run return run " + f"title @a[tag=elec.actor] actionbar {tc('API hors tension : fermez le disjoncteur du coffret de même numéro.', 'red')}",
@@ -593,8 +596,8 @@ fn("cof/trip",
 
 handle_on = block_tf(ANIM["coffret"]["on"], (0.05, 0.07, 0.04))
 handle_off = block_tf(ANIM["coffret"]["off"], (0.05, 0.07, 0.04))
-# Le levier n'est animé que si sa position change : renvoyer start_interpolation avec la même
-# transformation fait rejouer au client la dernière animation (le levier redescend puis remonte).
+# The lever is animated only when its position changes: sending start_interpolation again with the same
+# transformation makes the client replay its last animation (the lever drops and comes back up).
 fn("cof/vis",
    "scoreboard players operation #uid elec = @s elec.uid",
    "scoreboard players set #hs elec 0",
@@ -660,7 +663,7 @@ fn("use/module",
    "execute if entity @s[tag=elec.mee] if score @s elec.sig matches 1 run title @a[tag=elec.actor] actionbar [" + tc("Module d'entrée · API n°", "gray") + "," + NETSC + "," + tc(" · entrée I", "gray") + "," + CH1 + "," + tc(" = 1 (redstone reçue)", "green") + "]",
    "execute if entity @s[tag=elec.mee] if score @s elec.sig matches 0 run title @a[tag=elec.actor] actionbar [" + tc("Module d'entrée · API n°", "gray") + "," + NETSC + "," + tc(" · entrée I", "gray") + "," + CH1 + "," + tc(" = 0 (pas de redstone, ou réseau hors tension)", "red") + "]")
 
-# =====================================================================  OUTILS
+# =====================================================================  TOOLS
 fn("tool/tournevis",
    "scoreboard players operation #uid elec = @s elec.uid",
    "execute as @a[tag=elec.actor,limit=1] run scoreboard players operation @s elec.sel = #uid elec",
@@ -721,7 +724,7 @@ fn("tool/cadenas_off",
    tell("@a[tag=elec.actor]", tc("Cadenas retiré – déconsignation. ", "green"), tc("Prévenez les intervenants avant la remise sous tension.", "gray")),
    "function elec:cof/vis")
 
-# =====================================================================  ENTRÉES / SORTIES
+# =====================================================================  INPUTS / OUTPUTS
 fn("dev/insig",
    "execute if entity @s[tag=elec.bpv] if score @s elec.tmr matches 1.. run scoreboard players set #s elec 1",
    "execute if entity @s[tag=elec.bpr] unless score @s elec.tmr matches 1.. run scoreboard players set #s elec 1",
@@ -804,7 +807,7 @@ js("data/elec/tags/entity_type/ignore.json", {"values": [
     "minecraft:text_display", "minecraft:item_frame", "minecraft:glow_item_frame", "minecraft:painting",
     "minecraft:leash_knot", "minecraft:area_effect_cloud", "minecraft:lightning_bolt"]})
 
-# =====================================================================  ÉTIQUETTES (repérage)
+# =====================================================================  LABELS (marking)
 LBLSEL = "execute as @e[type=minecraft:text_display,tag=elec.lbl,distance=..1.5] if score @s elec.uid = #uid elec run data modify entity @s text set value"
 fn("lbl/upd",
    "scoreboard players operation #uid elec = @s elec.uid",
@@ -815,7 +818,7 @@ fn("lbl/upd",
 fn("lbl/in", '$' + LBLSEL + ' {text:"API$(net) · I$(c1)",color:"black"}')
 fn("lbl/out", '$' + LBLSEL + ' {text:"API$(net) · Q$(c1)",color:"black"}')
 
-# =====================================================================  AUTOMATE
+# =====================================================================  PLC
 fn("plc/tick",
    "function elec:dev/pwr with entity @s data",
    "execute if score @s elec.pwr matches 0 if score @s elec.last matches 1 run function elec:plc/clear",
@@ -898,7 +901,7 @@ for n in range(8):
 fn("plc/lcd", lcd)
 fn("plc/ledhdr", '$data modify storage elec:scr led set value [{text:"API $(net)  ",color:"white"}]')
 
-# =====================================================================  RENDU LADDER (texte)
+# =====================================================================  LADDER RENDERING (text)
 fn("scr/addr", "$data modify storage elec:scr out append from storage elec:tok adr.t$(t)k$(k)n$(n)")
 for row in "AB":
     fn(f"scr/sym_{row.lower()}",
@@ -967,7 +970,7 @@ for r in range(8):
           [f"execute if data entity @s {P_}{{l{i}:1b}} run scoreboard players set #bu elec 1" for i in range(6)],
           f"execute if score #bu elec matches 1 run function elec:scr/rb/{r}"]
     fn(f"scr/rung/{r}", L)
-    # dérivation
+    # branch
     B = [app("   ┃", "gray")]
     for c in range(1, 6):
         B += [f"function elec:scr/addr with entity @s {P_}.b{c}",
@@ -995,7 +998,7 @@ for r in range(8):
     B += [app("         ┃\n", "gray")]
     fn(f"scr/rb/{r}", B)
 
-# écran du PC
+# PC screen
 fn("pc/screen",
    "scoreboard players operation #uid elec = @s elec.uid",
    "scoreboard players operation #net elec = @s elec.net",
@@ -1022,12 +1025,13 @@ fn("pc/settext",
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_zelio.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_canvas.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "grid.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 
-# =====================================================================  FICHIERS DU PACK
+# =====================================================================  PACK FILES
 js("data/minecraft/tags/function/load.json", {"values": ["elec:load"]})
 js("data/minecraft/tags/function/tick.json", {"values": ["elec:tick"]})
 js("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"},
-                                            {"text": "– automates, ladder, consignation", "color": "gray"}],
+                                            {"text": "– PLCs, ladder, power grid · EN/FR", "color": "gray"}],
                             "pack_format": 129, "min_format": [94, 0], "max_format": [129, 0]}})
 
 
@@ -1045,4 +1049,4 @@ def write(root):
 
 if __name__ == "__main__":
     n = write(sys.argv[1] if len(sys.argv) > 1 else BUILD + "/ElectricienRealiste_DP")
-    print("fichiers:", n)
+    print("files:", n)

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Aperçu des modèles du resource pack (rendu orthographique logiciel, peintre)."""
+"""Preview sheet of the resource pack models (software orthographic painter renderer)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
@@ -36,7 +36,7 @@ SHADE = {"up": 1.0, "down": 0.5, "north": 0.8, "south": 0.8, "west": 0.62, "east
 
 
 def homography(src, dst):
-    # coefficients PIL (sortie -> entrée) : on résout dst->src
+    # PIL coefficients (output -> input): solve dst->src
     A, B = [], []
     for (x, y), (u, v) in zip(dst, src):
         A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.append(u)
@@ -106,7 +106,7 @@ if __name__ == "__main__":
         tfont = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 26)
     except OSError:
         font = tfont = ImageFont.load_default()
-    d.text((20, 15), "Électricien Réaliste – modèles 3D du resource pack", fill=(255, 210, 80), font=tfont)
+    d.text((20, 15), "Électricien Réaliste – resource pack 3D models", fill=(255, 210, 80), font=tfont)
     k = 0
     for n in names:
         im = render(os.path.join(RP, "models/item", n + ".json"), 260)

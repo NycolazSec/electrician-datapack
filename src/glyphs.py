@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
-"""Police graphique « elec:ld » : glyphes bitmap du logiciel de programmation ladder.
-Chaque glyphe fait 18 px de haut dans la texture (= 9 px GUI, une ligne de texte),
-dessiné en 2x pour la netteté. Les fonds sont opaques pour une largeur fixe."""
+"""Graphic font "elec:ld": bitmap glyphs of the ladder programming software.
+Each glyph is 18 px high in the texture (= 9 GUI px, one line of text),
+drawn at 2x for sharpness. Backgrounds are opaque for a fixed width."""
 from PIL import Image, ImageDraw
 
-H = 18                      # hauteur texture d'une bande
+H = 18                      # texture height of one band
 SHEET = (255, 255, 255, 255)
 GRID = (205, 212, 222, 255)
 GUT = (231, 235, 241, 255)
@@ -14,7 +14,7 @@ LABEL = (22, 72, 170, 255)
 ON = (0, 158, 66, 255)
 TOOLBG = (226, 229, 235, 255)
 TOOLLINE = (176, 182, 192, 255)
-NEG = ""              # espace négatif (-1 px) qui supprime l'interligne des glyphes bitmap
+NEG = ""              # negative space (-1 px) that removes the gap between bitmap glyphs
 
 FONT = {
     "A": ["010", "101", "111", "101", "101"], "C": ["011", "100", "100", "100", "011"], "I": ["111", "010", "010", "010", "111"],
@@ -60,8 +60,8 @@ def vline(d, x, y0, y1, col):
     d.rectangle([x, y0, x + 1, y1], fill=col)
 
 
-G = {}          # nom -> (classe, image)
-CLASSES = {}    # classe -> largeur
+G = {}          # name -> (class, image)
+CLASSES = {}    # class -> width
 
 
 def add(cls, name, img):
@@ -69,7 +69,7 @@ def add(cls, name, img):
     CLASSES[cls] = img.width
 
 
-# ------------------------------------------------------------------ cases (30 px GUI)
+# ------------------------------------------------------------------ cells (30 GUI px)
 CW = 60
 img, d = tile(CW)
 d.point([0, 0], fill=GRID)
@@ -103,7 +103,7 @@ for x in range(0, CW, 6):
     d.rectangle([x, 8, x + 1, 9], fill=GRID)
 add("cell", "c_empty", img)
 
-# ------------------------------------------------------------------ liaisons (4 px GUI)
+# ------------------------------------------------------------------ links (4 GUI px)
 BW = 8
 for name in ("b_blank", "b_wire", "b_tee", "b_vert", "b_up", "b_up_l", "b_up_r", "b_up_lr"):
     img, d = tile(BW)
@@ -121,7 +121,7 @@ for name in ("b_blank", "b_wire", "b_tee", "b_vert", "b_up", "b_up_l", "b_up_r",
         hline(d, 3, BW - 1, LINE)
     add("bnd", name, img)
 
-# ------------------------------------------------------------------ bobines (36 px GUI)
+# ------------------------------------------------------------------ coils (36 GUI px)
 QW = 72
 img, d = tile(QW)
 add("coil", "q_top_blank", img)
@@ -154,7 +154,7 @@ for col, suf in ((LINE, ""), (ON, "_on")):
         text(img, (QW - text_w(letters)) // 2, 4, letters, col)
         add("coil", f"q_{t}{suf}", img)
 
-# ------------------------------------------------------------------ rails et gouttière
+# ------------------------------------------------------------------ rails and gutter
 img, d = tile(4)
 vline(d, 1, 0, H - 1, LINE)
 add("rail", "rail", img)
@@ -170,7 +170,7 @@ for lab in ("I", "Q"):
     text(img, (GW - text_w(lab)) // 2, 4, lab, GUTTXT)
     add("gut", f"g_{lab}", img)
 
-# ------------------------------------------------------------------ voyants E/S (10 px GUI)
+# ------------------------------------------------------------------ I/O lights (10 GUI px)
 for n in range(8):
     for on in (False, True):
         img, d = tile(20)
@@ -181,7 +181,7 @@ for n in range(8):
         text(img, 12, 4, str(n + 1), LINE)
         add("led", f"led_{'on' if on else 'off'}_{n + 1}", img)
 
-# ------------------------------------------------------------------ barre d'outils (icônes 18 px GUI)
+# ------------------------------------------------------------------ toolbar (18 GUI px icons)
 IW = 36
 
 
@@ -203,13 +203,13 @@ def module(d, x, y):
     d.rectangle([x + 8, y + 4, x + 13, y + 7], fill=(20, 24, 30, 255))
 
 
-def i_up(img, d):          # PC -> API
+def i_up(img, d):          # PC -> PLC
     module(d, 10, 24)
     d.rectangle([16, 4, 19, 14], fill=BLUE)
     d.polygon([(11, 14), (24, 14), (17, 21)], fill=BLUE)
 
 
-def i_down(img, d):        # API -> PC
+def i_down(img, d):        # PLC -> PC
     module(d, 10, 24)
     d.rectangle([16, 9, 19, 19], fill=(120, 80, 200, 255))
     d.polygon([(11, 10), (24, 10), (17, 3)], fill=(120, 80, 200, 255))
@@ -260,7 +260,7 @@ for half in ("t", "b"):
         d.line([0, H - 1, 7, H - 1], fill=TOOLLINE)
     add("sep", f"s_div_{half}", img)
 
-# ------------------------------------------------------------------ attribution des caractères
+# ------------------------------------------------------------------ character assignment
 CHAR = {}
 _order = ["cell", "bnd", "coil", "rail", "gut", "led", "icon", "sep"]
 _cp = 0xE000
@@ -289,7 +289,7 @@ for cls in _order:
 
 
 def g(*names):
-    """chaîne de glyphes, chacun suivi de l'espace négatif."""
+    """string of glyphs, each followed by the negative space."""
     return "".join(CHAR[n] + NEG for n in names)
 
 
@@ -313,4 +313,4 @@ def save_font(root):
 
 
 if __name__ == "__main__":
-    print(len(G), "glyphes", {c: w for c, w in CLASSES.items()})
+    print(len(G), "glyphs", {c: w for c, w in CLASSES.items()})

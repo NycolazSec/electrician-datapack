@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Resource pack « Électricien Réaliste » : modèles 3D + textures dessinées en pixel art."""
+"""Resource pack of "Électricien Réaliste": 3D models + textures drawn in pixel art."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
@@ -13,8 +13,9 @@ TEX_B = os.path.join(ROOT, "assets/elec/textures/block")
 TEX_I = os.path.join(ROOT, "assets/elec/textures/item")
 FILES = {}
 
-# ------------------------------------------------------------------ petite police 3x5
+# ------------------------------------------------------------------ tiny 3x5 font
 FONT = {
+    "Y": ["101", "101", "010", "010", "010"],
     "A": ["010", "101", "111", "101", "101"], "B": ["110", "101", "110", "101", "110"], "C": ["011", "100", "100", "100", "011"],
     "D": ["110", "101", "101", "101", "110"], "E": ["111", "100", "110", "100", "111"], "F": ["111", "100", "110", "100", "100"],
     "H": ["101", "101", "111", "101", "101"], "I": ["111", "010", "010", "010", "111"], "K": ["101", "110", "100", "110", "101"],
@@ -46,7 +47,7 @@ def txt_w(s):
     return len(s) * 4 - 1
 
 
-# ------------------------------------------------------------------ outils de dessin
+# ------------------------------------------------------------------ drawing helpers
 def new(w, h, col=(0, 0, 0, 0)):
     img = Image.new("RGBA", (w, h), col)
     return img, ImageDraw.Draw(img)
@@ -95,7 +96,7 @@ def flat(name, col, amt=4, size=32, seed=None):
     save(noise(img, amt, seed or zlib.crc32(name.encode()) & 0xffff), name)
 
 
-# ------------------------------------------------------------------ matériaux
+# ------------------------------------------------------------------ materials
 flat("gris", (196, 199, 196), 4)
 flat("gris_fonce", (86, 90, 95), 4)
 flat("noir", (38, 38, 42), 3)
@@ -149,8 +150,8 @@ for name, horiz in (("ailettes_h", True), ("ailettes_v", False)):
             d.line([k + 1, 0, k + 1, 31], fill=(62, 110, 182))
     save(noise(img, 3, 13), name)
 
-# ------------------------------------------------------------------ faces détaillées
-# bornier vert (API)
+# ------------------------------------------------------------------ detailed faces
+# green terminal block (PLC)
 img, d = new(64, 8, (44, 138, 70, 255))
 for i in range(12):
     x = 3 + i * 5 + (2 if i >= 6 else 0)
@@ -174,13 +175,14 @@ for k in range(6):
     d.line([4 + k, 2, 2, 4 + k], fill=(28, 32, 40))
 save(img, "vitre_led")
 
-img, d = new(32, 16, (240, 240, 236, 255))
-d.rectangle([0, 0, 31, 15], outline=(160, 160, 160))
-d.rectangle([2, 2, 29, 4], fill=(20, 90, 170))
-big = Image.new("RGBA", (12, 5), (0, 0, 0, 0))
-txt(big, 0, 0, "API", (20, 40, 80, 255))
-img.alpha_composite(big.resize((24, 10), Image.NEAREST), (4, 5))
-save(img, "etiq_api")
+for word, tex_name in (("API", "etiq_api"), ("PLC", "etiq_api_en")):
+    img, d = new(32, 16, (240, 240, 236, 255))
+    d.rectangle([0, 0, 31, 15], outline=(160, 160, 160))
+    d.rectangle([2, 2, 29, 4], fill=(20, 90, 170))
+    big = Image.new("RGBA", (12, 5), (0, 0, 0, 0))
+    txt(big, 0, 0, word, (20, 40, 80, 255))
+    img.alpha_composite(big.resize((24, 10), Image.NEAREST), (4, 5))
+    save(img, tex_name)
 
 img, d = new(16, 8, (30, 30, 34, 255))
 d.rectangle([2, 1, 8, 6], fill=(190, 192, 196))
@@ -189,7 +191,7 @@ d.rectangle([11, 2, 13, 3], fill=(60, 200, 80))
 d.rectangle([11, 5, 13, 6], fill=(230, 160, 30))
 save(img, "port_rj45")
 
-# écran du PC : logiciel ladder
+# PC screen: ladder software
 img, d = new(64, 40, (14, 22, 40, 255))
 d.rectangle([0, 0, 63, 4], fill=(36, 92, 170))
 txt(img, 2, 0, "LADDER", (230, 236, 255, 255))
@@ -320,9 +322,11 @@ for name, label, led in (("module_e", "I", (60, 210, 90)), ("module_s", "Q", (22
     d.rectangle([6, 22, 9, 24], fill=led)
     save(img, name)
 
-# ------------------------------------------------------------------ modules E/S redstone (bloc complet)
+# ------------------------------------------------------------------ redstone I/O modules (full block)
 for name, title, led_on, led_off, letter in (("rel_face", "RELAIS", (255, 70, 40), (90, 24, 20), "Q"),
-                                             ("ent_face", "ENTREE", (70, 240, 100), (24, 80, 36), "I")):
+                                             ("ent_face", "ENTREE", (70, 240, 100), (24, 80, 36), "I"),
+                                             ("rel_face_X_en", "RELAY", (255, 70, 40), (90, 24, 20), "Q"),
+                                             ("ent_face_X_en", "INPUT", (70, 240, 100), (24, 80, 36), "I")):
     for state in ("off", "on"):
         img, d = new(32, 32, (64, 68, 74, 255))
         noise(img, 3, 41)
@@ -342,7 +346,7 @@ for name, title, led_on, led_off, letter in (("rel_face", "RELAIS", (255, 70, 40
         if state == "on":
             d.point([21, 18], fill=(255, 240, 220))
             d.point([20, 18], fill=(255, 220, 200))
-        save(img, f"{name}_{state}")
+        save(img, name.replace("_X", "_" + state) if "_X" in name else f"{name}_{state}")
 img, d = new(32, 32, (92, 96, 102, 255))
 noise(img, 3, 43)
 for y in range(6, 27, 4):
@@ -357,7 +361,7 @@ for x in (8, 16, 24):
 d.rectangle([0, 0, 31, 31], outline=(60, 62, 66))
 save(img, "module_dessus")
 
-# ------------------------------------------------------------------ réseau HTA / BT
+# ------------------------------------------------------------------ MV / LV grid
 flat("gris_tr", (122, 130, 124), 4)
 img, d = new(32, 32, (122, 130, 124, 255))
 for x in range(0, 32, 3):
@@ -396,13 +400,13 @@ d.ellipse([1, 2, 6, 7], fill=(200, 200, 196), outline=(140, 140, 136))
 d.line([3, 3, 4, 6], fill=(60, 60, 60))
 save(img, "thermostat")
 
-# ------------------------------------------------------------------ outils (16x16)
+# ------------------------------------------------------------------ tools (16x16)
 img, d = new(16, 16)
-for i in range(6):                       # manche
+for i in range(6):                       # handle
     x, y = 2 + i, 13 - i
     d.rectangle([x - 1, y - 1, x + 1, y + 1], fill=(200, 30, 30))
 d.line([(3, 12), (6, 9)], fill=(250, 210, 30))
-for i in range(6, 12):                   # tige isolée
+for i in range(6, 12):                   # insulated shaft
     d.point([2 + i, 13 - i], fill=(200, 30, 30) if i < 10 else (200, 204, 210))
     d.point([3 + i, 13 - i], fill=(130, 20, 20) if i < 10 else (120, 124, 130))
 d.point([14, 1], fill=(220, 224, 230))
@@ -431,12 +435,12 @@ save(img, "multimetre", item=True)
 
 img, d = new(16, 16)
 red, dark = (210, 40, 30), (130, 20, 16)
-d.rectangle([5, 9, 11, 15], fill=red, outline=dark)      # manchette
-d.rectangle([4, 4, 11, 10], fill=red)                    # paume
-for x in (4, 6, 8, 10):                                  # doigts
+d.rectangle([5, 9, 11, 15], fill=red, outline=dark)      # cuff
+d.rectangle([4, 4, 11, 10], fill=red)                    # palm
+for x in (4, 6, 8, 10):                                  # fingers
     d.rectangle([x, 1, x + 1, 5], fill=red)
     d.point([x + 1, 1], fill=dark)
-d.rectangle([12, 6, 13, 9], fill=red)                    # pouce
+d.rectangle([12, 6, 13, 9], fill=red)                    # thumb
 d.line([5, 12, 11, 12], fill=(250, 210, 30))
 save(img, "gants", item=True)
 
@@ -460,7 +464,7 @@ d.point([8, 13], fill=(30, 30, 30))
 save(img, "pince", item=True)
 
 
-# ------------------------------------------------------------------ modèles
+# ------------------------------------------------------------------ models
 LOCAL2MODEL = {"front": "north", "back": "south", "px": "west", "nx": "east", "up": "up", "down": "down"}
 
 
@@ -546,7 +550,7 @@ for name, d in TOOLS.items():
 put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– modèles 3D", "color": "gray"}],
                                   "pack_format": 104, "min_format": [104, 0], "max_format": [104, 0]}})
 
-# icône du pack (pack.png 64x64) : automate stylisé
+# pack icon (pack.png 64x64): stylised PLC
 icon = Image.new("RGBA", (64, 64), (30, 34, 44, 255))
 d = ImageDraw.Draw(icon)
 d.rectangle([8, 14, 55, 49], fill=(196, 199, 196), outline=(120, 124, 128))

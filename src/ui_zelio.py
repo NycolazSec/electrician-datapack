@@ -1,7 +1,7 @@
-# =====================================================================  INTERFACE façon Zelio
-# (inséré dans gen_dp.py à la place de l'ancienne interface)
-W = 42          # largeur des cases de la grille (7 colonnes ≈ 300 px)
-WP = 34         # largeur des boutons des palettes (8 colonnes ≈ 290 px)
+# =====================================================================  Zelio-style INTERFACE
+# (executed by gen_dp.py in place of the old interface)
+W = 42          # width of the grid cells (7 columns ≈ 300 px)
+WP = 34         # width of the palette buttons (8 columns ≈ 290 px)
 ZN = ["I", "Q", "M", "T", "C"]
 ZCOL = {0: "yellow", 1: "green", 2: "aqua", 3: "light_purple", 4: "gold"}
 ZTIP = {0: "entrée", 1: "sortie", 2: "bit interne", 3: "tempo écoulée", 4: "compteur atteint"}
@@ -16,7 +16,7 @@ def act(code):
     return {"type": "minecraft:run_command", "command": f"trigger elec.ui set {code}"}
 
 
-# ---- tables de la grille
+# ---- grid tables
 gA, gB = {}, {}
 for t in range(4):
     for k in range(5):
@@ -57,7 +57,7 @@ HEAD = [("⇩ API", 10, "Transférer le programme du PC dans l'automate"),
         ("Vider", 14, "Effacer tout le programme")]
 ghead = [{"label": {"text": l, "color": "gold"}, "width": W, "tooltip": tip, "action": act(c)} for l, c, tip in HEAD]
 
-# ---- tables du câblage (palette)
+# ---- wiring tables (palette)
 cfgnet = [{"label": {"text": f"API{i}", "color": "white"}, "width": WP, "tooltip": f"Automate n°{i}", "action": {"type": "minecraft:run_command", "command": f"trigger elec.cfg set {i}"}} for i in range(1, 9)]
 cfgnet1 = [{"label": {"text": f"n°{i}", "color": "white"}, "width": WP, "action": {"type": "minecraft:run_command", "command": f"trigger elec.cfg set {20 + i}"}} for i in range(1, 9)]
 cfgI = [{"label": {"text": f"I{i}", "color": "yellow"}, "width": WP, "tooltip": f"Borne d'entrée I{i}", "action": {"type": "minecraft:run_command", "command": f"trigger elec.cfg set {10 + i}"}} for i in range(1, 9)]
@@ -73,7 +73,7 @@ fn("init/ui",
    f"data modify storage elec:tok cfgQO set value {snbt(cfgnet + cfgQ)}",
    f"data modify storage elec:tok cfg1 set value {snbt(cfgnet1)}")
 
-# ---- ouverture / recherche du PC
+# ---- opening / finding the PC
 fn("ui/open_pc",
    "scoreboard players operation @s elec.pc = #uid elec",
    "function elec:ui/findpc",
@@ -109,7 +109,7 @@ fn("ui/give",
    [f"execute if score #val elec matches {200 + i} run loot give @s loot elec:item/{t}" for i, t in enumerate(ALL_ITEMS)],
    "dialog show @s elec:catalogue")
 
-# ---- grille principale
+# ---- main grid
 fn("ui/main",
    "execute as @e[type=minecraft:marker,tag=elec.cur,limit=1] run function elec:ui/main_status",
    "scoreboard players set #live elec 0",
@@ -179,7 +179,7 @@ fn("ui/main_show",
    '$dialog show @s {type:"minecraft:multi_action",title:"AutoLadder · API $(net) : $(st) · $(lv)",pause:false,columns:7,'
    'body:{type:"minecraft:plain_message",width:294,contents:' + LEGEND + '},actions:$(g),exit_action:{label:"Fermer"}}')
 
-# ---- clic dans la grille
+# ---- click in the grid
 fn("ui/grid_click",
    "scoreboard players operation #g elec = #val elec",
    "scoreboard players remove #g elec 1000",
@@ -209,7 +209,7 @@ fn("ui/digits",
      *([f"scoreboard players operation #d{i} elec /= #{10 ** i} elec"] if i > 0 else []),
      f"scoreboard players operation #d{i} elec %= #10 elec") for i in range(6)])
 
-# ---- contact choisi dans la palette
+# ---- contact chosen in the palette
 fn("ui/t_cell",
    "scoreboard players operation #val elec = @s elec.cell",
    "scoreboard players set @s elec.cell 0",
@@ -231,7 +231,7 @@ fn("ui/t_cell2",
    "playsound minecraft:ui.button.click master @s ~ ~ ~ 0.4 1.6",
    "function elec:ui/main")
 fn("ui/wcell", "$data modify entity @s data.p.r$(r).$(x)$(c) set value {t:$(t),k:$(k),n:$(n)}")
-# liaisons verticales automatiques : un groupe de cases de dérivation est relié avant et après lui
+# automatic vertical links: a group of branch cells is linked before and after it
 al = [f"$execute store success score #f{c} elec unless data entity @s data.p.r$(r).b{c}{{t:0}}" for c in range(1, 6)]
 al += ["scoreboard players set #f0 elec 0", "scoreboard players set #f6 elec 0"]
 for k in range(6):
@@ -242,7 +242,7 @@ al.append("function elec:ui/wlink with storage elec:ui s")
 fn("ui/autolink", al)
 fn("ui/wlink", "$data modify entity @s data.p.r$(r) merge value {" + ",".join(f"l{i}:$(l{i})b" for i in range(6)) + "}")
 
-# ---- bobine choisie dans la palette
+# ---- coil chosen in the palette
 fn("ui/t_coil",
    "scoreboard players operation #val elec = @s elec.coil",
    "scoreboard players set @s elec.coil 0",
@@ -275,7 +275,7 @@ fn("ui/t_coil2",
    "function elec:ui/main")
 fn("ui/wcoil", "$data modify entity @s data.p.r$(r).q set value {t:$(t),k:$(k),n:$(n),p:$(p),pre:$(pre)}")
 
-# ---- présélection tempo / compteur
+# ---- timer / counter preset
 fn("ui/preset",
    "scoreboard players operation #p elec = #val elec",
    "scoreboard players remove #p elec 140",
@@ -292,7 +292,7 @@ fn("ui/preset2",
    "function elec:ui/preset3 with storage elec:ui s")
 fn("ui/preset3", "$data modify entity @s data.p.r$(r).q merge value {p:$(p),pre:$(pre)}")
 
-# ---- actions de la barre d'outils
+# ---- toolbar actions
 fn("ui/find_tgt",
    "scoreboard players operation #net elec = @e[type=minecraft:marker,tag=elec.cur,limit=1] elec.net",
    "execute as @e[type=minecraft:marker,tag=elec.api] if score @s elec.net = #net elec run tag @s add elec.tgt")
@@ -353,7 +353,7 @@ for i, (title, wiring, _) in enumerate(EXAMPLES):
                                                                        tc("\nCliquez ensuite sur « ⇩ API » pour l'envoyer dans l'automate.", "gray")))
 fn("ui/example", ex, "function elec:ui/main")
 
-# ---- câblage d'un appareil (palette, un clic)
+# ---- wiring a device (palette, one click)
 fn("ui/cfg_open",
    "tag @e[type=minecraft:marker,tag=elec.cfgc] remove elec.cfgc",
    "scoreboard players operation #sel elec = @s elec.sel",
@@ -426,7 +426,7 @@ fn("ui/cfg_msg",
    "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.in] run tellraw @s [" + tc("✔ Câblé : API n°", "green") + "," + sc("#net") + "," + tc(" · borne I", "green") + "," + sc("#ch1") + "]",
    "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.out] run tellraw @s [" + tc("✔ Câblé : API n°", "green") + "," + sc("#net") + "," + tc(" · borne Q", "green") + "," + sc("#ch1") + "]")
 
-# ---- dialogues statiques
+# ---- static dialogs
 RUN = lambda cmd: {"type": "minecraft:run_command", "command": cmd}
 BACK = {"label": "◀ Retour", "action": RUN("trigger elec.ui set 9")}
 pal = []

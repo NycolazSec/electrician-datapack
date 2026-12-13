@@ -1,9 +1,9 @@
-# =====================================================================  INTERFACE GRAPHIQUE (police elec:ld)
-# exécuté après ui_zelio.py : remplace la grille de boutons par un schéma dessiné et cliquable.
+# =====================================================================  GRAPHICAL INTERFACE (elec:ld font)
+# executed after ui_zelio.py: replaces the button grid with a drawn, clickable diagram.
 import glyphs as GL
 
 g = GL.g
-CANVAS_W = 14 + 2 + 5 * (30 + 4) + 36 + 2      # largeur GUI d'une ligne du schéma (224)
+CANVAS_W = 14 + 2 + 5 * (30 + 4) + 36 + 2      # GUI width of a diagram line (224)
 GW = {"cell": 30, "bnd": 4, "coil": 36, "rail": 2, "gut": 14, "led": 10, "icon": 18, "sep": 4}
 
 
@@ -52,7 +52,7 @@ LD = {
     "qbo": {f"t{t}": g(f"q_{t}_on") for t in range(7)},
 }
 
-# barre d'outils (2 bandes) – icônes cliquables
+# toolbar (2 bands) – clickable icons
 TOOLS_BAR = [("up", 10, "Transférer le programme PC → automate"), ("down", 11, "Lire le programme automate → PC"),
              None, ("run", 12, "RUN / STOP de l'automate"), ("stop", 12, "RUN / STOP de l'automate"),
              None, ("net", 13, "Changer d'automate cible"), ("ex", 15, "Ouvrir un exemple"),
@@ -87,7 +87,7 @@ def ldclick(code):
     return f"data modify storage elec:scr ld[-1].click_event set value {snbt(click(code))}"
 
 
-# ---- cellules (macros)
+# ---- cells (macros)
 for row in "ab":
     fn(f"ld/t{row}",
        "data modify storage elec:scr ld append value {text:\"\"}",
@@ -114,7 +114,7 @@ fn("ld/qb",
    "$data modify storage elec:scr ld[-1].hover_event.value set from storage elec:tok qtip.t$(t)p$(p)",
    "$execute if score #live elec matches 1 if score #rp elec matches 1 run data modify storage elec:scr ld[-1].text set from storage elec:tok ld.qbo.t$(t)")
 
-# ---- réseaux
+# ---- rungs
 for r in range(8):
     P_ = f"data.p.r{r}"
     base = 1000 + r * 100
@@ -164,7 +164,7 @@ fn("ld/rungs",
    used,
    [f"execute if score #last elec matches {r - 1}.. run function elec:ld/r{r}" if r else "function elec:ld/r0" for r in range(8)])
 
-# ---- voyants d'entrées / sorties (supervision)
+# ---- input / output lights (monitoring)
 LED_LINE_W = gw("g_I", "rail") + 8 * (10 + 4)
 PAD = CANVAS_W - LED_LINE_W
 assert PAD == 3 * 30 + 4 + 2, PAD
@@ -177,7 +177,7 @@ for lab, kv in (("I", 0), ("Q", 1)):
     io.append(ldapp(g("c_top_blank", "c_top_blank", "c_top_blank", "b_blank", "rail") + "\n"))
 fn("ld/io", io)
 
-# ---- dialogue principal
+# ---- main dialog
 fn("ui/main",
    "execute as @e[type=minecraft:marker,tag=elec.cur,limit=1] run function elec:ui/main_status",
    "scoreboard players set #live elec 0",
@@ -204,7 +204,7 @@ fn("ui/main_show",
    'body:{type:"minecraft:plain_message",width:240,contents:$(body)},'
    'action:{label:"Fermer",width:120}}')
 
-# ---- écran du PC (même dessin, sans barre d'outils)
+# ---- PC screen (same drawing, without the toolbar)
 fn("pc/screen",
    "scoreboard players operation #uid elec = @s elec.uid",
    "scoreboard players operation #net elec = @s elec.net",
@@ -224,7 +224,7 @@ fn("pc/screen",
    "tag @e[type=minecraft:marker,tag=elec.src] remove elec.src")
 fn("pc/hdr", '$data modify storage elec:scr ld append value {text:"AutoLadder · API n°$(net) · supervision\\n",font:"minecraft:default",color:"#7FD0FF"}')
 
-# ---- palettes graphiques (dialogues statiques)
+# ---- graphical palettes (static dialogs)
 pc_ = [C("", font="elec:ld", shadow_color=0)]
 for k in range(5):
     for nc in (False, True):

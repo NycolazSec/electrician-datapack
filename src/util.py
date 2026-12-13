@@ -21,7 +21,7 @@ def quat_axis(axis, deg):
     return (x * s, y * s, z * s, math.cos(h))
 
 def qrot(q, v):
-    # rotation d'un vecteur par un quaternion (x,y,z,w)
+    # rotation of a vector by a quaternion (x,y,z,w)
     x, y, z, w = q
     vx, vy, vz = v
     # t = 2 * cross(q.xyz, v)
@@ -37,14 +37,14 @@ def tf(translation, scale, lq=(0, 0, 0, 1)):
             % (fl(lq), fl(translation), fl(scale)))
 
 def block_tf(c, s, lq=(0, 0, 0, 1)):
-    """transformation d'un block_display pour une boîte de centre c et taille s, tournée de lq autour de son centre."""
+    """block_display transformation for a box of centre c and size s, rotated by lq around its centre."""
     half = (s[0] / 2, s[1] / 2, s[2] / 2)
     r = qrot(lq, half)
     tr = (c[0] - r[0], c[1] - r[1], c[2] - r[2])
     return tf(tr, s, lq)
 
 def snbt(v):
-    """Python -> SNBT (int, bool->byte, str, list, dict). Les tuples ('b', n) donnent un byte."""
+    """Python -> SNBT (int, bool->byte, str, list, dict). Tuples ('b', n) give a byte."""
     if isinstance(v, bool):
         return "1b" if v else "0b"
     if isinstance(v, tuple) and len(v) == 2 and v[0] == "b":

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Aperçu pixel-exact du rendu des composants texte (police elec:ld + police par défaut approximée)."""
+"""Pixel-exact preview of the text components (elec:ld font + approximated default font)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
@@ -38,7 +38,7 @@ def render(comps, scale=2, bg=(36, 40, 48)):
     y = 8 * scale
     maxw = 0
     for ln in lines:
-        # largeur de la ligne
+        # line width
         def walk(draw=False, x0=0):
             x = x0
             for part, st in ln:
@@ -67,7 +67,7 @@ def render(comps, scale=2, bg=(36, 40, 48)):
     return img.crop((0, 0, W, y + 8 * scale))
 
 def software_components():
-    """Composants du logiciel AutoLadder avec l'exemple 3 chargé, en ligne, API en RUN."""
+    """Components of the AutoLadder software with example 3 loaded, online, PLC in RUN."""
     vm = VM()
     for f in ("elec:init/tables", "elec:init/ui", "elec:init/ld"):
         vm.run_function(f, None)
@@ -84,7 +84,8 @@ def software_components():
         vm.run_function("elec:plc/read", plc, {"net": 1}); vm.run_function("elec:plc/scan", plc)
     vm.ss("#live", "elec", 1, plc); vm.ss("#iol", "elec", 1, plc)
     vm.storage["elec:scr"] = {"ld": copy.deepcopy(vm.storage["elec:tok"]["ld"]["tbar"])}
-    vm.storage["elec:scr"]["ld"].append({"text": "API n°1 · RUN · en ligne ●\n", "font": "minecraft:default", "color": "#B9C6D8"})
+    status = "PLC No. 1 · RUN · online ●\n" if os.environ.get("ELEC_LANG") == "en" else "API n°1 · RUN · en ligne ●\n"
+    vm.storage["elec:scr"]["ld"].append({"text": status, "font": "minecraft:default", "color": "#B9C6D8"})
     vm.run_function("elec:ld/rungs", plc)
     vm.storage["elec:scr"]["ld"].append({"text": "\n", "font": "minecraft:default"})
     vm.run_function("elec:ld/io", plc)
@@ -93,7 +94,7 @@ def software_components():
 if __name__ == "__main__":
     comps = software_components()
     json.dump(comps, open(BUILD + '/ld_ex3.json', 'w'), ensure_ascii=False)
-    print(len(comps), "composants,", len(json.dumps(comps, ensure_ascii=False)), "caractères")
+    print(len(comps), "components,", len(json.dumps(comps, ensure_ascii=False)), "characters")
     render(comps).save(BUILD + '/apercu_logiciel.png')
     pal = json.load(open(BUILD + '/ElectricienRealiste_DP/data/elec/dialog/palette_contact.json'))
     render(pal["body"][1]["contents"]).save(BUILD + '/apercu_palette.png')

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Validation hors-ligne du datapack contre l'arbre Brigadier de Minecraft 26.4 (mcmeta)."""
+"""Offline validation of the datapack against the Brigadier tree of Minecraft 26.4 (mcmeta)."""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
@@ -32,7 +32,7 @@ NUM = re.compile(r"[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?[bBsSlLfFdD]?$")
 def snbt_value(s, i):
     i = skip_ws(s, i)
     if i >= len(s):
-        raise PErr("SNBT: fin inattendue")
+        raise PErr("SNBT: unexpected end")
     c = s[i]
     if c == "{":
         i += 1
@@ -45,7 +45,7 @@ def snbt_value(s, i):
             key, i = snbt_key(s, i)
             i = skip_ws(s, i)
             if i >= len(s) or s[i] != ":":
-                raise PErr(f"SNBT: ':' attendu après la clé {key!r} à {i}: {s[max(0,i-30):i+30]!r}")
+                raise PErr(f"SNBT: ':' expected after key {key!r} at {i}: {s[max(0,i-30):i+30]!r}")
             val, i = snbt_value(s, i + 1)
             out[key] = val
             i = skip_ws(s, i)
@@ -54,7 +54,7 @@ def snbt_value(s, i):
                 continue
             if i < len(s) and s[i] == "}":
                 return out, i + 1
-            raise PErr(f"SNBT: ',' ou '}}' attendu à {i}: {s[max(0,i-40):i+40]!r}")
+            raise PErr(f"SNBT: ',' or '}}' expected at {i}: {s[max(0,i-40):i+40]!r}")
     if c == "[":
         i += 1
         i = skip_ws(s, i)
@@ -73,12 +73,12 @@ def snbt_value(s, i):
                 continue
             if s[i] == "]":
                 return out, i + 1
-            raise PErr(f"SNBT: ',' ou ']' attendu à {i}: {s[max(0,i-30):i+30]!r}")
+            raise PErr(f"SNBT: ',' or ']' expected at {i}: {s[max(0,i-30):i+30]!r}")
     if c in "\"'":
         return snbt_string(s, i)
     m = UNQ.match(s, i)
     if not m:
-        raise PErr(f"SNBT: valeur invalide à {i}: {s[i:i+30]!r}")
+        raise PErr(f"SNBT: invalid value at {i}: {s[i:i+30]!r}")
     tok = m.group(0)
     if NUM.match(tok):
         t = tok[-1].lower()
@@ -101,7 +101,7 @@ def snbt_string(s, i):
         if ch == "\\":
             nx = s[i + 1]
             if nx not in "\\\"'nrtbfsuUxN":
-                raise PErr(f"SNBT: échappement invalide \\{nx}")
+                raise PErr(f"SNBT: invalid escape \\{nx}")
             out.append({"n": "\n"}.get(nx, nx))
             i += 2
             continue
@@ -109,7 +109,7 @@ def snbt_string(s, i):
             return "".join(out), i + 1
         out.append(ch)
         i += 1
-    raise PErr("SNBT: chaîne non fermée")
+    raise PErr("SNBT: unclosed string")
 
 
 def snbt_key(s, i):
@@ -117,14 +117,14 @@ def snbt_key(s, i):
         return snbt_string(s, i)
     m = UNQ.match(s, i)
     if not m:
-        raise PErr(f"SNBT: clé invalide à {i}: {s[i:i+20]!r}")
+        raise PErr(f"SNBT: invalid key at {i}: {s[i:i+20]!r}")
     return m.group(0), m.end()
 
 
 def parse_snbt_full(s):
     v, i = snbt_value(s, 0)
     if skip_ws(s, i) != len(s):
-        raise PErr("SNBT: données en trop")
+        raise PErr("SNBT: trailing data")
     return v
 
 
@@ -132,7 +132,7 @@ def parse_snbt_full(s):
 def word(s, i, pat=r"[^\s]+"):
     m = re.compile(pat).match(s, i)
     if not m or m.end() == i:
-        raise PErr(f"mot attendu à {i}: {s[i:i+20]!r}")
+        raise PErr(f"word expected at {i}: {s[i:i+20]!r}")
     return m.group(0), m.end()
 
 
@@ -157,7 +157,7 @@ def balanced(s, i, open_c, close_c):
             if depth == 0:
                 return j + 1
         j += 1
-    raise PErr("crochets non équilibrés")
+    raise PErr("unbalanced brackets")
 
 
 RL = r"#?[a-z0-9_.\-]+(:[a-z0-9_.\-/]+)?"
@@ -168,19 +168,19 @@ ETYPE_TAGS = {"elec:ignore"}
 
 
 def parse_selector_opts(body):
-    # body sans crochets
+    # body without brackets
     i = 0
     while i < len(body):
         i = skip_ws(body, i)
         m = re.compile(r"[a-z_]+").match(body, i)
         if not m:
-            raise PErr(f"sélecteur: option invalide {body[i:i+20]!r}")
+            raise PErr(f"selector: invalid option {body[i:i+20]!r}")
         key = m.group(0)
         if key not in SEL_KEYS:
-            raise PErr(f"sélecteur: option inconnue {key}")
+            raise PErr(f"selector: unknown option {key}")
         i = skip_ws(body, m.end())
         if body[i] != "=":
-            raise PErr("sélecteur: '=' attendu")
+            raise PErr("selector: '=' expected")
         i = skip_ws(body, i + 1)
         if body[i] == "{":
             j = balanced(body, i, "{", "}")
@@ -193,34 +193,34 @@ def parse_selector_opts(body):
             v = val.lstrip("!")
             if v.startswith("#"):
                 if v[1:] not in ETYPE_TAGS:
-                    raise PErr(f"tag d'entité inconnu {v}")
+                    raise PErr(f"unknown entity tag {v}")
             elif ("minecraft:" + v if ":" not in v else v).replace("minecraft:", "") not in ENTITY_TYPES:
-                raise PErr(f"type d'entité inconnu {v}")
+                raise PErr(f"unknown entity type {v}")
         if key == "scores":
             inner = val[1:-1]
             for part in filter(None, inner.split(",")):
                 k, _, r = part.partition("=")
                 if not re.fullmatch(r"[A-Za-z0-9_.\-+]+", k.strip()) or not re.fullmatch(r"-?\d*(\.\.)?-?\d*", r.strip()):
-                    raise PErr(f"scores invalide {part}")
+                    raise PErr(f"invalid scores {part}")
         if key == "nbt":
             parse_snbt_full(val.lstrip("!"))
         if key in ("distance", "level") and not re.fullmatch(r"(-?\d*\.?\d*)(\.\.)?(-?\d*\.?\d*)", val):
-            raise PErr(f"plage invalide {val}")
+            raise PErr(f"invalid range {val}")
         if key == "sort" and val not in ("nearest", "furthest", "random", "arbitrary"):
-            raise PErr("sort invalide")
+            raise PErr("invalid sort")
         if key == "gamemode" and val.lstrip("!") not in ("survival", "creative", "adventure", "spectator"):
-            raise PErr("gamemode invalide")
+            raise PErr("invalid gamemode")
         i = skip_ws(body, j)
         if i < len(body):
             if body[i] != ",":
-                raise PErr(f"sélecteur: ',' attendu: {body[i:i+20]!r}")
+                raise PErr(f"selector: ',' expected: {body[i:i+20]!r}")
             i += 1
 
 
 def p_entity(s, i, arg):
     if s.startswith("@", i):
         if i + 1 >= len(s) or s[i + 1] not in "parsen":
-            raise PErr("sélecteur invalide")
+            raise PErr("invalid selector")
         j = i + 2
         if j < len(s) and s[j] == "[":
             k = balanced(s, j, "[", "]")
@@ -236,11 +236,11 @@ def p_coords(n):
         for k in range(n):
             if k:
                 if i >= len(s) or s[i] != " ":
-                    raise PErr("coordonnée manquante")
+                    raise PErr("missing coordinate")
                 i += 1
             m = re.compile(r"[~^]?-?(\d+\.?\d*|\.\d+)?").match(s, i)
             if not m or m.end() == i:
-                raise PErr(f"coordonnée invalide {s[i:i+10]!r}")
+                raise PErr(f"invalid coordinate {s[i:i+10]!r}")
             i = m.end()
         return i
     return f
@@ -250,7 +250,7 @@ def p_regex(pat):
     def f(s, i, arg):
         m = re.compile(pat).match(s, i)
         if not m or m.end() == i:
-            raise PErr(f"motif {pat} attendu à {s[i:i+20]!r}")
+            raise PErr(f"pattern {pat} expected at {s[i:i+20]!r}")
         return m.end()
     return f
 
@@ -259,7 +259,7 @@ def p_snbt(compound_only=False):
     def f(s, i, arg):
         v, j = snbt_value(s, i)
         if compound_only and not isinstance(v, dict):
-            raise PErr("compound attendu")
+            raise PErr("compound expected")
         CHECKS.append((arg.get("type"), v))
         return j
     return f
@@ -268,7 +268,7 @@ def p_snbt(compound_only=False):
 def p_block(s, i, arg):
     m = re.compile(RL).match(s, i)
     if not m:
-        raise PErr("bloc attendu")
+        raise PErr("block expected")
     bid = m.group(0)
     j = m.end()
     props = {}
@@ -281,11 +281,11 @@ def p_block(s, i, arg):
     if not bid.startswith("#"):
         full = bid.split(":", 1)[1] if ":" in bid else bid
         if full not in BLOCKS:
-            raise PErr(f"bloc inconnu {full}")
+            raise PErr(f"unknown block {full}")
         defs = BLOCKS[full][0]
         for a, b in props.items():
             if a not in defs or b not in defs[a]:
-                raise PErr(f"propriété {a}={b} invalide pour {full}")
+                raise PErr(f"invalid property {a}={b} for {full}")
     if j < len(s) and s[j] == "{":
         v, j = snbt_value(s, j)
     return j
@@ -297,17 +297,17 @@ def p_item(s, i, arg):
     else:
         m = re.compile(RL).match(s, i)
         if not m:
-            raise PErr("objet attendu")
+            raise PErr("item expected")
         j = m.end()
     if j < len(s) and s[j] == "[":
         k = balanced(s, j, "[", "]")
         inner = s[j + 1:k - 1]
         m2 = re.match(r"(minecraft:)?([a-z_/]+)(~|=)(.*)$", inner)
         if not m2:
-            raise PErr(f"prédicat d'objet invalide {inner}")
+            raise PErr(f"invalid item predicate {inner}")
         comp = m2.group(2)
         if m2.group(3) == "~" and comp not in REG["data_component_predicate_type"]:
-            raise PErr(f"prédicat ~ inconnu {comp}")
+            raise PErr(f"unknown ~ predicate {comp}")
         parse_snbt_full(m2.group(4))
         j = k
     return j
@@ -323,7 +323,7 @@ def p_path(s, i, arg):
         else:
             j += 1
     if j == i:
-        raise PErr("chemin NBT vide")
+        raise PErr("empty NBT path")
     return j
 
 
@@ -366,7 +366,7 @@ CHECKS = []
 
 
 def parse_node_children(node, s, i, path):
-    """Essaye les enfants de node à partir de s[i]. Renvoie True si une branche consomme toute la ligne."""
+    """Tries the children of node from s[i]. Returns True if a branch consumes the whole line."""
     children = node.get("children", {})
     if i >= len(s):
         return node.get("executable", False)
@@ -374,7 +374,7 @@ def parse_node_children(node, s, i, path):
         return False
     i += 1
     errs = []
-    # littéraux d'abord
+    # literals first
     for name, ch in children.items():
         if ch["type"] == "literal":
             if s.startswith(name, i) and (i + len(name) == len(s) or s[i + len(name)] == " "):
@@ -429,14 +429,14 @@ def parse_root(s, i=0):
     return follow(TREE["children"][cmd], s, m.end(), [cmd])
 
 
-# validation des block_state des block_display dans les SNBT
+# validation of block_display block_state values inside SNBT
 def check_block_states(v):
     if isinstance(v, dict):
         bs = v.get("block_state")
         if isinstance(bs, dict) and "Name" in bs:
             n = bs["Name"].split(":", 1)[-1]
             if n not in BLOCKS:
-                raise PErr(f"block_state inconnu {bs['Name']}")
+                raise PErr(f"unknown block_state {bs['Name']}")
         for x in v.values():
             check_block_states(x)
     elif isinstance(v, list):
@@ -444,7 +444,7 @@ def check_block_states(v):
             check_block_states(x)
 
 
-# ------------------------------------------------------------------ dialogues
+# ------------------------------------------------------------------ dialogs
 DIALOG_COMMON = {"type", "title", "external_title", "body", "inputs", "can_close_with_escape", "pause", "after_action"}
 DIALOG_TYPES = {"notice": {"action"}, "confirmation": {"yes", "no"}, "multi_action": {"actions", "exit_action", "columns"},
                 "dialog_list": {"dialogs", "exit_action", "columns", "button_width"}, "server_links": {"exit_action", "columns", "button_width"}}
@@ -463,25 +463,25 @@ def strip_ns(t):
 
 def check_button(b, where):
     if not isinstance(b, dict):
-        raise PErr(f"{where}: bouton non compound")
+        raise PErr(f"{where}: button is not a compound")
     extra = set(b) - {"label", "tooltip", "width", "action"}
     if extra:
-        raise PErr(f"{where}: champs inconnus {extra}")
+        raise PErr(f"{where}: unknown fields {extra}")
     if "label" not in b:
-        raise PErr(f"{where}: label manquant")
+        raise PErr(f"{where}: missing label")
     if "action" in b:
         a = b["action"]
         t = strip_ns(a["type"])
         if t not in ACTION_FIELDS:
-            raise PErr(f"{where}: action inconnue {t}")
+            raise PErr(f"{where}: unknown action {t}")
         extra = set(a) - {"type"} - ACTION_FIELDS[t]
         if extra:
-            raise PErr(f"{where}: champs d'action inconnus {extra}")
+            raise PErr(f"{where}: unknown action fields {extra}")
         if t == "run_command":
             cmd = a["command"].lstrip("/")
             LAST_ERR.clear()
             if not parse_root(cmd):
-                raise PErr(f"{where}: commande invalide {cmd!r}")
+                raise PErr(f"{where}: invalid command {cmd!r}")
         if t == "show_dialog":
             DIALOG_REFS.add(a["dialog"])
 
@@ -494,12 +494,12 @@ def check_dialog(d, where):
         return
     t = strip_ns(d.get("type", "?"))
     if t not in DIALOG_TYPES:
-        raise PErr(f"{where}: type de dialogue inconnu {t}")
+        raise PErr(f"{where}: unknown dialog type {t}")
     extra = set(d) - DIALOG_COMMON - DIALOG_TYPES[t]
     if extra:
-        raise PErr(f"{where}: champs inconnus {extra}")
+        raise PErr(f"{where}: unknown fields {extra}")
     if "title" not in d:
-        raise PErr(f"{where}: title manquant")
+        raise PErr(f"{where}: missing title")
     if t == "multi_action":
         for k, b in enumerate(d["actions"]):
             check_button(b, f"{where}.actions[{k}]")
@@ -513,20 +513,20 @@ def check_dialog(d, where):
         bt = strip_ns(b["type"])
         if bt == "plain_message":
             if set(b) - {"type", "contents", "width"}:
-                raise PErr(f"{where}: body champs inconnus")
+                raise PErr(f"{where}: unknown body fields")
     for inp in d.get("inputs", []):
         it = strip_ns(inp["type"])
         extra = set(inp) - {"type", "key"} - INPUT_FIELDS[it]
         if extra:
-            raise PErr(f"{where}: input champs inconnus {extra}")
+            raise PErr(f"{where}: unknown input fields {extra}")
         if not re.fullmatch(r"[A-Za-z0-9_]+", inp["key"]):
-            raise PErr(f"{where}: clé d'input invalide")
+            raise PErr(f"{where}: invalid input key")
         if it == "single_option":
             if not isinstance(inp["options"], list) or not inp["options"]:
-                raise PErr(f"{where}: options vides")
+                raise PErr(f"{where}: empty options")
             for o in inp["options"]:
                 if set(o) - {"id", "display", "initial"}:
-                    raise PErr(f"{where}: option champs inconnus")
+                    raise PErr(f"{where}: unknown option fields")
 
 
 # ------------------------------------------------------------------ macros
@@ -553,7 +553,7 @@ def subst(line, fname):
     def rep(m):
         k = m.group(1)
         if k not in SAMPLE:
-            raise PErr(f"variable de macro inconnue {k}")
+            raise PErr(f"unknown macro variable {k}")
         v = SAMPLE[k]
         if fname.endswith("ui/wlink") and k.startswith("l"):
             v = "1"
@@ -638,8 +638,8 @@ def main():
                             check_dialog(val, f"{fname}:{ln}")
                         except (PErr, KeyError) as e:
                             errors.append(f"{fname}:{ln}: dialogue: {e}")
-    print(f"lignes de commande vérifiées : {n_lines}")
-    print(f"erreurs : {len(errors)}")
+    print(f"command lines checked: {n_lines}")
+    print(f"errors: {len(errors)}")
     for e in errors[:80]:
         print(" -", e)
     return len(errors)

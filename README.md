@@ -1,150 +1,168 @@
 <p align="center">
-  <img src="docs/banniere.png" alt="Électricien Réaliste : datapack et resource pack Minecraft Java 26.4">
+  <img src="docs/en/banner.png" alt="Realistic Electrician: datapack and resource pack for Minecraft Java 26.4">
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.4-62B47A?style=flat-square" alt="Minecraft Java 26.4">
   <img src="https://img.shields.io/badge/data%20pack-129-4C8BF5?style=flat-square" alt="Data pack 129">
   <img src="https://img.shields.io/badge/resource%20pack-104-4C8BF5?style=flat-square" alt="Resource pack 104">
-  <img src="https://img.shields.io/badge/serveur-Vanilla%20%7C%20Paper%20%7C%20Purpur-F5B62E?style=flat-square" alt="Vanilla, Paper, Purpur">
-  <img src="https://img.shields.io/badge/aucun%20mod-requis-9AA6B8?style=flat-square" alt="Aucun mod requis">
+  <img src="https://img.shields.io/badge/server-Vanilla%20%7C%20Paper%20%7C%20Purpur-F5B62E?style=flat-square" alt="Vanilla, Paper, Purpur">
+  <img src="https://img.shields.io/badge/language-English%20%7C%20Fran%C3%A7ais-9AA6B8?style=flat-square" alt="English, Français">
 </p>
 
 <p align="center">
   <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
   &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
   &nbsp;·&nbsp; <a href="#installation">Installation</a>
-  &nbsp;·&nbsp; <a href="#mise-en-service-rapide">Mise en service</a>
-  &nbsp;·&nbsp; <a href="#construire-depuis-les-sources">Sources</a>
+  &nbsp;·&nbsp; <a href="#quick-start">Quick start</a>
+  &nbsp;·&nbsp; <a href="README.fr.md">Français</a>
 </p>
 
-**Électricien Réaliste** transforme Minecraft en simulateur d'électricien, sans aucun mod.
-Tu câbles des boutons et des voyants sur un automate, tu le programmes en ladder sur un vrai logiciel
-dessiné et cliquable, et tu alimentes le tout par un réseau HTB / HTA / BT avec ses transformateurs.
-Les protections réagissent comme en vrai : surcharge, court-circuit, défaut d'isolement. Pour intervenir
-en sécurité, il faut consigner.
+**Realistic Electrician** (*Électricien Réaliste*) turns Minecraft into an electrician simulator, with no mods.
+You wire push buttons and pilot lights to a PLC, program it in ladder logic with a real drawn, clickable
+piece of software, and feed everything from an HV / MV / LV grid with its transformers. Protection devices
+behave like the real ones: overload, short circuit, insulation fault. To work safely, you have to lock out.
+
+The whole pack is available in **English and French**: one command switches the language of every message,
+menu, item and on-device display.
 
 ---
 
-## AutoLadder, le logiciel de programmation
+## AutoLadder, the programming software
 
-<img src="docs/logiciel.png" alt="Le logiciel AutoLadder avec un programme d'auto-maintien en ligne, et les palettes de contacts et de bobines">
+<img src="docs/en/software.png" alt="The AutoLadder software with a self-holding program online, and the contact and coil palettes">
 
-- **Schéma ladder dessiné** grâce à une police graphique : on clique directement sur une case pour y poser un symbole.
-- **Palettes de symboles** : contacts NO / NF sur les entrées, sorties, bits internes, tempos et compteurs ;
-  bobines, set / reset, télérupteur, tempo travail, compteur, remises à zéro.
-- **Branches en parallèle** (OU) reliées automatiquement.
-- **Barre d'outils** : transférer PC → API, lire API → PC, RUN / STOP, choix de l'automate, exemples, aide, effacer.
-- **Visualisation en ligne** : quand le programme du PC est celui qui tourne dans l'API, les contacts passants
-  et les bobines actives s'allument en vert, avec les voyants des entrées / sorties en bas.
-- **Écran de supervision** au-dessus du PC, qui affiche le même schéma.
-- **7 programmes d'exemple** : auto-maintien, inverseur de sens, étoile-triangle, clignoteur, minuterie d'escalier,
-  convoyeur avec comptage, télérupteur va-et-vient.
+- **Drawn ladder diagram** made with a custom graphic font: click any cell to place a symbol.
+- **Symbol palettes**: NO / NC contacts on inputs, outputs, internal bits, timers and counters;
+  coils, set / reset, impulse relay, on-delay timer, counter, resets.
+- **Parallel branches** (OR) linked automatically.
+- **Toolbar**: transfer PC → PLC, read PLC → PC, RUN / STOP, target PLC, examples, help, clear.
+- **Online monitoring**: when the PC program is the one running in the PLC, conducting contacts and active
+  coils light up green, with the input / output lights at the bottom.
+- **Monitoring screen** above the PC, showing the same diagram.
+- **7 example programs**: self-holding start/stop, forward/reverse starter, star-delta starter, flasher,
+  stairwell timer, conveyor with batch counting, two-way impulse relay lighting.
 
-L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 cases sur 2 lignes, écriture des sorties.
+The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, write outputs.
 
-## Le réseau électrique
+## The power grid
 
-<img src="docs/reseau.png" alt="Chaîne poste source, transformateur, coffret BT et récepteurs, avec les protections de chaque étage">
+<img src="docs/en/grid.png" alt="Chain from the primary substation to the transformer, the LV board and the loads, with the protection of each stage">
 
-- **Poste source** HTB / HTA 63 kV → 20 kV, avec interrupteur HTA.
-- **Transformateur** HTA / BT 20 kV → 400 V, de 25 à 400 kVA, avec fusibles HTA et disjoncteur BT général.
-  Trop chargé, il chauffe puis déclenche et coupe tout l'aval.
-- **Coffret BT** : disjoncteur de 10 à 63 A et différentiel 30 mA (Maj + clic droit pour le tester).
-  Déclenchement thermique en cas de surcharge, magnétique et instantané en cas de court-circuit.
-- **Vraies charges en watts** : luminaire 80 W, convoyeur 750 W, moteur 1,5 kW avec courant d'appel au démarrage,
-  radiateur 2 kW, borne de recharge VE 7,4 kW.
-- **Défauts** : de l'eau sur un appareil sous tension provoque un court-circuit ; démonter un appareil HTA / HTB
-  sans consigner provoque un arc électrique.
-- La **pince ampèremétrique** affiche le courant, le calibre et la charge du transformateur.
+- **Primary substation** HV / MV 63 kV → 20 kV, with an MV switch.
+- **Transformer** MV / LV 20 kV → 400 V, 25 to 400 kVA, with MV fuses and a main LV breaker.
+  When overloaded it heats up, then trips and cuts everything downstream.
+- **LV board**: 10 to 63 A circuit breaker and 30 mA RCD (Shift + right-click to test it).
+  Thermal trip on overload, instant magnetic trip on a short circuit.
+- **Real loads in watts**: light fitting 80 W, conveyor 750 W, motor 1.5 kW with inrush current at start-up,
+  heater 2 kW, EV charger 7.4 kW.
+- **Faults**: water on a live device causes a short circuit; removing an MV / HV device without lockout
+  causes an arc flash.
+- The **clamp meter** shows the current, the breaker rating and the transformer load.
 
-## Le matériel
+## The hardware
 
-<img src="docs/galerie.png" alt="Tous les appareils et outils du pack, rendus à partir des modèles 3D">
+<img src="docs/en/gallery.png" alt="Every device and tool of the pack, rendered from the 3D models">
 
-Chaque appareil est un vrai modèle 3D du resource pack, avec ses pièces animées : boutons qui s'enfoncent,
-levier du disjoncteur, voyants et luminaire qui s'allument, accouplement du moteur qui tourne, convoyeur
-qui transporte les entités. Les modules d'entrée et de sortie redstone relient l'automate aux portes, pistons
-et lampes vanilla.
+Every device is a real 3D model from the resource pack, with its own animated parts: buttons that press in,
+the breaker lever, pilot lights and light fittings that light up, a spinning motor coupling, a conveyor that
+carries entities. The redstone input and output modules connect the PLC to vanilla doors, pistons and lamps.
 
-## Sécurité et consignation
+## Safety and lockout
 
-| Tension | Appareils | Risque |
+| Voltage | Devices | Risk |
 |---|---|---|
-| **TBTS 24 V** | boutons, capteurs, voyants, modules | aucun |
-| **BT 230 / 400 V** | automate, luminaire, moteur, convoyeur, coffret | électrisation au démontage sous tension, le différentiel déclenche |
-| **HTA 20 kV / HTB 63 kV** | transformateur, poste source | arc électrique, les gants BT ne protègent pas |
+| **SELV 24 V** | buttons, sensors, pilot lights, modules | none |
+| **LV 230 / 400 V** | PLC, light fitting, motor, conveyor, board | electric shock when removed while live, the RCD trips |
+| **MV 20 kV / HV 63 kV** | transformer, primary substation | arc flash, LV gloves do not protect you |
 
-**Consigner avant d'intervenir**, comme sur un chantier : mettre le disjoncteur sur O, poser le cadenas,
-vérifier l'absence de tension à la VAT, puis démonter. En HTA / HTB : ouvrir l'appareil, cadenas, VAT HT.
+**Lock out before working**, like on a real job site: switch the breaker to O, fit the padlock,
+test for absence of voltage with the tester, then remove. At MV / HV: open the device, padlock, HV tester.
 
 ---
 
 ## Installation
 
-1. Télécharge les deux zips : [datapack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip) et [resource pack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip) (dossier [`dist/`](dist)).
-2. `ElectricienRealiste_DP.zip` va dans `saves/<ton monde>/datapacks/` (ou `world/datapacks/` sur un serveur),
-   puis `/reload`.
-3. `ElectricienRealiste_RP.zip` est le resource pack : il est **indispensable**, car il contient les modèles 3D
-   et la police du logiciel.
-4. En jeu : `/function elec:kit` pour recevoir le kit, ou `/function elec:catalogue` en Créatif
-   (aussi dans **Échap → ⚡ Catalogue électricien**).
+1. Download both zips: [datapack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip)
+   and [resource pack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip)
+   (folder [`dist/`](dist)).
+2. Put `ElectricienRealiste_DP.zip` in `saves/<your world>/datapacks/` (or `world/datapacks/` on a server),
+   then run `/reload`.
+3. `ElectricienRealiste_RP.zip` is the resource pack. It is **required**: it holds the 3D models
+   and the font of the software.
+4. In game: `/function elec:kit` to get the kit, or **Esc → ⚡ Électricien Réaliste → Catalogue** in Creative mode.
 
-### Sur un serveur
+### Language
 
-Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.properties` :
+The language applies to the whole server, because the screens and labels on the devices are shared by
+every player. Operators switch it with:
+
+```mcfunction
+/function elec:lang/en
+/function elec:lang/fr
+```
+
+or from **Esc → ⚡ Électricien Réaliste → English / Français**. A new world starts in English; a world that
+already had the pack stays in French. Devices already placed switch language too, but items already in
+inventories keep the name they were given with.
+
+### On a server
+
+The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=0f6325846071ffcd10cce8ce4567a0cfd42236da
+resource-pack-sha1=a2399c2e572356ed3a8dc6be0d088293b1fad947
 require-resource-pack=true
 ```
 
-Le SHA-1 correspond au resource pack actuel de `dist/` ; `./build.sh` l'affiche à chaque génération.
-Les joueurs sans droits d'opérateur peuvent tout utiliser : les fenêtres passent par `/trigger`.
+The SHA-1 matches the current resource pack in `dist/`; `./build.sh` prints it on every build.
+Players without operator rights can use everything: the menus go through `/trigger`.
 
-## Mise en service rapide
+## Quick start
 
-1. Pose le **coffret** sur un mur, puis l'**automate** : il prend le n°1.
-2. Pose un bouton vert, un bouton rouge, des voyants : une palette de câblage s'ouvre, clique sur la borne
-   (I1 à I8 ou Q1 à Q8). Pour recâbler plus tard : clic droit avec le tournevis.
-3. Clic droit sur le coffret pour mettre le disjoncteur sur I : l'automate s'allume.
-4. Pose le **PC** et fais un clic droit dessus : le logiciel AutoLadder s'ouvre. Charge un exemple ou dessine
-   ton programme, transfère-le dans l'API, puis passe en RUN.
-5. Pour le réseau complet, pose dans l'ordre le poste source, le transformateur, puis les coffrets :
-   chaque appareil se relie à l'appareil amont le plus proche. Au tournevis, tu peux changer ce lien,
-   le calibre du coffret et la puissance du transformateur. Un coffret sans transformateur à moins
-   de 64 blocs est alimenté en direct.
+1. Place the **distribution board** on a wall, then the **PLC**: it takes number 1.
+2. Place a green push button, a red push button and pilot lights: a wiring palette opens, click the terminal
+   (I1 to I8 or Q1 to Q8). To rewire later: right-click with the screwdriver.
+3. Right-click the board to switch the breaker to I: the PLC powers up.
+4. Place the **PC** and right-click it: AutoLadder opens. Load an example or draw your program,
+   transfer it to the PLC, then switch to RUN.
+5. For the full grid, place the primary substation, then the transformer, then the boards: each device links
+   to the nearest upstream device. With the screwdriver you can change that link, the board rating and the
+   transformer rating. A board with no transformer within 64 blocks is fed directly.
 
-Clic gauche sur un appareil pour le démonter : l'objet est rendu.
+Left-click a device to remove it: you get the item back.
 
-## Construire depuis les sources
+## Building from source
 
-Tout le pack est généré par des scripts Python, des fonctions aux textures :
+The whole pack is generated by Python scripts, from the functions to the textures:
 
 ```bash
 pip install pillow numpy
-./build.sh            # génère build/, puis dist/*.zip, et affiche le SHA-1 du resource pack
-./build.sh --check    # + vérifie chaque commande contre l'arbre Brigadier officiel de la 26.4,
-                      #   et simule le moteur ladder et les protections
-./build.sh --docs     # + régénère les images de ce README
+./build.sh            # builds build/, then dist/*.zip, and prints the resource pack SHA-1
+./build.sh --check    # + checks every command against the official 26.4 Brigadier tree,
+                      #   and simulates the ladder engine and the protection, in French and English
+./build.sh --docs     # + renders the images of this README (docs/en, docs/fr)
 ```
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `src/geom.py` | types d'appareils, modèles 3D, pièces animées |
-| `src/gen_dp.py` | générateur du datapack : moteur ladder, appareils, outils |
-| `src/ui_zelio.py`, `src/ui_canvas.py` | logiciel AutoLadder : palettes, schéma dessiné |
-| `src/grid.py` | réseau HTB / HTA / BT, protections, court-circuits |
-| `src/glyphs.py` | police graphique du logiciel (symboles ladder, icônes) |
-| `src/gen_rp.py` | resource pack : modèles et textures |
-| `src/validate.py` | validation hors ligne des commandes (données [misode/mcmeta](https://github.com/misode/mcmeta)) |
-| `src/sim.py`, `src/sim_grid.py` | mini-interpréteur mcfunction : tests du ladder et des protections |
-| `src/presentation.py` | images du README, rendues à partir des modèles |
+| `src/geom.py` | device types, 3D models, animated parts |
+| `src/gen_dp.py` | datapack generator: ladder engine, devices, tools |
+| `src/ui_zelio.py`, `src/ui_canvas.py` | AutoLadder software: palettes, drawn diagram |
+| `src/grid.py` | HV / MV / LV grid, protection, short circuits |
+| `src/lang.py`, `src/i18n.py`, `src/lang_en.py` | language choice, English side of the datapack, translations |
+| `src/glyphs.py` | graphic font of the software (ladder symbols, icons) |
+| `src/gen_rp.py` | resource pack: models and textures |
+| `src/validate.py` | offline command validation (data from [misode/mcmeta](https://github.com/misode/mcmeta)) |
+| `src/sim.py`, `src/sim_grid.py` | small mcfunction interpreter: ladder and protection tests |
+| `src/presentation.py` | README images, rendered from the models |
 
-Les zips sont reproductibles : les mêmes sources donnent toujours le même SHA-1.
+The in-game texts are written in French in the generators and translated in `src/lang_en.py`. Internal ids
+(functions, tags, scores) keep their French names so that existing worlds keep working.
+The zips are reproducible: the same sources always give the same SHA-1.
 
-## Compatibilité
+## Compatibility
 
 - Minecraft Java **26.4** (data pack format 129, resource pack format 104)
-- Vanilla (solo et serveur), Paper, Purpur
+- Vanilla (single player and server), Paper, Purpur
