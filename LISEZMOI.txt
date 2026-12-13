@@ -1,5 +1,5 @@
-ÉLECTRICIEN RÉALISTE – Minecraft Java 26.4
-==========================================
+ÉLECTRICIEN RÉALISTE – Minecraft Java 26.3 / 26.4
+=================================================
 
 INSTALLATION
 1. ElectricienRealiste_DP.zip  -> dossier  saves/<ton monde>/datapacks/

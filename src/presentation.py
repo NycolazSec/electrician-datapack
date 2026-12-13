@@ -255,7 +255,7 @@ def banner():
     glow(c, 1170, 300, 430, (255, 196, 46), 34)
     d = ImageDraw.Draw(c)
     x0 = 84
-    d.text((x0, 92), "DATAPACK + RESOURCE PACK  ·  MINECRAFT JAVA 26.4", font=F_BOLD(19), fill=ACCENT)
+    d.text((x0, 92), "DATAPACK + RESOURCE PACK  ·  MINECRAFT JAVA 26.3 – 26.4", font=F_BOLD(19), fill=ACCENT)
     d.text((x0 - 4, 124), T("Électricien", "Realistic"), font=F_TITLE(100), fill=TEXT)
     d.text((x0 - 4, 228), T("Réaliste", "Electrician"), font=F_TITLE(100), fill=TEXT)
     # lightning bolt

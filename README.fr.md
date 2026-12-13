@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="docs/fr/banner.png" alt="Électricien Réaliste : datapack et resource pack Minecraft Java 26.4">
+  <img src="docs/fr/banner.png" alt="Électricien Réaliste : datapack et resource pack Minecraft Java 26.3 et 26.4">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Minecraft-Java%2026.4-62B47A?style=flat-square" alt="Minecraft Java 26.4">
-  <img src="https://img.shields.io/badge/data%20pack-129-4C8BF5?style=flat-square" alt="Data pack 129">
-  <img src="https://img.shields.io/badge/resource%20pack-104-4C8BF5?style=flat-square" alt="Resource pack 104">
+  <img src="https://img.shields.io/badge/Minecraft-Java%2026.3%20%7C%2026.4-62B47A?style=flat-square" alt="Minecraft Java 26.3, 26.4">
+  <img src="https://img.shields.io/badge/data%20pack-121%E2%80%93129-4C8BF5?style=flat-square" alt="Data pack 121 à 129">
+  <img src="https://img.shields.io/badge/resource%20pack-97.1%E2%80%93104-4C8BF5?style=flat-square" alt="Resource pack 97.1 à 104">
   <img src="https://img.shields.io/badge/serveur-Vanilla%20%7C%20Paper%20%7C%20Purpur-F5B62E?style=flat-square" alt="Vanilla, Paper, Purpur">
   <img src="https://img.shields.io/badge/langue-Fran%C3%A7ais%20%7C%20English-9AA6B8?style=flat-square" alt="Français, English">
 </p>
 
 <p align="center">
-  <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
-  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
+  <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_DP.zip"><b>⬇ Datapack</b></a>
+  &nbsp;·&nbsp; <a href="https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip"><b>⬇ Resource pack</b></a>
   &nbsp;·&nbsp; <a href="#installation">Installation</a>
   &nbsp;·&nbsp; <a href="#mise-en-service-rapide">Mise en service</a>
   &nbsp;·&nbsp; <a href="#construire-depuis-les-sources">Sources</a>
@@ -86,7 +86,7 @@ vérifier l'absence de tension à la VAT, puis démonter. En HTA / HTB : ouvrir 
 
 ## Installation
 
-1. Télécharge les deux zips : [datapack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_DP.zip) et [resource pack](https://github.com/NycolazSec/electrician-datapack/raw/main/dist/ElectricienRealiste_RP.zip) (dossier [`dist/`](dist)).
+1. Télécharge les deux zips : [datapack](https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_DP.zip) et [resource pack](https://github.com/NycolazSec/electrician-datapack/releases/latest/download/ElectricienRealiste_RP.zip) (dossier [`dist/`](dist)).
 2. `ElectricienRealiste_DP.zip` va dans `saves/<ton monde>/datapacks/` (ou `world/datapacks/` sur un serveur),
    puis `/reload`.
 3. `ElectricienRealiste_RP.zip` est le resource pack : il est **indispensable**, car il contient les modèles 3D
@@ -113,12 +113,13 @@ les objets déjà dans les inventaires gardent le nom qu'ils avaient en étant d
 Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.properties` :
 
 ```properties
-resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=a2399c2e572356ed3a8dc6be0d088293b1fad947
+resource-pack=https://github.com/NycolazSec/electrician-datapack/releases/download/v1.1.0/ElectricienRealiste_RP.zip
+resource-pack-sha1=935a225d4b3419b577865c5073a02e7fd94cd2d1
 require-resource-pack=true
 ```
 
-Le SHA-1 correspond au resource pack actuel de `dist/` ; `./build.sh` l'affiche à chaque génération.
+C'est la version v1.1.0 ; chaque [release](https://github.com/NycolazSec/electrician-datapack/releases) donne son lien et son SHA-1.
+`./build.sh` affiche le SHA-1 d'un pack que vous générez vous-même.
 Les joueurs sans droits d'opérateur peuvent tout utiliser : les fenêtres passent par `/trigger`.
 
 ## Mise en service rapide
@@ -143,7 +144,7 @@ Tout le pack est généré par des scripts Python, des fonctions aux textures :
 ```bash
 pip install pillow numpy
 ./build.sh            # génère build/, puis dist/*.zip, et affiche le SHA-1 du resource pack
-./build.sh --check    # + vérifie chaque commande contre l'arbre Brigadier officiel de la 26.4,
+./build.sh --check    # + vérifie chaque commande contre les arbres Brigadier officiels de la 26.3 et de la 26.4,
                       #   et simule le moteur ladder et les protections, en français et en anglais
 ./build.sh --docs     # + régénère les images des README (docs/en, docs/fr)
 ```
@@ -166,5 +167,5 @@ Les zips sont reproductibles : les mêmes sources donnent toujours le même SHA-
 
 ## Compatibilité
 
-- Minecraft Java **26.4** (data pack format 129, resource pack format 104)
+- Minecraft Java **26.3** et **26.4** (formats de data pack 121 à 129, de resource pack 97.1 à 104)
 - Vanilla (solo et serveur), Paper, Purpur

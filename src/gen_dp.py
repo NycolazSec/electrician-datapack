@@ -1032,7 +1032,7 @@ js("data/minecraft/tags/function/load.json", {"values": ["elec:load"]})
 js("data/minecraft/tags/function/tick.json", {"values": ["elec:tick"]})
 js("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"},
                                             {"text": "– PLCs, ladder, power grid · EN/FR", "color": "gray"}],
-                            "pack_format": 129, "min_format": [94, 0], "max_format": [129, 0]}})
+                            "pack_format": 129, "min_format": [121, 0], "max_format": [129, 0]}})
 
 
 def write(root):

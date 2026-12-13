@@ -547,8 +547,8 @@ for name, d in TOOLS.items():
     put_json(f"assets/elec/models/item/{name}.json", {"parent": d["parent"], "textures": {"layer0": f"elec:item/{name}"}})
     put_json(f"assets/elec/items/{name}.json", {"model": {"type": "minecraft:model", "model": f"elec:item/{name}"}})
 
-put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– modèles 3D", "color": "gray"}],
-                                  "pack_format": 104, "min_format": [104, 0], "max_format": [104, 0]}})
+put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– 3D models · EN/FR", "color": "gray"}],
+                                  "pack_format": 104, "min_format": [97, 1], "max_format": [104, 0]}})
 
 # pack icon (pack.png 64x64): stylised PLC
 icon = Image.new("RGBA", (64, 64), (30, 34, 44, 255))

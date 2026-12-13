@@ -1,13 +1,43 @@
 # -*- coding: utf-8 -*-
-"""Offline validation of the datapack against the Brigadier tree of Minecraft 26.4 (mcmeta)."""
+"""Offline validation of the datapack against the Brigadier tree of a Minecraft version (mcmeta).
+
+    python3 src/validate.py [datapack dir]        ELEC_MC=26.3 (default 26.4) picks ref/<version>/"""
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
 import json, os, re, sys
 
-TREE = json.load(open(REF + "/commands.json"))
-REG = json.load(open(REF + "/registries.json"))
-BLOCKS = json.load(open(REF + "/blocks.json"))
+MC = os.environ.get("ELEC_MC", "26.4")
+REFV = os.path.join(REF, MC)
+TREE = json.load(open(REFV + "/commands.json"))
+REG = json.load(open(REFV + "/registries.json"))
+BLOCKS = json.load(open(REFV + "/blocks.json"))
+
+
+# Before 26.4 the tree used "parser" + "properties": convert it to the 26.4 "argument" form.
+_OLD = {"brigadier:bool": "minecraft:bool", "brigadier:double": "minecraft:double", "brigadier:float": "minecraft:float",
+        "brigadier:integer": "minecraft:integer", "brigadier:long": "minecraft:long",
+        "minecraft:resource_key": "minecraft:resource", "minecraft:resource_or_tag_key": "minecraft:resource_or_tag"}
+
+
+def _norm(node):
+    for c in node.get("children", {}).values():
+        if c.get("type") == "argument" and "parser" in c:
+            p, props = c.pop("parser"), c.pop("properties", {})
+            a = {"type": _OLD.get(p, p)}
+            if p == "brigadier:string":
+                a["type"] = {"greedy": "minecraft:greedy_string", "phrase": "minecraft:quoted_string", "word": "minecraft:word"}[props["type"]]
+            elif p == "minecraft:entity":
+                a.update(players_only=props["type"] == "players", single_result=props["amount"] == "single")
+            elif p == "minecraft:score_holder":
+                a["multiple"] = props["amount"] == "multiple"
+            else:
+                a.update(props)
+            c["argument"] = a
+        _norm(c)
+
+
+_norm(TREE)
 ROOT = sys.argv[1] if len(sys.argv) > 1 else BUILD + "/ElectricienRealiste_DP"
 
 
@@ -638,7 +668,7 @@ def main():
                             check_dialog(val, f"{fname}:{ln}")
                         except (PErr, KeyError) as e:
                             errors.append(f"{fname}:{ln}: dialogue: {e}")
-    print(f"command lines checked: {n_lines}")
+    print(f"Minecraft {MC}: command lines checked: {n_lines}")
     print(f"errors: {len(errors)}")
     for e in errors[:80]:
         print(" -", e)
