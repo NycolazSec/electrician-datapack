@@ -1,0 +1,48 @@
+ÉLECTRICIEN RÉALISTE – Minecraft Java 26.4
+==========================================
+
+INSTALLATION
+1. ElectricienRealiste_DP.zip  -> dossier  saves/<ton monde>/datapacks/
+2. ElectricienRealiste_RP.zip  -> dossier  resourcepacks/  puis l'activer (Options > Packs de ressources)
+3. Dans le monde (triches activées) : /reload
+
+BLOC DE COMMANDE
+Bloc de commande "Impulsion" + bouton, commande :
+    function elec:kit
+(ou /function elec:catalogue en mode Créatif pour piocher appareil par appareil)
+
+MISE EN SERVICE RAPIDE
+1. Pose le COFFRET sur un mur, puis l'AUTOMATE (il prend le n°1).
+2. Pose BP vert, BP rouge, voyants... : une palette de câblage s'ouvre.
+   Un clic sur la borne (I1..I8 ou Q1..Q8). Plus tard : clic droit avec le tournevis.
+3. Clic droit sur le coffret : disjoncteur sur I -> l'API s'allume (LED PWR / RUN).
+4. Pose le PC, clic droit : logiciel AutoLadder (schéma dessiné, cliquable).
+   Clique directement sur une case du schéma -> palette de symboles (contacts I1, i1, Q1...,
+   bobines ( ), (S), (R), (T), TT, CC). Barre d'icônes : transférer PC -> API, lire API -> PC,
+   RUN, STOP, automate cible, exemples, aide, effacer. En bas : voyants des entrées / sorties.
+   En ligne (même programme que l'API en marche) : contacts passants et bobines en vert.
+   L'écran au-dessus du PC affiche le même schéma en supervision.
+
+NOTATION (Zelio)
+   I1 contact NO · i1 contact NF · Q sorties · M bits · T tempos · C compteurs
+   Ligne ↳ sous un réseau = contacts en parallèle (OU), reliés automatiquement.
+
+RÉSEAU HTB / HTA / BT
+   Poste source 63/20 kV -> transformateur HTA/BT 20 kV/400 V -> coffrets -> automates et charges.
+   Tournevis : numéro de chaque appareil + appareil amont (PS n°, TR n°), calibre du coffret
+   (10 à 63 A), puissance du transfo (25 à 400 kVA). Les anciens coffrets restent en "Direct".
+   Surcharge -> déclenchement thermique en quelques secondes ; court-circuit ou eau sur un
+   appareil sous tension -> déclenchement magnétique instantané ; transfo trop chargé ->
+   disjoncteur BT général (tout l'aval coupé). Maj + clic droit sur un coffret = test diff.
+   Pince ampèremétrique : courant, calibre, charge du transfo.
+   Charges : radiateur 2 kW (sortie Q), borne de recharge VE 7,4 kW (clic droit).
+
+SÉCURITÉ (comme en vrai)
+- 24 V⎓ (boutons, capteurs, voyants) : sans danger.
+- 230 / 400 V (API, luminaire, moteur, convoyeur, coffret fermé) : démonter sous tension = électrisation
+  + déclenchement du différentiel 30 mA.
+- Consignation : disjoncteur sur O, cadenas sur le coffret, VAT, puis démontage.
+- HTA / HTB : les gants BT ne protègent pas. Ouvrir l'appareil, cadenas, VAT HT, puis intervenir.
+  Ou gants isolants tenus en main secondaire.
+
+CLIC GAUCHE sur un appareil = démontage (l'objet est rendu).

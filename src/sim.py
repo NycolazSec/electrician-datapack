@@ -1,0 +1,452 @@
+# -*- coding: utf-8 -*-
+"""Mini-interpréteur mcfunction (sous-ensemble) pour tester le moteur ladder et le rendu du datapack généré."""
+import os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import BUILD, REF
+import os, re, sys, json
+sys.path.insert(0, os.path.dirname(__file__))
+from validate import snbt_value, parse_snbt_full
+
+ROOT = BUILD + "/ElectricienRealiste_DP/data/elec/function"
+
+
+class Ent:
+    def __init__(self, data):
+        self.nbt = {"data": data}
+        self.scores = {}
+
+
+class VM:
+    def __init__(self):
+        self.scores = {}          # (holder, obj) -> int
+        self.storage = {}         # "elec:tok" -> dict
+        self.cache = {}
+
+    # ---------------- scores
+    def gs(self, holder, obj, ctx):
+        h = ctx if holder == "@s" else holder
+        key = (id(h) if isinstance(h, Ent) else h, obj)
+        return self.scores.get(key)
+
+    def ss(self, holder, obj, val, ctx):
+        h = ctx if holder == "@s" else holder
+        key = (id(h) if isinstance(h, Ent) else h, obj)
+        self.scores[key] = int(val)
+
+    # ---------------- NBT paths
+    def split_path(self, path):
+        toks = []
+        i = 0
+        while i < len(path):
+            if path[i] == ".":
+                i += 1
+                continue
+            if path[i] == "{":
+                v, j = snbt_value(path, i)
+                toks.append(("filter", v))
+                i = j
+                continue
+            if path[i] == "[":
+                j = path.index("]", i)
+                toks.append(("idx", int(path[i + 1:j])))
+                i = j + 1
+                continue
+            m = re.compile(r"[A-Za-z0-9_]+").match(path, i)
+            toks.append(("key", m.group(0)))
+            i = m.end()
+        return toks
+
+    def get_path(self, root, path):
+        cur = root
+        for kind, v in self.split_path(path):
+            if kind == "key":
+                if not isinstance(cur, dict) or v not in cur:
+                    return None
+                cur = cur[v]
+            elif kind == "idx":
+                cur = cur[v]
+            else:
+                if not isinstance(cur, dict):
+                    return None
+                for k, x in v.items():
+                    if cur.get(k) != x:
+                        return None
+        return cur
+
+    def set_path(self, root, path, val, mode):
+        toks = self.split_path(path)
+        cur = root
+        for kind, v in toks[:-1]:
+            if kind == "key":
+                cur = cur.setdefault(v, {})
+            elif kind == "idx":
+                cur = cur[v]
+        kind, v = toks[-1]
+        if mode == "set":
+            cur[v] = val
+        elif mode == "append":
+            cur.setdefault(v, []).append(val)
+        elif mode == "merge":
+            cur.setdefault(v, {}).update(val)
+
+    def src(self, kind, target, ctx):
+        if kind == "entity":
+            assert target == "@s", target
+            return ctx.nbt
+        return self.storage.setdefault(target, {})
+
+    # ---------------- exécution
+    def run_function(self, name, ctx, args=None):
+        path = os.path.join(ROOT, name.split(":")[1] + ".mcfunction")
+        lines = open(path, encoding="utf-8").read().split("\n")
+        for line in lines:
+            if not line.strip():
+                continue
+            if line.startswith("$"):
+                line = re.sub(r"\$\(([A-Za-z0-9_]+)\)", lambda m: self.macro_val(args[m.group(1)]), line[1:])
+            r = self.cmd(line, ctx)
+            if r == "RETURN":
+                return
+
+    def macro_val(self, v):
+        if isinstance(v, str):
+            return v
+        if isinstance(v, bool):
+            return "1b" if v else "0b"
+        if isinstance(v, (int, float)):
+            return str(v)
+        from util import snbt
+        return snbt(v)
+
+    def cmd(self, line, ctx):
+        if line.startswith("return run "):
+            self.cmd(line[11:], ctx)
+            return "RETURN"
+        if line.startswith("execute "):
+            return self.execute(line[8:], ctx)
+        return self.simple(line, ctx)
+
+    def execute(self, rest, ctx):
+        store = None
+        while True:
+            m = re.match(r"(if|unless) score (\S+) (\S+) matches (\S+) ", rest)
+            if m:
+                v = self.gs(m.group(2), m.group(3), ctx)
+                ok = v is not None and self.in_range(v, m.group(4))
+                if m.group(1) == "unless":
+                    ok = not ok if v is not None else True
+                rest = rest[m.end():]
+                if not ok:
+                    return self.store_fail(store, ctx)
+                continue
+            m = re.match(r"(if|unless) score (\S+) (\S+) matches (\S+)$", rest)
+            if m:
+                v = self.gs(m.group(2), m.group(3), ctx)
+                ok = v is not None and self.in_range(v, m.group(4))
+                if m.group(1) == "unless":
+                    ok = not ok
+                return self.store_val(store, 1 if ok else 0, ctx, success_only=True)
+            m = re.match(r"(if|unless) score (\S+) (\S+) (=|<|>) (\S+) (\S+) ", rest)
+            if m:
+                a = self.gs(m.group(2), m.group(3), ctx)
+                b = self.gs(m.group(5), m.group(6), ctx)
+                ok = a is not None and b is not None and {"=": a == b, "<": a < b, ">": a > b}[m.group(4)]
+                if m.group(1) == "unless":
+                    ok = not ok
+                rest = rest[m.end():]
+                if not ok:
+                    return
+                continue
+            m = re.match(r"(if|unless) data (entity|storage) (\S+) (\S+)( |$)", rest)
+            if m:
+                v = self.get_path(self.src(m.group(2), m.group(3), ctx), m.group(4))
+                ok = v is not None
+                if m.group(1) == "unless":
+                    ok = not ok
+                rest = rest[m.end():]
+                if rest == "":
+                    return self.store_val(store, 1 if ok else 0, ctx, success_only=True)
+                if not ok:
+                    return self.store_fail(store, ctx)
+                continue
+            m = re.match(r"store (result|success) (score|storage) (\S+) (\S+)( int 1)? ", rest)
+            if m:
+                store = (m.group(1), m.group(2), m.group(3), m.group(4))
+                rest = rest[m.end():]
+                continue
+            if rest.startswith("run "):
+                r = self.cmd(rest[4:], ctx)
+                if store:
+                    self.store_val(store, r if isinstance(r, int) else 1, ctx)
+                return r
+            if rest.startswith(("as @e", "as @a", "positioned ", "on ")):
+                return None
+            m = re.match(r"(if|unless) entity @s\[tag=([a-z.]+)\] ", rest)
+            if m:
+                ok = m.group(2) in ctx.nbt.get("Tags", [])
+                if m.group(1) == "unless":
+                    ok = not ok
+                rest = rest[m.end():]
+                if not ok:
+                    return
+                continue
+            raise NotImplementedError("execute: " + rest[:80])
+
+    def store_fail(self, store, ctx):
+        if store:
+            self.store_val(store, 0, ctx)
+
+    def store_val(self, store, val, ctx, success_only=False):
+        if not store:
+            return val
+        kind, dest, a, b = store
+        if kind == "success":
+            val = 1 if val else 0
+        if dest == "score":
+            self.ss(a, b, val, ctx)
+        else:
+            self.set_path(self.storage.setdefault(a, {}), b, val, "set")
+        return val
+
+    @staticmethod
+    def in_range(v, r):
+        if ".." in r:
+            lo, hi = r.split("..")
+            return (lo == "" or v >= int(lo)) and (hi == "" or v <= int(hi))
+        return v == int(r)
+
+    def simple(self, line, ctx):
+        if line == "return 0":
+            return "RETURN"
+        m = re.match(r"scoreboard players set (\S+) (\S+) (-?\d+)$", line)
+        if m:
+            self.ss(m.group(1), m.group(2), int(m.group(3)), ctx)
+            return int(m.group(3))
+        m = re.match(r"scoreboard players (add|remove) (\S+) (\S+) (-?\d+)$", line)
+        if m:
+            v = (self.gs(m.group(2), m.group(3), ctx) or 0) + int(m.group(4)) * (1 if m.group(1) == "add" else -1)
+            self.ss(m.group(2), m.group(3), v, ctx)
+            return v
+        m = re.match(r"scoreboard players get (\S+) (\S+)$", line)
+        if m:
+            v = self.gs(m.group(1), m.group(2), ctx)
+            if v is None:
+                raise RuntimeError("score absent " + line)
+            return v
+        m = re.match(r"scoreboard players operation (\S+) (\S+) (\S+) (\S+) (\S+)$", line)
+        if m:
+            a = self.gs(m.group(1), m.group(2), ctx) or 0
+            b = self.gs(m.group(4), m.group(5), ctx)
+            if b is None:
+                raise RuntimeError("score source absent " + line)
+            op = m.group(3)
+            if op == "=":
+                a = b
+            elif op == "+=":
+                a += b
+            elif op == "-=":
+                a -= b
+            elif op == "*=":
+                a *= b
+            elif op == "/=":
+                a = a // b
+            elif op == "%=":
+                a = a % b
+            elif op == ">":
+                a = max(a, b)
+            elif op == "<":
+                a = min(a, b)
+            self.ss(m.group(1), m.group(2), a, ctx)
+            return a
+        m = re.match(r"function (\S+) with (entity|storage) (\S+) (\S+)$", line)
+        if m:
+            args = self.get_path(self.src(m.group(2), m.group(3), ctx), m.group(4))
+            self.run_function(m.group(1), ctx, args)
+            return 1
+        m = re.match(r"function (\S+) (\{.*\})$", line)
+        if m:
+            self.run_function(m.group(1), ctx, parse_snbt_full(m.group(2)))
+            return 1
+        m = re.match(r"function (\S+)$", line)
+        if m:
+            self.run_function(m.group(1), ctx)
+            return 1
+        m = re.match(r"data get (entity|storage) (\S+) (\S+)$", line)
+        if m:
+            v = self.get_path(self.src(m.group(1), m.group(2), ctx), m.group(3))
+            return int(v)
+        m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append|merge) value (.*)$", line)
+        if m:
+            self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), parse_snbt_full(m.group(5)), m.group(4))
+            return 1
+        m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append) from (entity|storage) (\S+) (\S+)$", line)
+        if m:
+            v = self.get_path(self.src(m.group(5), m.group(6), ctx), m.group(7))
+            if v is None:
+                return 0
+            import copy
+            self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), copy.deepcopy(v), m.group(4))
+            return 1
+        if line.startswith(("playsound", "tellraw", "title", "particle", "tag ", "kill", "damage", "effect")):
+            return 1
+        if line.startswith("execute as @e"):
+            return 1
+        raise NotImplementedError(line[:100])
+
+
+def render_plain(comps):
+    return "".join(c.get("text", "") for c in comps)
+
+
+def render_ansi(comps):
+    col = {"green": "\x1b[92m", "dark_gray": "\x1b[90m", "gray": "\x1b[37m", "aqua": "\x1b[96m", "yellow": "\x1b[93m", "gold": "\x1b[33m"}
+    out = ""
+    for c in comps:
+        out += col.get(c.get("color"), "\x1b[0m") + c.get("text", "") + "\x1b[0m"
+    return out
+
+
+if __name__ == "__main__":
+    from gen_dp import EXAMPLES, prog, rung, cell, coil
+    vm = VM()
+    vm.run_function("elec:init/tables", None)
+    for c in (2, 4, 8, 10, 20, 40, 90, 100, 360, 1000, 10000, 100000):
+        vm.ss(f"#{c}", "elec", c, None)
+    I = lambda vm, plc, n, v: vm.ss(f"n1i{n}", "elec.in", v, plc)
+
+    def new_plc(program):
+        import copy
+        idx = [e[2] for e in EXAMPLES].index(program)
+        plc = Ent({"net": 1, "ch": 0, "p": copy.deepcopy(vm.storage["elec:tok"][f"ex{idx + 1}"])})
+        plc.nbt["Tags"] = ["elec.api"]
+        vm.run_function("elec:plc/clear", plc)
+        for N in range(1, 9):
+            for c in range(8):
+                vm.ss(f"n{N}i{c}", "elec.in", 0, plc)
+        return plc
+
+    def scan(plc, n=1):
+        for _ in range(n):
+            vm.run_function("elec:plc/read", plc, {"net": 1})
+            vm.run_function("elec:plc/scan", plc)
+
+    def Q(plc, n):
+        return vm.gs("@s", f"elec.v1{n}", plc)
+
+    fails = 0
+
+    def check(cond, msg):
+        global fails
+        print(("  OK  " if cond else "  ÉCHEC ") + msg)
+        if not cond:
+            fails += 1
+
+    print("Ex1 marche/arrêt auto-maintien")
+    plc = new_plc(EXAMPLES[0][2])
+    I(vm, plc, 1, 1); I(vm, plc, 2, 1)
+    scan(plc, 2)
+    check(Q(plc, 0) == 0 and Q(plc, 2) == 1, "repos : moteur arrêté, voyant rouge")
+    I(vm, plc, 0, 1); scan(plc, 3); I(vm, plc, 0, 0); scan(plc, 5)
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 1 and Q(plc, 2) == 0, "impulsion marche : auto-maintien")
+    I(vm, plc, 1, 0); scan(plc, 2); I(vm, plc, 1, 1); scan(plc, 3)
+    check(Q(plc, 0) == 0, "arrêt (NF ouvert) : moteur arrêté et reste arrêté")
+    I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); I(vm, plc, 2, 0); scan(plc, 2)
+    check(Q(plc, 0) == 0, "arrêt d'urgence coupe")
+
+    print("Ex2 inverseur")
+    plc = new_plc(EXAMPLES[1][2])
+    I(vm, plc, 1, 1); I(vm, plc, 2, 1)
+    I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 2)
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 0, "marche avant")
+    I(vm, plc, 3, 1); scan(plc, 3); I(vm, plc, 3, 0)
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 0, "verrouillage : arrière refusé tant que avant")
+    I(vm, plc, 1, 0); scan(plc, 2); I(vm, plc, 1, 1)
+    I(vm, plc, 3, 1); scan(plc, 2); I(vm, plc, 3, 0); scan(plc, 2)
+    check(Q(plc, 0) == 0 and Q(plc, 1) == 1, "après arrêt : marche arrière")
+
+    print("Ex3 étoile-triangle")
+    plc = new_plc(EXAMPLES[2][2])
+    I(vm, plc, 1, 1); I(vm, plc, 2, 1)
+    I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 10)
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 1 and Q(plc, 2) == 0, "étoile pendant la tempo")
+    scan(plc, 100)
+    check(Q(plc, 0) == 1 and Q(plc, 1) == 0 and Q(plc, 2) == 1, "triangle après 5 s")
+
+    print("Ex4 clignoteur")
+    plc = new_plc(EXAMPLES[3][2])
+    I(vm, plc, 4, 1)
+    seq = []
+    for _ in range(80):
+        scan(plc)
+        seq.append(Q(plc, 0))
+    trans = sum(1 for a, b in zip(seq, seq[1:]) if a != b)
+    on = sum(seq)
+    check(trans >= 6 and 30 <= on <= 50, f"clignote ({trans} transitions, {on}/80 ticks à 1)")
+
+    print("Ex5 minuterie (S/R)")
+    plc = new_plc(EXAMPLES[4][2])
+    I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 10)
+    check(Q(plc, 0) == 1, "lumière allumée")
+    scan(plc, 600)
+    check(Q(plc, 0) == 0, "éteinte après 30 s")
+
+    print("Ex6 convoyeur + compteur")
+    plc = new_plc(EXAMPLES[5][2])
+    I(vm, plc, 1, 1)
+    I(vm, plc, 0, 1); scan(plc, 2); I(vm, plc, 0, 0); scan(plc, 2)
+    check(Q(plc, 0) == 1, "convoyeur en marche")
+    for k in range(5):
+        I(vm, plc, 4, 1); scan(plc, 3); I(vm, plc, 4, 0); scan(plc, 3)
+    check(Q(plc, 0) == 0 and Q(plc, 1) == 1, "5 pièces : convoyeur arrêté, voyant lot complet")
+    I(vm, plc, 3, 1); scan(plc, 2); I(vm, plc, 3, 0); scan(plc, 2)
+    check(Q(plc, 1) == 0 and Q(plc, 0) == 1, "RAZ compteur : redémarre")
+
+    print("Ex7 télérupteur va-et-vient")
+    plc = new_plc(EXAMPLES[6][2])
+    scan(plc, 2)
+    check(Q(plc, 0) == 0, "repos : éteint")
+    I(vm, plc, 0, 1); scan(plc, 4); I(vm, plc, 0, 0); scan(plc, 4)
+    check(Q(plc, 0) == 1, "impulsion I1 : allumé")
+    I(vm, plc, 1, 1); scan(plc, 4); I(vm, plc, 1, 0); scan(plc, 4)
+    check(Q(plc, 0) == 0, "impulsion I2 (autre bout) : éteint")
+    I(vm, plc, 1, 1); scan(plc, 30)
+    check(Q(plc, 0) == 1, "appui maintenu : bascule une seule fois")
+
+    print("Liaisons automatiques de la dérivation")
+    import copy
+    pc = Ent({"net": 1, "p": copy.deepcopy(vm.storage["elec:tok"]["empty"])})
+    pc.nbt["data"]["p"]["r0"]["b3"] = {"t": 2, "k": 1, "n": 0}
+    vm.storage.setdefault("elec:ui", {})["s"] = {"r": 0}
+    vm.run_function("elec:ui/autolink", pc, {"r": 0})
+    r0 = pc.nbt["data"]["p"]["r0"]
+    check([r0[f"l{i}"] for i in range(6)] == [0, 0, 1, 1, 0, 0], "contact seul en colonne 3 -> liaisons 2 et 3")
+    pc.nbt["data"]["p"]["r0"]["b4"] = {"t": 1, "k": 0, "n": 0}
+    pc.nbt["data"]["p"]["r0"]["b5"] = {"t": 2, "k": 0, "n": 4}
+    vm.run_function("elec:ui/autolink", pc, {"r": 0})
+    check([r0[f"l{i}"] for i in range(6)] == [0, 0, 1, 0, 0, 1], "groupe colonnes 3-5 -> liaisons 2 et 5")
+
+    print("Rendu écran (ex1 en ligne)")
+    plc = new_plc(EXAMPLES[0][2])
+    I(vm, plc, 1, 1); I(vm, plc, 2, 1); I(vm, plc, 0, 1); scan(plc, 3)
+    vm.ss("#live", "elec", 1, plc)
+    vm.ss("#cnt", "elec", 0, plc)
+    vm.storage["elec:scr"] = {"out": [{"text": "AutoLadder · API n°1 · ● EN LIGNE\n"}]}
+    vm.run_function("elec:scr/rungs", plc)
+    print(render_ansi(vm.storage["elec:scr"]["out"]))
+    with open(BUILD + "/rendu_ex1.json", "w") as f:
+        json.dump(vm.storage["elec:scr"]["out"], f, ensure_ascii=False)
+    print("Rendu (ex3 étoile-triangle hors ligne)")
+    plc = new_plc(EXAMPLES[2][2])
+    vm.ss("#live", "elec", 0, plc)
+    vm.storage["elec:scr"] = {"out": [{"text": ""}]}
+    vm.run_function("elec:scr/rungs", plc)
+    print(render_plain(vm.storage["elec:scr"]["out"]))
+    widths = {len(l) for l in render_plain(vm.storage["elec:scr"]["out"]).split("\n") if l}
+    print("largeurs de ligne :", widths)
+
+    print("Décodage UI (digits)")
+    vm.ss("#val", "elec", 1314, None)
+    vm.run_function("elec:ui/digits", None)
+    check([vm.gs(f"#d{i}", "elec", None) for i in range(4)] == [4, 1, 3, 1], "1314 -> d0..d3")
+    print("échecs :", fails)
+    sys.exit(1 if fails else 0)

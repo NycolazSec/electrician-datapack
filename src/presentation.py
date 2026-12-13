@@ -1,0 +1,439 @@
+# -*- coding: utf-8 -*-
+"""Images de présentation du README (docs/), rendues à partir du resource pack généré.
+
+    python3 src/presentation.py      (après gen_dp.py et gen_rp.py)
+"""
+import os, sys, json, math, zlib
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import BUILD, REPO
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from geom import TYPES, PARTS, ANIM, VOYANT, TOOLS
+
+RP = BUILD + "/ElectricienRealiste_RP/assets/elec"
+DOCS = os.path.join(REPO, "docs")
+
+# ---------------------------------------------------------------- style
+BG = (19, 23, 30)
+CARD = (30, 36, 46)
+EDGE = (46, 54, 68)
+TEXT = (236, 240, 245)
+MUTED = (146, 158, 177)
+ACCENT = (255, 196, 46)
+VCOL = {"HTB": (239, 96, 84), "HTA": (255, 158, 61), "BT": (88, 168, 255), "TBTS": (104, 212, 122)}
+FD = "/usr/share/fonts/opentype/inter/"
+
+
+def font(name, size):
+    return ImageFont.truetype(FD + name + ".otf", size)
+
+
+F_TITLE = lambda s: font("InterDisplay-Black", s)
+F_BOLD = lambda s: font("Inter-Bold", s)
+F_SEMI = lambda s: font("Inter-SemiBold", s)
+F_REG = lambda s: font("Inter-Regular", s)
+
+# ---------------------------------------------------------------- rendu 3D (peintre, orthographique)
+NORMALS = {"north": (0, 0, -1), "south": (0, 0, 1), "west": (-1, 0, 0), "east": (1, 0, 0), "up": (0, 1, 0), "down": (0, -1, 0)}
+SHADE = {"up": 1.0, "down": 0.5, "north": 0.82, "south": 0.82, "west": 0.64, "east": 0.64}
+# couleur moyenne des blocs vanilla utilisés par les pièces animées (bloc_display)
+BLOCK_RGB = {
+    "lime_concrete": (94, 169, 25), "red_concrete": (142, 33, 33), "black_concrete": (12, 14, 19),
+    "white_concrete": (207, 213, 214), "gray_concrete": (54, 57, 61), "light_gray_concrete": (125, 125, 115),
+    "green_terracotta": (76, 83, 42), "red_terracotta": (143, 61, 47), "brown_terracotta": (77, 51, 36),
+    "redstone_block": (196, 30, 10), "orange_concrete": (232, 110, 10), "cyan_concrete": (30, 160, 180),
+}
+# état « allumé » montré dans la présentation
+LIT = {"vv": "lime_concrete", "vr": "redstone_block", "vo": "orange_concrete", "lampe": "white_concrete",
+       "radiateur": "orange_concrete", "borne": "cyan_concrete"}
+TEXC = {}
+
+
+def model_tex(ref):
+    name = ref.split(":")[1]
+    if name not in TEXC:
+        TEXC[name] = Image.open(os.path.join(RP, "textures", name + ".png")).convert("RGBA")
+    return TEXC[name]
+
+
+def solid_tex(rgb, lit=False):
+    key = ("solid", rgb, lit)
+    if key not in TEXC:
+        rnd = np.random.default_rng(zlib.crc32(repr(key).encode()))
+        a = np.empty((16, 16, 4), np.uint8)
+        base = np.array(rgb, float) * (1.18 if lit else 1.0)
+        n = rnd.normal(0, 5, (16, 16, 1))
+        a[..., :3] = np.clip(base + n, 0, 255)
+        a[..., 3] = 255
+        TEXC[key] = Image.fromarray(a, "RGBA")
+    return TEXC[key]
+
+
+def box_faces(f, t):
+    x1, y1, z1 = f
+    x2, y2, z2 = t
+    return {
+        "north": [(x2, y2, z1), (x1, y2, z1), (x1, y1, z1), (x2, y1, z1)],
+        "south": [(x1, y2, z2), (x2, y2, z2), (x2, y1, z2), (x1, y1, z2)],
+        "west": [(x1, y2, z1), (x1, y2, z2), (x1, y1, z2), (x1, y1, z1)],
+        "east": [(x2, y2, z2), (x2, y2, z1), (x2, y1, z1), (x2, y1, z2)],
+        "up": [(x1, y2, z1), (x2, y2, z1), (x2, y2, z2), (x1, y2, z2)],
+        "down": [(x1, y1, z2), (x2, y1, z2), (x2, y1, z1), (x1, y1, z1)],
+    }
+
+
+def rot_z(p, c, deg):
+    a = math.radians(deg)
+    x, y = p[0] - c[0], p[1] - c[1]
+    return (c[0] + x * math.cos(a) - y * math.sin(a), c[1] + x * math.sin(a) + y * math.cos(a), p[2])
+
+
+def quads(name):
+    """Faces du modèle + pièces animées (en coordonnées du modèle, 0..16)."""
+    out = []
+    m = json.load(open(os.path.join(RP, "models/item", name + ".json")))
+    for el in m["elements"]:
+        faces = box_faces(el["from"], el["to"])
+        for fn, fd in el["faces"].items():
+            out.append(dict(pts=faces[fn], n=NORMALS[fn], shade=SHADE[fn], tex=model_tex(m["textures"][fd["texture"][1:]]), uv=fd["uv"]))
+    for p in PARTS.get(name, []):
+        if p["kind"] != "block":
+            continue
+        c, s = p["c"], p["s"]
+        if name in ANIM:  # position de repos / en service
+            c = ANIM[name].get("on", ANIM[name].get("up", c))
+        blk = p["block"].split(":")[1]
+        lit = False
+        if p["tag"] == "elec.lens" and name in LIT:
+            blk, lit = LIT[name], True
+        mc = (8 - 16 * c[0], 8 + 16 * c[1], 8 - 16 * c[2])
+        hs = (8 * s[0], 8 * s[1], 8 * s[2])
+        f = (mc[0] - hs[0], mc[1] - hs[1], mc[2] - hs[2])
+        t = (mc[0] + hs[0], mc[1] + hs[1], mc[2] + hs[2])
+        rz = -p.get("rotz", 0)  # l'axe X est inversé entre l'entité et le modèle
+        for fn, pts in box_faces(f, t).items():
+            nn = NORMALS[fn]
+            if rz:
+                pts = [rot_z(q, mc, rz) for q in pts]
+                nn = rot_z(nn, (0, 0, 0), rz)
+            out.append(dict(pts=pts, n=nn, shade=1.0 if lit else SHADE[fn], tex=solid_tex(BLOCK_RGB[blk], lit), uv=[0, 0, 16, 16]))
+    return out
+
+
+def homography(src, dst):
+    A, B = [], []
+    for (x, y), (u, v) in zip(dst, src):
+        A.append([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.append(u)
+        A.append([0, 0, 0, x, y, 1, -v * x, -v * y]); B.append(v)
+    return np.linalg.solve(np.array(A, float), np.array(B, float)).tolist()
+
+
+CAM = (0.62, 0.52, -1.0)
+
+
+def render(name, box, cam=CAM, ss=3):
+    """Rend le modèle `name` ajusté dans box=(largeur, hauteur) ; anticrénelage par suréchantillonnage."""
+    q = quads(name)
+    cam = np.array(cam, float); cam /= np.linalg.norm(cam)
+    fwd = -cam
+    right = np.cross(fwd, (0, 1, 0)); right /= np.linalg.norm(right)
+    upv = np.cross(right, fwd)
+    vis = []
+    for f in q:
+        if np.dot(f["n"], cam) <= 1e-6:
+            continue
+        P = [np.array(p, float) - 8 for p in f["pts"]]
+        xy = [(p.dot(right), -p.dot(upv)) for p in P]
+        vis.append((float(np.mean([p.dot(cam) for p in P])), xy, f))
+    xs = [x for _, xy, _ in vis for x, _ in xy]; ys = [y for _, xy, _ in vis for _, y in xy]
+    w0, h0 = max(xs) - min(xs), max(ys) - min(ys)
+    k = min(box[0] / w0, box[1] / h0) * ss
+    W, H = int(math.ceil(w0 * k)) + 4, int(math.ceil(h0 * k)) + 4
+    ox, oy = -min(xs) * k + 2, -min(ys) * k + 2
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    vis.sort(key=lambda v: v[0])
+    for _, xy, f in vis:
+        pts = [(x * k + ox, y * k + oy) for x, y in xy]
+        bx0, by0 = int(min(p[0] for p in pts)), int(min(p[1] for p in pts))
+        bx1, by1 = int(math.ceil(max(p[0] for p in pts))) + 1, int(math.ceil(max(p[1] for p in pts))) + 1
+        if bx1 - bx0 < 2 or by1 - by0 < 2:
+            continue
+        loc = [(x - bx0, y - by0) for x, y in pts]
+        t = f["tex"]; TW, TH = t.size
+        u0, v0, u1, v1 = f["uv"]
+        src = [(u0 * TW / 16, v0 * TH / 16), (u1 * TW / 16, v0 * TH / 16), (u1 * TW / 16, v1 * TH / 16), (u0 * TW / 16, v1 * TH / 16)]
+        try:
+            co = homography(src, loc)
+        except np.linalg.LinAlgError:
+            continue
+        warped = t.transform((bx1 - bx0, by1 - by0), Image.PERSPECTIVE, co, Image.NEAREST)
+        a = np.asarray(warped).astype(np.float32)
+        a[..., :3] *= f["shade"]
+        warped = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+        mask = Image.new("L", warped.size, 0)
+        ImageDraw.Draw(mask).polygon(loc, fill=255)
+        alpha = Image.fromarray(np.minimum(np.asarray(mask), np.asarray(warped)[..., 3]))
+        img.paste(warped, (bx0, by0), alpha)
+    img = img.resize((max(1, W // ss), max(1, H // ss)), Image.LANCZOS)
+    return img.crop(img.getbbox())
+
+
+def icon(name, size):
+    t = Image.open(os.path.join(RP, "textures/item", name + ".png")).convert("RGBA")
+    return t.resize((size, size), Image.NEAREST)
+
+
+def shadow(im, blur=10, off=(0, 10), alpha=150):
+    """Ombre portée douce à partir de la silhouette."""
+    pad = blur * 3
+    a = Image.new("L", (im.width + 2 * pad, im.height + 2 * pad), 0)
+    a.paste(im.getchannel("A"), (pad, pad))
+    a = a.filter(ImageFilter.GaussianBlur(blur)).point(lambda v: v * alpha // 255)
+    sh = Image.new("RGBA", a.size, (0, 0, 0, 255)); sh.putalpha(a)
+    return sh, (off[0] - pad, off[1] - pad)
+
+
+def place(canvas, im, x, y, sh=True, **kw):
+    """Colle im dont le coin haut-gauche est (x, y), avec son ombre."""
+    if sh:
+        s, (dx, dy) = shadow(im, **kw)
+        canvas.alpha_composite(s, (int(x + dx), int(y + dy)))
+    canvas.alpha_composite(im, (int(x), int(y)))
+
+
+def text_c(d, cx, y, s, f, fill):
+    w = d.textlength(s, font=f)
+    d.text((cx - w / 2, y), s, font=f, fill=fill)
+
+
+def pill(d, x, y, s, f, fg, bg, pad=(14, 7)):
+    w = d.textlength(s, font=f)
+    a, b, c, dd = f.getbbox(s)
+    h = dd - b
+    d.rounded_rectangle((x, y, x + w + 2 * pad[0], y + h + 2 * pad[1]), radius=(h + 2 * pad[1]) // 2, fill=bg)
+    d.text((x + pad[0], y + pad[1] - b), s, font=f, fill=fg)
+    return x + w + 2 * pad[0]
+
+
+def backdrop(W, H, grid=True):
+    """Fond sombre en dégradé, quadrillage de plan discret."""
+    y = np.linspace(0, 1, H)[:, None, None]
+    top, bot = np.array((24, 29, 38), float), np.array((15, 18, 24), float)
+    a = (top * (1 - y) + bot * y) * np.ones((1, W, 1))
+    img = Image.fromarray(a.astype(np.uint8), "RGB").convert("RGBA")
+    if grid:
+        g = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
+        for x in range(0, W, 32):
+            d.line((x, 0, x, H), fill=(120, 150, 200, 10 if x % 128 else 20))
+        for yy in range(0, H, 32):
+            d.line((0, yy, W, yy), fill=(120, 150, 200, 10 if yy % 128 else 20))
+        img.alpha_composite(g)
+    return img
+
+
+def glow(canvas, cx, cy, r, rgb, a=70):
+    g = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+    ImageDraw.Draw(g).ellipse((cx - r, cy - r * 0.62, cx + r, cy + r * 0.62), fill=rgb + (a,))
+    canvas.alpha_composite(g.filter(ImageFilter.GaussianBlur(r * 0.45)))
+
+
+# ---------------------------------------------------------------- 1. bannière
+def banniere():
+    W, H = 1600, 560
+    c = backdrop(W, H)
+    glow(c, 1170, 300, 430, (255, 196, 46), 34)
+    d = ImageDraw.Draw(c)
+    x0 = 84
+    d.text((x0, 92), "DATAPACK + RESOURCE PACK  ·  MINECRAFT JAVA 26.4", font=F_BOLD(19), fill=ACCENT)
+    d.text((x0 - 4, 124), "Électricien", font=F_TITLE(100), fill=TEXT)
+    d.text((x0 - 4, 228), "Réaliste", font=F_TITLE(100), fill=TEXT)
+    # éclair
+    bolt = [(0, 0), (34, 0), (20, 30), (40, 30), (6, 78), (14, 44), (-4, 44)]
+    bx, by = x0 + d.textlength("Réaliste", font=F_TITLE(100)) + 22, 246
+    d.polygon([(bx + px, by + py) for px, py in bolt], fill=ACCENT)
+    d.text((x0, 352), "Automates programmés en ladder, réseau HTB / HTA / BT,", font=F_REG(25), fill=MUTED)
+    d.text((x0, 384), "protections et consignation, comme sur un vrai chantier.", font=F_REG(25), fill=MUTED)
+    x = x0
+    for s in ("Automates ladder", "HTB · HTA · BT", "Court-circuit", "Consignation"):
+        x = pill(d, x, 446, s, F_SEMI(18), TEXT, (44, 52, 66)) + 10
+    # composition de modèles (du fond vers l'avant)
+    scene = [("transfo", (300, 300), 1215, 40), ("coffret", (170, 170), 1018, 70),
+             ("pc", (240, 220), 940, 250), ("moteur", (180, 140), 1250, 346),
+             ("api", (150, 110), 1415, 250)]
+    for n, box, x, y in scene:
+        im = render(n, box)
+        place(c, im, x, y, blur=12, off=(0, 14), alpha=170)
+    return c.convert("RGB")
+
+
+# ---------------------------------------------------------------- 2. galerie
+AUTO = ("Automatisme", [("api", "Automate (API)", "8 entrées · 8 sorties"), ("pc", "PC AutoLadder", "programmation ladder"),
+                        ("mee_on", "Module d'entrée", "redstone → automate"), ("mse_on", "Module de sortie", "relais → redstone")])
+RES = ("Réseau électrique", [("source", "Poste source", "63 kV → 20 kV"), ("transfo", "Transformateur", "20 kV → 400 V"),
+                             ("coffret", "Coffret BT", "disj. + diff. 30 mA")])
+CMD = ("Commande · 24 V", [("bpv", "Bouton poussoir", "vert · contact NO"), ("bpr", "Bouton poussoir", "rouge · contact NF"),
+                           ("au", "Arrêt d'urgence", "coup de poing · NF"), ("com", "Commutateur", "2 positions"),
+                           ("cap", "Détecteur inductif", "capteur de présence")])
+REC = ("Signalisation et récepteurs", [("vv", "Voyant vert", "24 V"), ("vr", "Voyant rouge", "24 V"), ("vo", "Voyant orange", "24 V"),
+                                       ("lampe", "Luminaire LED", "230 V · 80 W"), ("moteur", "Moteur asynchrone", "400 V · 1,5 kW"),
+                                       ("conv", "Tapis convoyeur", "400 V · 750 W"), ("radiateur", "Radiateur", "230 V · 2 kW"),
+                                       ("borne", "Borne de recharge", "230 V · 7,4 kW")])
+OUT = ("Outils", [("@tournevis", "Tournevis isolé", "câblage et réglages"), ("@vat", "VAT", "absence de tension"),
+                  ("@multimetre", "Multimètre", "tension et état"), ("@pince", "Pince ampèremétrique", "courant et charge"),
+                  ("@gants", "Gants isolants", "classe 0 · BT"), ("@cadenas", "Cadenas", "consignation")])
+GAL = [[AUTO, RES], [CMD], [REC], [OUT]]
+
+
+def galerie():
+    cw, ch, gap, ggap, left = 200, 250, 14, 40, 60
+    W = left * 2 + 8 * cw + 7 * gap
+    H = 120 + len(GAL) * (46 + ch + 30) + 20
+    c = backdrop(W, H, grid=False)
+    d = ImageDraw.Draw(c)
+    d.text((left, 30), "Le matériel", font=F_TITLE(40), fill=TEXT)
+    d.text((left + d.textlength("Le matériel", font=F_TITLE(40)) + 18, 47), "modèles 3D du resource pack", font=F_REG(21), fill=MUTED)
+    y = 120
+    for row in GAL:
+        x = left
+        for title, items in row:
+            d.rounded_rectangle((x, y + 4, x + 5, y + 28), radius=2, fill=ACCENT)
+            d.text((x + 16, y + 2), title.upper(), font=F_BOLD(19), fill=ACCENT)
+            for n, label, sub in items:
+                yy = y + 46
+                d.rounded_rectangle((x, yy, x + cw, yy + ch), radius=14, fill=CARD, outline=EDGE)
+                if n.startswith("@"):
+                    im = icon(n[1:], 112); sh = False
+                else:
+                    im = render(n, (150, 140)); sh = True
+                place(c, im, x + (cw - im.width) // 2, yy + 16 + (152 - im.height) // 2, sh=sh, blur=7, off=(0, 8), alpha=150)
+                fs = 18
+                while d.textlength(label, font=F_SEMI(fs)) > cw - 22:
+                    fs -= 1
+                text_c(d, x + cw / 2, yy + ch - 64, label, F_SEMI(fs), TEXT)
+                text_c(d, x + cw / 2, yy + ch - 37, sub, F_REG(15), MUTED)
+                x += cw + gap
+            x += ggap - gap
+        y += 46 + ch + 30
+    return c.convert("RGB")
+
+
+# ---------------------------------------------------------------- 3. réseau
+def reseau():
+    W, H = 1700, 760
+    c = backdrop(W, H)
+    glow(c, 850, 380, 700, (88, 168, 255), 16)
+    d = ImageDraw.Draw(c)
+    d.text((70, 40), "Du poste source à la prise", font=F_TITLE(40), fill=TEXT)
+    d.text((70, 96), "Chaque étage a sa protection. Une surcharge en aval peut faire déclencher l'amont.", font=F_REG(21), fill=MUTED)
+    base = 610           # ligne des titres = base - 128
+    floor = base - 150   # bas des modèles
+    nodes = [
+        ("source", (270, 270), "Poste source", ["HTB", "HTA"], "63 kV → 20 kV", ["Interrupteur HTA", "Condamnable au cadenas"]),
+        ("transfo", (230, 230), "Transformateur", ["HTA", "BT"], "20 kV → 400 V · 25 à 400 kVA", ["Disjoncteur BT général", "> 105 % : échauffement", "≥ 500 % : court-circuit"]),
+        ("coffret", (190, 190), "Coffret BT", ["BT"], "disjoncteur 10 à 63 A", ["Thermique > 113 % de In", "Magnétique ≥ 10 × In", "Différentiel 30 mA"]),
+    ]
+    colx = [70, 470, 900]
+    centers = []
+    for (n, box, title, volts, spec, prot), x in zip(nodes, colx):
+        im = render(n, box)
+        cx = x + 150
+        place(c, im, cx - im.width // 2, floor - im.height, blur=10, off=(0, 12), alpha=170)
+        centers.append((cx - im.width // 2, cx + im.width // 2))
+        d.text((x, base - 128), title, font=F_BOLD(27), fill=TEXT)
+        px = x
+        for v in volts:
+            px = pill(d, px, base - 86, v, F_BOLD(15), (20, 22, 28), VCOL[v], pad=(10, 5)) + 6
+        d.text((px + 4, base - 84), spec, font=F_REG(17), fill=MUTED)
+        for i, s in enumerate(prot):
+            d.ellipse((x + 2, base - 37 + i * 28, x + 10, base - 29 + i * 28), fill=ACCENT)
+            d.text((x + 20, base - 45 + i * 28), s, font=F_REG(18), fill=TEXT)
+    # récepteurs : grille 2 x 2
+    rx = 1320
+    rec = [("lampe", (96, 96), 0, 0), ("radiateur", (130, 90), 1, 0), ("moteur", (126, 100), 0, 1), ("borne", (92, 110), 1, 1)]
+    for n, box, i, j in rec:
+        im = render(n, box)
+        cx, by = rx + 75 + i * 160, floor - 130 + j * 130
+        place(c, im, cx - im.width // 2, by - im.height, blur=8, off=(0, 9), alpha=160)
+    d.text((rx, base - 128), "Récepteurs", font=F_BOLD(27), fill=TEXT)
+    pill(d, rx, base - 86, "BT", F_BOLD(15), (20, 22, 28), VCOL["BT"], pad=(10, 5))
+    d.text((rx + 52, base - 84), "charges réelles en W", font=F_REG(17), fill=MUTED)
+    for i, s in enumerate(["Courant d'appel moteur 6 × In", "Eau sur un appareil : court-circuit", "Arc électrique en HTA / HTB"]):
+        d.ellipse((rx + 2, base - 37 + i * 28, rx + 10, base - 29 + i * 28), fill=ACCENT)
+        d.text((rx + 20, base - 45 + i * 28), s, font=F_REG(18), fill=TEXT)
+    # flèches entre étages, à mi-hauteur des modèles
+    ends = centers + [(rx + 10, None)]
+    y = floor - 110
+    for k, (lab, col) in enumerate((("20 kV", VCOL["HTA"]), ("400 V", VCOL["BT"]), ("230 / 400 V", VCOL["BT"]))):
+        x1, x2 = ends[k][1] + 22, ends[k + 1][0] - 22
+        d.line((x1, y, x2 - 12, y), fill=col, width=5)
+        d.polygon([(x2, y), (x2 - 16, y - 10), (x2 - 16, y + 10)], fill=col)
+        text_c(d, (x1 + x2) / 2, y - 34, lab, F_BOLD(17), col)
+    return c.convert("RGB")
+
+
+# ---------------------------------------------------------------- 4. logiciel
+def crop_bg(im, bg):
+    a = np.asarray(im.convert("RGB")).astype(int)
+    m = (np.abs(a - np.array(bg)).sum(axis=2) > 12)
+    ys, xs = np.where(m)
+    return im.crop((xs.min(), ys.min(), xs.max() + 1, ys.max() + 1))
+
+
+def logiciel():
+    import preview_ld as PL
+    bg = (36, 40, 48)
+    sw = crop_bg(PL.render(PL.software_components(), scale=3, bg=bg), bg)
+    pals = []
+    for f in ("palette_contact", "palette_bobine"):
+        dj = json.load(open(BUILD + f"/ElectricienRealiste_DP/data/elec/dialog/{f}.json"))
+        p = crop_bg(PL.render(dj["body"][1]["contents"], scale=2, bg=bg), bg)
+        a = np.asarray(p.convert("RGB")).copy()
+        a[(np.abs(a.astype(int) - np.array(bg)).sum(axis=2) <= 12)] = 255
+        pals.append(Image.fromarray(a))
+    pw = max(p.width for p in pals)
+    W = 70 + sw.width + 70 + pw + 70
+    H = 150 + max(sw.height + 46, sum(p.height for p in pals) + 2 * 46 + 30) + 60
+    c = backdrop(W, H)
+    d = ImageDraw.Draw(c)
+    d.text((70, 40), "AutoLadder, le logiciel de programmation", font=F_TITLE(38), fill=TEXT)
+    d.text((70, 92), "Schéma dessiné et cliquable, visualisation en ligne : les contacts passants s'allument en vert.", font=F_REG(21), fill=MUTED)
+
+    def window(x, y, im, title):
+        s, (dx, dy) = shadow(Image.new("RGBA", (im.width + 4, im.height + 40), (0, 0, 0, 255)), blur=16, off=(0, 18), alpha=140)
+        c.alpha_composite(s, (x - 2 + dx, y - 38 + dy))
+        d.rounded_rectangle((x - 2, y - 38, x + im.width + 2, y + im.height + 2), radius=10, fill=(58, 66, 82))
+        for i, col in enumerate(((237, 95, 87), (245, 190, 60), (95, 200, 90))):
+            d.ellipse((x + 12 + i * 20, y - 26, x + 24 + i * 20, y - 14), fill=col)
+        d.text((x + 82, y - 30), title, font=F_SEMI(17), fill=(220, 226, 235))
+        c.paste(im, (x, y))
+
+    window(70, 190, sw, "AutoLadder · API n°1")
+    # légende de la notation, sous le logiciel
+    ly = 190 + sw.height + 44
+    d.rounded_rectangle((70, ly, 70 + sw.width, ly + 192), radius=12, fill=CARD, outline=EDGE)
+    d.text((92, ly + 18), "NOTATION FAÇON ZELIO", font=F_BOLD(16), fill=ACCENT)
+    leg = [("I1", "contact NO"), ("i1", "contact NF"), ("[Q1", "bobine"),
+           ("SQ1 / RQ1", "set / reset"), ("TQ1", "télérupteur"), ("M1", "bit interne"),
+           ("TT1", "tempo travail"), ("CC1", "compteur"), ("RT1 / RC1", "remise à 0")]
+    colw = (sw.width - 44) // 3
+    for i, (k, v) in enumerate(leg):
+        xx, yy = 92 + (i % 3) * colw, ly + 54 + (i // 3) * 42
+        d.text((xx, yy), k, font=F_BOLD(19), fill=(120, 170, 255))
+        d.text((xx + d.textlength(k, font=F_BOLD(19)) + 8, yy + 2), v, font=F_REG(17), fill=TEXT)
+    x2 = 70 + sw.width + 70
+    y = 190
+    for p, t in zip(pals, ("Palette des contacts", "Palette des bobines")):
+        window(x2, y, p, t)
+        y += p.height + 46 + 30
+    return c.convert("RGB")
+
+
+if __name__ == "__main__":
+    os.makedirs(DOCS, exist_ok=True)
+    only = set(sys.argv[1:])
+    for nm, f in (("banniere", banniere), ("galerie", galerie), ("reseau", reseau), ("logiciel", logiciel)):
+        if only and nm not in only:
+            continue
+        im = f()
+        im.save(os.path.join(DOCS, nm + ".png"))
+        print(nm, im.size)
