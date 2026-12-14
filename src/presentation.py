@@ -31,7 +31,7 @@ TEXT = (236, 240, 245)
 MUTED = (146, 158, 177)
 ACCENT = (255, 196, 46)
 VCOL = {"HTB": (239, 96, 84), "HTA": (255, 158, 61), "BT": (88, 168, 255), "TBTS": (104, 212, 122)}
-FD = "/usr/share/fonts/opentype/inter/"
+FD = os.environ.get("ELEC_FONTS", "/usr/share/fonts/opentype/inter/").rstrip("/") + "/"
 VLAB = {}
 
 
@@ -285,7 +285,9 @@ def gal_data():
             ("mse_on", T("Module de sortie", "Output module"), T("relais → redstone", "relay → redstone"))])
     RES = (T("Réseau électrique", "Power grid"), [("source", T("Poste source", "Primary substation"), "63 kV → 20 kV"),
            ("transfo", T("Transformateur", "Transformer"), "20 kV → 400 V"),
-           ("coffret", T("Coffret BT", "LV board"), T("disj. + diff. 30 mA", "breaker + 30 mA RCD"))])
+           ("coffret", T("Coffret BT", "LV board"), T("10 à 125 A · courbe B, C, D", "10 to 125 A · curve B, C, D")),
+           ("tgbt", T("TGBT", "Main LV switchboard"), T("100 à 630 A · Icu 100 kA", "100 to 630 A · Icu 100 kA")),
+           ("cpi", T("Contrôleur d'isolement", "Insulation monitor"), T("CPI · régime IT", "IMD · IT system"))])
     CMD = (T("Commande · 24 V", "Control · 24 V"), [("bpv", T("Bouton poussoir", "Push button"), T("vert · contact NO", "green · NO contact")),
            ("bpr", T("Bouton poussoir", "Push button"), T("rouge · contact NF", "red · NC contact")),
            ("au", T("Arrêt d'urgence", "Emergency stop"), T("coup de poing · NF", "mushroom head · NC")),
@@ -302,7 +304,7 @@ def gal_data():
            ("@pince", T("Pince ampèremétrique", "Clamp meter"), T("courant et charge", "current and load")),
            ("@gants", T("Gants isolants", "Insulating gloves"), T("classe 0 · BT", "class 0 · LV")),
            ("@cadenas", T("Cadenas", "Padlock"), T("consignation", "lockout"))])
-    return [[AUTO, RES], [CMD], [REC], [OUT]]
+    return [[AUTO], [RES], [CMD], [REC], [OUT]]
 
 
 
@@ -355,10 +357,10 @@ def grid():
     nodes = [
         ("source", (270, 270), T("Poste source", "Primary substation"), ["HTB", "HTA"], "63 kV → 20 kV",
          T(["Interrupteur HTA", "Condamnable au cadenas"], ["MV switch", "Can be locked with a padlock"])),
-        ("transfo", (230, 230), T("Transformateur", "Transformer"), ["HTA", "BT"], T("20 kV → 400 V · 25 à 400 kVA", "20 kV → 400 V · 25 to 400 kVA"),
-         T(["Disjoncteur BT général", "> 105 % : échauffement", "≥ 500 % : court-circuit"], ["Main LV breaker", "> 105 %: heating up", "≥ 500 %: short circuit"])),
-        ("coffret", (190, 190), T("Coffret BT", "LV board"), ["BT"], T("disjoncteur 10 à 63 A", "breaker 10 to 63 A"),
-         T(["Thermique > 113 % de In", "Magnétique ≥ 10 × In", "Différentiel 30 mA"], ["Thermal > 113 % of In", "Magnetic ≥ 10 × In", "30 mA RCD"])),
+        ("transfo", (230, 230), T("Transformateur", "Transformer"), ["HTA", "BT"], T("20 kV → 400 V · 25 à 2500 kVA", "20 kV → 400 V · 25 to 2500 kVA"),
+         T(["Disjoncteur BT général", "> 105 % : échauffement", "Régime TT, TN-S, TN-C ou IT"], ["Main LV breaker", "> 105 %: heating up", "TT, TN-S, TN-C or IT system"])),
+        ("coffret", (190, 190), T("Coffret BT", "LV board"), ["BT"], T("10 à 125 A · TGBT 630 A", "10 to 125 A · MLVS 630 A"),
+         T(["Courbe B, C ou D", "Icc calculé, Icu et Ics", "Différentiel 30 / 300 mA"], ["Curve B, C or D", "Computed Icc, Icu and Ics", "30 / 300 mA RCD"])),
     ]
     colx = [70, 470, 900]
     centers = []

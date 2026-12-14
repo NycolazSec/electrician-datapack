@@ -52,10 +52,21 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
 <img src="docs/fr/grid.png" alt="Chaîne poste source, transformateur, coffret BT et récepteurs, avec les protections de chaque étage">
 
 - **Poste source** HTB / HTA 63 kV → 20 kV, avec interrupteur HTA.
-- **Transformateur** HTA / BT 20 kV → 400 V, de 25 à 400 kVA, avec fusibles HTA et disjoncteur BT général.
+- **Transformateur** HTA / BT 20 kV → 400 V, de 25 à 2500 kVA, avec fusibles HTA et disjoncteur BT général.
   Trop chargé, il chauffe puis déclenche et coupe tout l'aval.
-- **Coffret BT** : disjoncteur de 10 à 63 A et différentiel 30 mA (Maj + clic droit pour le tester).
-  Déclenchement thermique en cas de surcharge, magnétique et instantané en cas de court-circuit.
+- **Coffret BT modulaire** : module disjoncteur sur rail DIN de 10 à 125 A, courbe B, C ou D (magnétique à 5, 10
+  ou 20 In), pouvoir de coupure de 3 à 25 kA, et module différentiel 30 mA, 300 mA ou sans
+  (Maj + clic droit pour le tester). Déclenchement thermique en cas de surcharge, magnétique et instantané en
+  cas de court-circuit.
+- **TGBT** : disjoncteur de puissance en boîtier moulé de 100 à 630 A, réglage long retard Ir de 0,7 à 1 In,
+  pouvoir de coupure Icu de 25 à 100 kA, bloc Vigi en option.
+- **Courant de court-circuit et pouvoir de coupure** : chaque tableau calcule son Icc présumé à partir de la
+  puissance du transformateur et de la longueur du câble, et l'affiche sur son écran. Si l'Icc dépasse l'Icu du
+  disjoncteur, il explose et c'est l'amont qui coupe ; entre Ics et Icu, il coupe mais doit être remplacé.
+- **Régimes de neutre** réglés sur le transformateur (le réseau public est en TT) :
+  TT (seul le différentiel élimine un défaut d'isolement), TN-S (le défaut est un court-circuit éliminé par le
+  magnétique si le câble n'est pas trop long), TN-C (PEN, différentiel inopérant, interdit sous 10 mm²) et IT
+  (le **contrôleur permanent d'isolement** sonne au premier défaut, le second défaut déclenche).
 - **Vraies charges en watts** : luminaire 80 W, convoyeur 750 W, moteur 1,5 kW avec courant d'appel au démarrage,
   radiateur 2 kW, borne de recharge VE 7,4 kW.
 - **Défauts** : de l'eau sur un appareil sous tension provoque un court-circuit ; démonter un appareil HTA / HTB
@@ -114,7 +125,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=1a70e5127af2c4a644e04e170218d0b711a217df
+resource-pack-sha1=384313fd7de9ca3429c5d53b07c3a3e79237c03e
 require-resource-pack=true
 ```
 

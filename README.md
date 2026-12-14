@@ -50,10 +50,21 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
 <img src="docs/en/grid.png" alt="Chain from the primary substation to the transformer, the LV board and the loads, with the protection of each stage">
 
 - **Primary substation** HV / MV 63 kV → 20 kV, with an MV switch.
-- **Transformer** MV / LV 20 kV → 400 V, 25 to 400 kVA, with MV fuses and a main LV breaker.
+- **Transformer** MV / LV 20 kV → 400 V, 25 to 2500 kVA, with MV fuses and a main LV breaker.
   When overloaded it heats up, then trips and cuts everything downstream.
-- **LV board**: 10 to 63 A circuit breaker and 30 mA RCD (Shift + right-click to test it).
+- **Modular LV board**: DIN-rail breaker module 10 to 125 A, curve B, C or D (magnetic trip at 5, 10 or 20 In),
+  breaking capacity 3 to 25 kA, plus an RCD module of 30 mA, 300 mA or none (Shift + right-click to test it).
   Thermal trip on overload, instant magnetic trip on a short circuit.
+- **Main LV switchboard (MLVS)**: moulded-case breaker 100 to 630 A, long-time setting Ir 0.7 to 1 In,
+  breaking capacity Icu 25 to 100 kA, optional earth-leakage block.
+- **Short-circuit current and breaking capacity**: each board computes its prospective short-circuit current
+  Icc from the transformer rating and the cable length, and shows it on its screen. If Icc is above the
+  breaker's Icu, the breaker blows up and the upstream breaker clears the fault; between Ics and Icu it
+  clears the fault but has to be replaced.
+- **Earthing systems** set on the transformer (the public network is TT):
+  TT (only the RCD clears an insulation fault), TN-S (the fault is a short circuit cleared by the magnetic
+  release if the cable is short enough), TN-C (PEN, RCD inoperative, not allowed below 10 mm²) and IT
+  (the **insulation monitoring device** raises an alarm on the first fault, the second fault trips).
 - **Real loads in watts**: light fitting 80 W, conveyor 750 W, motor 1.5 kW with inrush current at start-up,
   heater 2 kW, EV charger 7.4 kW.
 - **Faults**: water on a live device causes a short circuit; removing an MV / HV device without lockout
@@ -112,7 +123,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=1a70e5127af2c4a644e04e170218d0b711a217df
+resource-pack-sha1=384313fd7de9ca3429c5d53b07c3a3e79237c03e
 require-resource-pack=true
 ```
 

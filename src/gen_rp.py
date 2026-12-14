@@ -6,9 +6,10 @@ from paths import BUILD, REF
 import json, os, sys, random, math, shutil, zlib
 sys.path.insert(0, os.path.dirname(__file__))
 from PIL import Image, ImageDraw
-from geom import MODELS, TYPES, TOOLS
+from geom import MODELS, TYPES, TOOLS, DISPLAY
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else BUILD + "/ElectricienRealiste_RP"
+shutil.rmtree(os.path.join(ROOT, "assets"), ignore_errors=True)   # the build folder is reused: no stale files
 TEX_B = os.path.join(ROOT, "assets/elec/textures/block")
 TEX_I = os.path.join(ROOT, "assets/elec/textures/item")
 FILES = {}
@@ -232,22 +233,115 @@ for y in range(14, 29, 2):
 d.ellipse([6, 10, 9, 12], fill=(40, 140, 255))
 save(img, "tour")
 
-for name, label in (("module_disj", "C16"), ("module_diff", "30mA")):
-    img, d = new(24, 32, (236, 236, 230, 255))
-    d.rectangle([0, 0, 23, 5], fill=(200, 200, 196))
-    d.rectangle([0, 26, 23, 31], fill=(200, 200, 196))
-    for x in (5, 17):
-        screw(d, x, 2, 2)
-        screw(d, x, 29, 2)
-    d.rectangle([8, 10, 15, 21], fill=(60, 60, 64))
-    d.rectangle([9, 11, 14, 20], fill=(30, 30, 34))
-    txt(img, 12 - txt_w(label) // 2, 22, label, (30, 30, 30, 255))
-    txt(img, 2, 7, "I", (200, 30, 30, 255))
-    txt(img, 19, 7, "O", (30, 140, 60, 255))
-    if name == "module_diff":
-        d.rectangle([17, 13, 21, 17], fill=(230, 190, 20))
-        txt(img, 18, 13, "T", (30, 30, 30, 255))
-    save(img, name)
+# ---- modular devices (white body, dark grey toggle, like the usual European DIN-rail ranges)
+MOD_W = (238, 238, 234)
+MOD_G = (212, 213, 210)
+MOD_D = (58, 60, 64)
+
+
+def mod_base(w, h):
+    img, d = new(w, h, MOD_W + (255,))
+    d.rectangle([0, 0, w - 1, 5], fill=MOD_G)                       # top terminal cover
+    d.rectangle([0, h - 6, w - 1, h - 1], fill=MOD_G)               # bottom terminal cover
+    for x in (w // 4, 3 * w // 4):
+        for y in (2, h - 4):
+            d.rectangle([x - 2, y - 1, x + 2, y + 2], fill=(90, 92, 96))   # terminal openings
+            d.point([x, y], fill=(170, 172, 176))
+    d.line([0, 6, w - 1, 6], fill=(196, 197, 194))
+    d.line([0, h - 7, w - 1, h - 7], fill=(196, 197, 194))
+    d.rectangle([0, 0, w - 1, h - 1], outline=(186, 188, 186))
+    d.line([w // 2, 7, w // 2, h - 8], fill=(226, 226, 222))           # joint between the two poles
+    return img, d
+
+
+def fine_print(d, x0, y0, rows, w):
+    for r in range(rows):
+        for x in range(x0, x0 + w, 2):
+            if (x * 7 + r * 3) % 5:
+                d.point([x, y0 + r * 2], fill=(150, 152, 156))
+
+
+# 2P breaker: toggle window, contact position indicator window (the coloured block is a display entity)
+img, d = mod_base(32, 52)
+fine_print(d, 3, 9, 2, 18)
+d.rectangle([24, 5, 31, 9], fill=(40, 42, 46))
+d.rectangle([4, 13, 27, 37], fill=MOD_D)
+d.rectangle([5, 14, 26, 36], fill=(150, 152, 150))                  # toggle recess, light so the toggle shows
+for y in range(16, 36, 3):
+    d.line([6, y, 25, y], fill=(136, 138, 136))
+txt(img, 28, 15, "I", (40, 40, 44, 255))
+txt(img, 28, 31, "O", (40, 40, 44, 255))
+save(noise(img, 2, 61), "mod_disj")
+# 2P residual current device: same body, test button T
+img, d = mod_base(32, 52)
+fine_print(d, 3, 9, 2, 22)
+d.rectangle([4, 13, 27, 37], fill=MOD_D)
+d.rectangle([5, 14, 26, 36], fill=(150, 152, 150))                  # toggle recess, light so the toggle shows
+for y in range(16, 36, 3):
+    d.line([6, y, 25, y], fill=(136, 138, 136))
+d.rectangle([24, 39, 30, 44], fill=(150, 152, 156), outline=(90, 92, 96))
+txt(img, 26, 39, "T", (30, 30, 34, 255))
+save(noise(img, 2, 62), "mod_ddr")
+# blank cover plate in place of the RCD
+img, d = new(32, 52, MOD_W + (255,))
+d.rectangle([0, 0, 31, 51], outline=(196, 197, 194))
+for x in (8, 16, 24):
+    d.line([x, 3, x, 48], fill=(226, 226, 222))
+save(noise(img, 2, 63), "obturateur")
+img, d = new(16, 16, (222, 223, 220, 255))
+for y in range(2, 15, 3):
+    d.line([1, y, 14, y], fill=(206, 207, 204))
+save(noise(img, 2, 64), "mod_cote")
+
+# ---- TGBT cabinet (light grey sheet steel) and moulded-case breaker
+flat("armoire", (206, 208, 204), 3)
+img, d = new(36, 72, (206, 208, 204, 255))
+noise(img, 3, 71)
+d.rectangle([0, 0, 35, 71], outline=(160, 162, 158))
+d.rectangle([1, 1, 34, 70], outline=(224, 226, 222))
+d.rectangle([5, 11, 30, 42], fill=(40, 42, 46))                    # cut-out for the breaker (and Vigi)
+d.rectangle([4, 10, 31, 43], outline=(150, 152, 148))
+d.rectangle([4, 45, 31, 61], outline=(150, 152, 148))               # status screen frame
+for y in range(63, 70, 2):
+    d.line([8, y, 27, y], fill=(120, 122, 118))                     # louvres
+d.polygon([(18, 2), (22, 8), (14, 8)], fill=(20, 20, 20))
+d.polygon([(18, 3), (21, 7), (15, 7)], fill=(240, 196, 20))
+save(img, "armoire_porte")
+img, d = new(36, 52, (34, 35, 38, 255))
+d.rectangle([0, 0, 35, 51], outline=(20, 20, 22))
+d.rectangle([2, 0, 33, 5], fill=(54, 56, 60))                       # terminal shields
+for x in (8, 18, 28):
+    d.rectangle([x - 2, 1, x + 2, 4], fill=(22, 22, 24))
+    d.rectangle([x - 2, 47, x + 2, 50], fill=(22, 22, 24))
+fine_print(d, 4, 7, 2, 28)
+d.rectangle([4, 10, 31, 37], fill=(196, 198, 196))                 # front plate
+d.rectangle([13, 12, 22, 38], fill=(112, 114, 116), outline=(60, 62, 64))   # toggle slot
+txt(img, 25, 13, "I", (30, 30, 34, 255))
+txt(img, 25, 31, "O", (30, 30, 34, 255))
+d.line([24, 22, 26, 22], fill=(200, 40, 30))                        # tripped mark
+d.rectangle([3, 39, 32, 49], fill=(222, 224, 222))                 # trip unit (its settings are a text display)
+d.rectangle([29, 40, 31, 42], fill=(200, 40, 30))                   # push to trip
+save(noise(img, 2, 72), "mccb_face")
+flat("mccb_cote", (36, 37, 40), 3)
+img, d = new(36, 14, (34, 35, 38, 255))
+d.rectangle([3, 2, 32, 11], fill=(210, 212, 210))
+d.ellipse([5, 4, 10, 9], fill=(70, 72, 76), outline=(30, 30, 34))
+d.line([7, 6, 9, 5], fill=(240, 240, 240))
+d.rectangle([26, 4, 30, 8], fill=(150, 152, 156), outline=(90, 92, 96))
+txt(img, 27, 4, "T", (30, 30, 34, 255))
+save(noise(img, 2, 73), "vigi_face")
+
+# ---- insulation monitoring device (CPI / IMD)
+img, d = new(30, 40, (196, 199, 196, 255))
+noise(img, 3, 81)
+d.rectangle([0, 0, 29, 39], outline=(150, 152, 150))
+txt(img, 3, 2, "ISO", (30, 60, 120, 255))   # same word in both languages
+d.rectangle([2, 9, 27, 25], fill=(20, 32, 24))                      # display window
+d.rectangle([22, 2, 27, 7], fill=(60, 62, 66))                      # LED bezel
+for x, l in ((5, "T"), (17, "R")):
+    d.rectangle([x, 29, x + 7, 35], fill=(90, 92, 96), outline=(50, 52, 56))
+    txt(img, x + 2, 30, l, (240, 240, 240, 255))
+save(img, "cpi_face")
 
 img, d = new(16, 16, (240, 240, 236, 255))
 d.polygon([(8, 1), (15, 14), (1, 14)], fill=(20, 20, 20))
@@ -530,7 +624,10 @@ def model_json(name, elements):
         els.append({"from": f, "to": t, "faces": faces})
     first = next(iter(textures))
     textures["particle"] = textures[first]
-    return {"parent": "minecraft:block/block", "ambientocclusion": False, "textures": textures, "elements": els}
+    out = {"parent": "minecraft:block/block", "ambientocclusion": False, "textures": textures, "elements": els}
+    if name in DISPLAY:
+        out["display"] = DISPLAY[name]
+    return out
 
 
 def put_json(rel, obj):

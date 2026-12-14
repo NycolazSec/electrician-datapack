@@ -13,8 +13,9 @@ TYPES = {
                     lore=["8 entrées %I0.0–%I0.7 · 8 sorties %Q0.0–%Q0.7", "Alimentation 230 V~ / E-S 24 V⎓", "Clic droit : RUN / STOP"]),
     "pc":      dict(name="PC de programmation (AutoLadder)", color="aqua", cat="pc", mount="stand", solid="minecraft:barrier", volt=None,
                     lore=["Éditeur ladder + visualisation en ligne", "Clic droit : ouvrir le logiciel", "Tournevis : choisir l'API cible"]),
-    "coffret": dict(name="Coffret électrique (disj. + diff. 30 mA)", color="yellow", cat="cof", mount="wall", solid="minecraft:barrier", volt=None,
-                    lore=["Alimente le réseau de l'API du même numéro", "Clic droit : fermer / ouvrir le disjoncteur", "Cadenas : consignation"]),
+    "coffret": dict(name="Coffret modulaire (disjoncteur + différentiel)", color="yellow", cat="cof", mount="wall", solid="minecraft:barrier", volt=None,
+                    lore=["Disjoncteur 10 à 125 A · courbes B, C, D", "Pouvoir de coupure 3 à 25 kA · DDR 30 / 300 mA",
+                          "Alimente le réseau de l'API du même numéro", "Clic droit : I / O · Tournevis : réglages"]),
     "bpv":     dict(name="Bouton poussoir vert (NO)", color="green", cat="in", mount="wall", solid=None, volt="v24",
                     lore=["Contact normalement ouvert", "Câblage : tournevis → entrée %I"]),
     "bpr":     dict(name="Bouton poussoir rouge (NF)", color="red", cat="in", mount="wall", solid=None, volt="v24",
@@ -48,9 +49,14 @@ TYPES.update({
                       lore=["Consomme 7,4 kW (32 A) en charge", "Clic droit : démarrer / arrêter la charge"]),
     "radiateur": dict(name="Radiateur électrique 2 kW", color="gold", cat="out", mount="wall", solid=None, volt="v230",
                       lore=["Commandé par une sortie Q", "Consomme 2 kW (8,7 A)"]),
+    "tgbt":      dict(name="TGBT – disjoncteur de puissance 100 à 630 A", color="yellow", cat="cof", mount="stand", solid="minecraft:barrier", volt=None,
+                      lore=["Disjoncteur boîtier moulé 3P · Icu 25 à 100 kA", "Réglage thermique Ir 0,7 à 1 × In · option Vigi",
+                            "Alimente le réseau de l'API du même numéro", "Clic droit : I / O · déclenché = manette au milieu"]),
+    "cpi":       dict(name="Contrôleur permanent d'isolement (CPI)", color="aqua", cat="mon", mount="wall", solid=None, volt=None,
+                      lore=["Obligatoire en régime IT", "Signale le 1er défaut d'isolement sans couper", "Clic droit : acquitter l'alarme / test"]),
 })
 ORDER = ["api", "pc", "coffret", "bpv", "bpr", "au", "com", "cap", "mee", "vv", "vr", "vo", "lampe", "moteur", "conv", "mse",
-         "radiateur", "borne", "transfo", "source"]
+         "radiateur", "borne", "transfo", "source", "tgbt", "cpi"]
 
 TOOLS = {
     "tournevis": dict(name="Tournevis isolé 1000 V", color="gold", lore=["Clic droit sur un appareil : câblage", "(n° d'API et voie d'E/S)"], parent="minecraft:item/handheld"),
@@ -93,20 +99,23 @@ MODELS["pc"] = [
     E((0.24, -0.49, 0.19), (0.06, 0.02, 0.10), "noir"),                              # mouse
     E((0.38, -0.25, -0.06), (0.20, 0.50, 0.46), {"all": "noir_mat", "front": ("tour", "full")}),
 ]
-MODELS["coffret"] = [
+# Modular board: white enclosure, DIN rail, 2P breaker + 2P RCD (white modules, dark grey toggles) and terminals.
+# The rating, curve and breaking capacity printed on the modules are text displays (they follow the settings).
+_COF_SHELL = [
     E((0, 0, -0.48), (0.80, 0.90, 0.04), "blanc"),
     E((0.38, 0, -0.36), (0.04, 0.90, 0.20), "blanc"),
     E((-0.38, 0, -0.36), (0.04, 0.90, 0.20), "blanc"),
     E((0, 0.43, -0.36), (0.72, 0.04, 0.20), "blanc"),
     E((0, -0.43, -0.36), (0.72, 0.04, 0.20), "blanc"),
     E((0, 0, -0.455), (0.70, 0.80, 0.01), "tole"),
-    E((0, 0.05, -0.44), (0.70, 0.06, 0.02), "metal"),
-    E((-0.15, 0.05, -0.38), (0.18, 0.24, 0.10), {"all": "blanc", "front": ("module_disj", "full")}),
-    E((0.06, 0.05, -0.38), (0.18, 0.24, 0.10), {"all": "blanc", "front": ("module_diff", "full")}),
-    E((0.25, 0.05, -0.40), (0.14, 0.16, 0.06), {"all": "gris", "front": ("bornier_gris", "full")}),
-    E((0, 0.31, -0.448), (0.16, 0.13, 0.005), {"all": "blanc", "front": ("danger", "full")}),
+    E((0, 0.17, -0.44), (0.70, 0.05, 0.02), "metal"),                                # DIN rail
+    E((-0.19, 0.17, -0.385), (0.17, 0.27, 0.10), {"all": "mod_cote", "front": ("mod_disj", "full")}),
+    E((0.22, 0.17, -0.40), (0.13, 0.16, 0.07), {"all": "gris", "front": ("bornier_gris", "full")}),
+    E((0, 0.375, -0.448), (0.12, 0.10, 0.005), {"all": "blanc", "front": ("danger", "full")}),
     E((0, -0.47, -0.36), (0.12, 0.05, 0.12), "noir"),
 ]
+MODELS["coffret"] = _COF_SHELL + [E((0.0, 0.17, -0.385), (0.17, 0.27, 0.10), {"all": "mod_cote", "front": ("mod_ddr", "full")})]
+MODELS["coffret_sd"] = _COF_SHELL + [E((0.0, 0.17, -0.40), (0.17, 0.27, 0.07), {"all": "mod_cote", "front": ("obturateur", "full")})]
 _BOITE = [
     E((0, -0.02, -0.39), (0.32, 0.42, 0.22), "gris"),
     E((0, 0.04, -0.275), (0.22, 0.22, 0.01), {"all": "metal", "front": ("collerette", "full")}),
@@ -230,6 +239,22 @@ MODELS["radiateur"] = [
     E((-0.36, -0.38, -0.48), (0.06, 0.06, 0.04), "metal"),
     E((0.36, -0.38, -0.48), (0.06, 0.06, 0.04), "metal"),
 ]
+# TGBT: floor-standing cabinet 2 blocks high, moulded-case breaker behind a door cut-out at eye level.
+_TGBT = [
+    E((0, -0.46, 0), (0.92, 0.08, 0.58), "noir"),                                     # plinth
+    E((0, 0.48, -0.02), (0.90, 1.80, 0.54), {"all": "armoire", "front": ("armoire_porte", "full")}),
+    E((0, 1.40, -0.02), (0.92, 0.04, 0.56), "armoire"),                               # roof
+    E((0, 0.78, 0.27), (0.36, 0.52, 0.04), {"all": "mccb_cote", "front": ("mccb_face", "full")}),
+    E((0.37, 0.62, 0.26), (0.03, 0.18, 0.03), "noir"),                                # door handle
+]
+MODELS["tgbt"] = _TGBT
+MODELS["tgbt_vigi"] = _TGBT + [E((0, 0.45, 0.27), (0.36, 0.14, 0.04), {"all": "mccb_cote", "front": ("vigi_face", "full")})]
+# Insulation monitoring device (CPI) in a small wall box.
+MODELS["cpi"] = [
+    E((0, 0, -0.42), (0.30, 0.40, 0.16), {"all": "gris", "front": ("cpi_face", "full")}),
+    E((0, -0.23, -0.42), (0.07, 0.04, 0.07), "noir"),
+]
+
 # animated part: motor coupling (item_display, spins around Z)
 MODELS["accouplement"] = [
     E((0, 0, 0), (0.22, 0.22, 0.06), "metal_fonce"),
@@ -248,8 +273,22 @@ PARTS = {
     "api": [P("text", tag="elec.led", c=(0.16, -0.105, -0.211), scale=0.22, text='{text:"API"}', bg=0, lw=200)],
     "pc": [P("text", tag="elec.scr", c=(0, 0.42, -0.1), scale=0.2, text='{text:"AutoLadder"}', bg=-15724009, lw=420)],
     "coffret": [
-        P("block", tag="elec.handle", block="minecraft:black_concrete", c=(-0.15, 0.0, -0.315), s=(0.05, 0.07, 0.04), interp=3),
-        P("text", tag="elec.stat", c=(0, -0.36, -0.33), scale=0.2, text='{text:"Q1"}', bg=-14671840, lw=200),
+        P("block", tag="elec.handle", block="minecraft:gray_concrete", c=(-0.19, 0.205, -0.322), s=(0.10, 0.045, 0.035), interp=3),
+        P("block", tag="elec.ind", block="minecraft:lime_concrete", c=(-0.125, 0.268, -0.334), s=(0.025, 0.014, 0.004)),
+        P("block", tag="elec.handle2", block="minecraft:gray_concrete", c=(0.0, 0.205, -0.322), s=(0.10, 0.045, 0.035)),
+        P("text", tag="elec.mark", c=(-0.19, 0.052, -0.3345), scale=0.13, text='{text:"C16"}', bg=0, lw=60),
+        P("text", tag="elec.mark2", c=(0.0, 0.052, -0.3345), scale=0.13, text='{text:"30 mA"}', bg=0, lw=60),
+        P("text", tag="elec.stat", c=(0, -0.35, -0.33), scale=0.15, text='{text:"Q1"}', bg=-14671840, lw=280),
+    ],
+    "tgbt": [
+        P("block", tag="elec.handle", block="minecraft:black_concrete", c=(0, 0.86, 0.305), s=(0.07, 0.1, 0.05), interp=3),
+        P("text", tag="elec.mark", c=(0, 0.555, 0.2905), scale=0.1, text='{text:"In 250 A"}', bg=0, lw=150),
+        P("text", tag="elec.mark2", c=(0, 0.405, 0.2905), scale=0.11, text='{text:""}', bg=0, lw=120),
+        P("text", tag="elec.stat", c=(0, -0.08, 0.26), scale=0.17, text='{text:"Q0"}', bg=-14671840, lw=300),
+    ],
+    "cpi": [
+        P("text", tag="elec.stat", c=(0, 0.0, -0.337), scale=0.08, text='{text:"CPI"}', bg=-16767472, lw=190),
+        P("block", tag="elec.lens", block="minecraft:gray_concrete", c=(0.1, 0.14, -0.336), s=(0.03, 0.03, 0.006)),
     ],
     "bpv": [P("block", tag="elec.btncap", block="minecraft:lime_concrete", c=(0, 0.04, -0.245), s=(0.15, 0.15, 0.05), interp=2),
             P("text", tag="elec.lbl", c=(0, -0.172, -0.2755), scale=0.15, text='{text:""}', bg=0, lw=200)],
@@ -292,7 +331,8 @@ ANIM = {
     "bpv": dict(up=(0, 0.04, -0.245), down=(0, 0.04, -0.262)),
     "bpr": dict(up=(0, 0.04, -0.245), down=(0, 0.04, -0.262)),
     "au": dict(up=(0, 0.04, -0.215), down=(0, 0.04, -0.238)),
-    "coffret": dict(on=(-0.15, 0.085, -0.315), off=(-0.15, 0.015, -0.315)),
+    "coffret": dict(on=(-0.19, 0.205, -0.322), off=(-0.19, 0.145, -0.322)),
+    "tgbt": dict(on=(0, 0.86, 0.305), trip=(0, 0.79, 0.305), off=(0, 0.72, 0.305)),
 }
 VOYANT = {"vv": ("minecraft:lime_concrete", "minecraft:green_terracotta"),
           "vr": ("minecraft:redstone_block", "minecraft:red_terracotta"),
@@ -301,3 +341,13 @@ VOYANT = {"vv": ("minecraft:lime_concrete", "minecraft:green_terracotta"),
 
 for _n in ("api", "mee", "mee_on", "mse", "mse_on"):
     MODELS[_n + "_en"] = _retex(MODELS[_n], LANG_TEX)
+
+# item models taller than one block: smaller in the inventory and in the hand
+DISPLAY = {
+    "tgbt": {"gui": {"rotation": [30, 225, 0], "translation": [0, -3.2, 0], "scale": [0.33, 0.33, 0.33]},
+             "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.15, 0.15, 0.15]},
+             "fixed": {"rotation": [0, 0, 0], "translation": [0, -3, 0], "scale": [0.4, 0.4, 0.4]},
+             "thirdperson_righthand": {"rotation": [75, 45, 0], "translation": [0, 1.5, 0], "scale": [0.2, 0.2, 0.2]},
+             "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, -1, 0], "scale": [0.22, 0.22, 0.22]},
+             "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, -1, 0], "scale": [0.22, 0.22, 0.22]}},
+}

@@ -36,7 +36,13 @@ NOTATION (Zelio)
 RÉSEAU HTB / HTA / BT
    Poste source 63/20 kV -> transformateur HTA/BT 20 kV/400 V -> coffrets -> automates et charges.
    Tournevis : numéro de chaque appareil + appareil amont (PS n°, TR n°), calibre du coffret
-   (10 à 63 A), puissance du transfo (25 à 400 kVA). Les anciens coffrets restent en "Direct".
+   (10 à 125 A, courbe B/C/D, Icu 3 à 25 kA, différentiel 30/300 mA), puissance du transfo
+   (25 à 2500 kVA) et régime de neutre (TT, TN-S, TN-C, IT). Les anciens coffrets restent en "Direct".
+   TGBT : 100 à 630 A, Ir 0,7 à 1 In, Icu 25 à 100 kA.
+   Chaque tableau affiche son courant de court-circuit Icc : Icc > Icu -> le disjoncteur explose et
+   l'amont coupe ; Icc > Ics -> il coupe mais doit être remplacé.
+   TT : seul le différentiel élimine un défaut d'isolement. TN-S : le magnétique coupe (câble court).
+   TN-C : différentiel inopérant. IT : le CPI sonne au 1er défaut, le 2e défaut déclenche.
    Surcharge -> déclenchement thermique en quelques secondes ; court-circuit ou eau sur un
    appareil sous tension -> déclenchement magnétique instantané ; transfo trop chargé ->
    disjoncteur BT général (tout l'aval coupé). Maj + clic droit sur un coffret = test diff.

@@ -586,7 +586,8 @@ def check_loot_format(o):
 SAMPLE = {"t": "2", "k": "1", "n": "3", "net": "1", "ch": "0", "r": "0", "x": "a", "c": "1", "pre": "10", "p": "0",
           "dst": "r.a1", "row": "A", "a": "txt", "b": "txt", "rn": "1", "st": "RUN", "xl": "ligne", "title": "Titre",
           "tpl": "trigger elec.cell set 1$(t)", "body": '[{text:"x"},{text:"y",color:"green"}]', "ax": "1", "ay": "5",
-          "px": "5", "py": "0"}
+          "px": "5", "py": "0", "tr": "1", "s": "cal", "v": "16", "d": "30", "cal": "16", "icu": "6000", "ir": "225",
+          "i": "0", "l": "12"}
 for i in range(6):
     SAMPLE[f"l{i}"] = "1"
 for v in ("ot", "ok", "on", "op", "onet", "och"):

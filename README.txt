@@ -36,7 +36,14 @@ NOTATION (Zelio)
 HV / MV / LV GRID
    Primary substation 63/20 kV -> MV/LV transformer 20 kV/400 V -> boards -> PLCs and loads.
    Screwdriver: number of each device + upstream device (PS No., TR No.), board rating
-   (10 to 63 A), transformer rating (25 to 400 kVA). Older boards stay on "Direct".
+   (10 to 125 A, curve B/C/D, Icu 3 to 25 kA, RCD 30/300 mA), transformer rating (25 to 2500 kVA)
+   and earthing system (TT, TN-S, TN-C, IT). Older boards stay on "Direct".
+   MLVS (main LV switchboard): 100 to 630 A, Ir 0.7 to 1 In, Icu 25 to 100 kA.
+   Each board shows its short-circuit current Icc: Icc > Icu -> the breaker blows up and the
+   upstream breaker trips; Icc > Ics -> it trips but must be replaced.
+   TT: only the RCD clears an insulation fault. TN-S: the magnetic release clears it (short cable).
+   TN-C: RCD inoperative. IT: the insulation monitoring device (IMD) alarms on the 1st fault,
+   the 2nd fault trips.
    Overload -> thermal trip within a few seconds; short circuit or water on a live
    device -> instant magnetic trip; overloaded transformer -> main LV breaker
    (everything downstream is cut). Shift + right-click a board = RCD test.
