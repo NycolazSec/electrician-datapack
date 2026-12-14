@@ -270,25 +270,25 @@ fn("dev/pwr", "$scoreboard players operation @s elec.pwr = n$(net) elec.pw")
 for t in ORDER:
     d = TYPES[t]
     funcs = [
-        {"function": "minecraft:set_components", "components": {
+        {"type": "minecraft:set_components", "components": {
             "minecraft:entity_data": {"id": "minecraft:item_frame", "Tags": ["elec.place", f"elec.t.{t}"],
                                       "Invisible": True, "Fixed": True, "Silent": True},
             "minecraft:item_model": f"elec:{t}",
             "minecraft:custom_data": {"elec": t}}},
-        {"function": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
-        {"function": "minecraft:set_lore", "mode": "replace_all",
+        {"type": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
+        {"type": "minecraft:set_lore", "mode": "replace_all",
          "lore": [{"text": x, "color": "gray", "italic": False} for x in d["lore"]]},
     ]
     js(f"data/elec/loot_table/item/{t}.json", {"pools": [{"rolls": 1, "entries": [
-        {"type": "minecraft:item", "name": "minecraft:item_frame", "functions": funcs}]}]})
+        {"type": "minecraft:item", "name": "minecraft:item_frame", "modifier": funcs}]}]})
 for t, d in TOOLS.items():
     js(f"data/elec/loot_table/item/{t}.json", {"pools": [{"rolls": 1, "entries": [
-        {"type": "minecraft:item", "name": "minecraft:stick", "functions": [
-            {"function": "minecraft:set_components", "components": {
+        {"type": "minecraft:item", "name": "minecraft:stick", "modifier": [
+            {"type": "minecraft:set_components", "components": {
                 "minecraft:item_model": f"elec:{t}", "minecraft:custom_data": {"elec": t},
                 "minecraft:max_stack_size": 1}},
-            {"function": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
-            {"function": "minecraft:set_lore", "mode": "replace_all",
+            {"type": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
+            {"type": "minecraft:set_lore", "mode": "replace_all",
              "lore": [{"text": x, "color": "gray", "italic": False} for x in d["lore"]]}]}]}]})
 
 NOTICE = [
@@ -304,8 +304,8 @@ NOTICE = [
     "§l5. Sécurité§r\n24 V⎓ (TBTS) : sans danger.\n230/400 V : démonter un appareil sous tension = électrisation !\n\nConsignation :\nséparer (O), condamner (cadenas), identifier, VAT, MALT-CC.\nOu gants isolants en main gauche.",
 ]
 js("data/elec/loot_table/item/notice.json", {"pools": [{"rolls": 1, "entries": [
-    {"type": "minecraft:item", "name": "minecraft:written_book", "functions": [
-        {"function": "minecraft:set_components", "components": {"minecraft:written_book_content": {
+    {"type": "minecraft:item", "name": "minecraft:written_book", "modifier": [
+        {"type": "minecraft:set_components", "components": {"minecraft:written_book_content": {
             "title": "Notice électricien", "author": "Électricien Réaliste", "pages": NOTICE}}}]}]}]})
 
 fn("kit",

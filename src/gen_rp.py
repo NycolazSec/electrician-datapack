@@ -548,34 +548,22 @@ for name, mdl in ITEM_MODELS.items():
 
 # OptiFine compatibility: OptiFine ignores the item_model component of these items and shows their base item
 # (item frame for devices, stick for tools). Its Custom Item Textures rules match that component and swap in
-# the same model, copied next to the rule ("./name"). Clients without OptiFine ignore assets/minecraft/optifine.
-# OptiFine does not find elec:block/... textures from a CIT model (pink and black squares): each texture is
-# copied next to the rules too, and the copied models point to it as "./texture".
+# the same model. Clients without OptiFine ignore assets/minecraft/optifine and never use the copied models.
+# The copies live in minecraft:item/elec/, not next to the rules: OptiFine 26.3_HD_U_K3 replaces every texture
+# of a model stored under optifine/cit/ with the item atlas itself (ModelManager.fixMaterial), which renders
+# as pink and black squares. Outside that folder the textures keep their elec:... names and resolve normally.
 CIT = "assets/minecraft/optifine/cit/elec"
-
-
-def cit_model(mdl):
-    m = json.loads(json.dumps(mdl))
-    for key, ref in m.get("textures", {}).items():
-        if ref.startswith("#"):
-            continue
-        ns, path = ref.split(":", 1)
-        base = path.rsplit("/", 1)[-1]
-        dst = os.path.join(ROOT, CIT, base + ".png")
-        if not os.path.exists(dst):
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copyfile(os.path.join(ROOT, "assets", ns, "textures", path + ".png"), dst)
-        m["textures"][key] = "./" + base
-    return m
-
-
+CIT_MODELS = "assets/minecraft/models/item/elec"
+for d in (CIT, CIT_MODELS):  # the build folder is reused: drop files from older layouts
+    shutil.rmtree(os.path.join(ROOT, d), ignore_errors=True)
 for name, mdl in ITEM_MODELS.items():
-    put_json(f"{CIT}/{name}.json", cit_model(mdl))
+    put_json(f"{CIT_MODELS}/{name}.json", mdl)
+    os.makedirs(os.path.join(ROOT, CIT), exist_ok=True)
     with open(os.path.join(ROOT, CIT, name + ".properties"), "w", encoding="utf-8") as fh:
         fh.write("type=item\n"
                  "items=minecraft:item_frame minecraft:stick\n"
                  f"components.minecraft\\:item_model=elec:{name}\n"
-                 f"model=./{name}\n")
+                 f"model=item/elec/{name}\n")
 
 put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– 3D models · EN/FR", "color": "gray"}],
                                   "pack_format": 104, "min_format": [97, 1], "max_format": [104, 0]}})

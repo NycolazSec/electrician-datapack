@@ -562,6 +562,26 @@ def check_dialog(d, where):
                     raise PErr(f"{where}: unknown option fields")
 
 
+# ------------------------------------------------------------------ loot tables / predicates
+# Since 26.3 a loot modifier is {"type": ...} under "modifier", and a predicate is {"type": ...} under "condition".
+# The old keys are not rejected by the game: they are silently ignored, so the item comes out bare.
+LEGACY_LOOT_KEYS = {"functions": "modifier", "function": "type", "conditions": "condition"}
+
+
+def check_loot_format(o):
+    if isinstance(o, dict):
+        for k, new in LEGACY_LOOT_KEYS.items():
+            if k in o:
+                raise PErr(f"pre-26.3 key '{k}' (ignored by the game, use '{new}'): {json.dumps(o)[:120]}")
+        if isinstance(o.get("condition"), str):
+            raise PErr(f"pre-26.3 predicate (use 'type'): {json.dumps(o)[:120]}")
+        for v in o.values():
+            check_loot_format(v)
+    elif isinstance(o, list):
+        for v in o:
+            check_loot_format(v)
+
+
 # ------------------------------------------------------------------ macros
 SAMPLE = {"t": "2", "k": "1", "n": "3", "net": "1", "ch": "0", "r": "0", "x": "a", "c": "1", "pre": "10", "p": "0",
           "dst": "r.a1", "row": "A", "a": "txt", "b": "txt", "rn": "1", "st": "RUN", "xl": "ligne", "title": "Titre",
@@ -622,6 +642,11 @@ def main():
                 if "/dialog/" in rel and "/tags/" not in rel:
                     try:
                         check_dialog(obj, rel)
+                    except PErr as e:
+                        errors.append(f"{rel}: {e}")
+                if ("/loot_table/" in rel or "/predicate/" in rel) and "/tags/" not in rel:
+                    try:
+                        check_loot_format(obj)
                     except PErr as e:
                         errors.append(f"{rel}: {e}")
                 continue
