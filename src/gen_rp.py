@@ -540,12 +540,23 @@ def put_json(rel, obj):
         json.dump(obj, fh, ensure_ascii=False, indent=1)
 
 
-for name, els in MODELS.items():
-    put_json(f"assets/elec/models/item/{name}.json", model_json(name, els))
+ITEM_MODELS = {name: model_json(name, els) for name, els in MODELS.items()}
+ITEM_MODELS.update({name: {"parent": d["parent"], "textures": {"layer0": f"elec:item/{name}"}} for name, d in TOOLS.items()})
+for name, mdl in ITEM_MODELS.items():
+    put_json(f"assets/elec/models/item/{name}.json", mdl)
     put_json(f"assets/elec/items/{name}.json", {"model": {"type": "minecraft:model", "model": f"elec:item/{name}"}})
-for name, d in TOOLS.items():
-    put_json(f"assets/elec/models/item/{name}.json", {"parent": d["parent"], "textures": {"layer0": f"elec:item/{name}"}})
-    put_json(f"assets/elec/items/{name}.json", {"model": {"type": "minecraft:model", "model": f"elec:item/{name}"}})
+
+# OptiFine compatibility: OptiFine ignores the item_model component of these items and shows their base item
+# (item frame for devices, stick for tools). Its Custom Item Textures rules match that component and swap in
+# the same model, copied next to the rule ("./name"). Clients without OptiFine ignore assets/minecraft/optifine.
+CIT = "assets/minecraft/optifine/cit/elec"
+for name, mdl in ITEM_MODELS.items():
+    put_json(f"{CIT}/{name}.json", mdl)
+    with open(os.path.join(ROOT, CIT, name + ".properties"), "w", encoding="utf-8") as fh:
+        fh.write("type=item\n"
+                 "items=minecraft:item_frame minecraft:stick\n"
+                 f"components.minecraft\\:item_model=elec:{name}\n"
+                 f"model=./{name}\n")
 
 put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– 3D models · EN/FR", "color": "gray"}],
                                   "pack_format": 104, "min_format": [97, 1], "max_format": [104, 0]}})

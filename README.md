@@ -112,7 +112,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=935a225d4b3419b577865c5073a02e7fd94cd2d1
+resource-pack-sha1=35e08317b902724c9bdffb4d248d4dfcc87ba669
 require-resource-pack=true
 ```
 

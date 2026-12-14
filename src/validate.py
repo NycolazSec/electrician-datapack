@@ -463,10 +463,13 @@ def parse_root(s, i=0):
 def check_block_states(v):
     if isinstance(v, dict):
         bs = v.get("block_state")
-        if isinstance(bs, dict) and "Name" in bs:
-            n = bs["Name"].split(":", 1)[-1]
+        if isinstance(bs, dict):
+            # since 26.3 a block state is {id:..., properties:{...}}: the old {Name:...} decodes to air
+            if "id" not in bs:
+                raise PErr(f"block_state without 'id' (renders as air): {bs}")
+            n = bs["id"].split(":", 1)[-1]
             if n not in BLOCKS:
-                raise PErr(f"unknown block_state {bs['Name']}")
+                raise PErr(f"unknown block_state {bs['id']}")
         for x in v.values():
             check_block_states(x)
     elif isinstance(v, list):

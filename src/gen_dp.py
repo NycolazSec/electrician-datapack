@@ -436,7 +436,7 @@ def summon_part(p):
         extra += f",interpolation_duration:{p['interp']}"
     if p["kind"] == "block":
         lq = quat_axis((0, 0, 1), p["rotz"]) if p.get("rotz") else (0, 0, 0, 1)
-        return (f'summon minecraft:block_display ~ ~ ~ {{Tags:{taglist(tag)},block_state:{{Name:"{p["block"]}"}},'
+        return (f'summon minecraft:block_display ~ ~ ~ {{Tags:{taglist(tag)},block_state:{{id:"{p["block"]}"}},'
                 f'transformation:{block_tf(p["c"], p["s"], lq)}{extra}}}')
     if p["kind"] == "item":
         sc_ = p.get("scale", 1)
@@ -750,8 +750,8 @@ fn("dev/mee_led",
    "playsound minecraft:block.comparator.click block @a[distance=..8] ~ ~ ~ 0.3 2")
 fn("dev/cap_led",
    "scoreboard players operation #uid elec = @s elec.uid",
-   'execute if score #s elec matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}',
-   'execute if score #s elec matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
+   'execute if score #s elec matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}',
+   'execute if score #s elec matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
 
 fn("dev/out",
    "function elec:dev/rdout with entity @s data",
@@ -765,14 +765,14 @@ fn("dev/rdout",
 LENS = "as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s"
 voy_lines = []
 for t, (on, off) in VOYANT.items():
-    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 1 {LENS} {{block_state:{{Name:"{on}"}},brightness:{{sky:15,block:15}}}}')
-    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 0 {LENS} {{block_state:{{Name:"{off}"}},brightness:{{sky:0,block:0}}}}')
+    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 1 {LENS} {{block_state:{{id:"{on}"}},brightness:{{sky:15,block:15}}}}')
+    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 0 {LENS} {{block_state:{{id:"{off}"}},brightness:{{sky:0,block:0}}}}')
 fn("dev/out_chg",
    "scoreboard players operation #uid elec = @s elec.uid",
    voy_lines,
    "execute if entity @s[tag=elec.voy] if score @s elec.sig matches 1 if block ~ ~ ~ minecraft:air run setblock ~ ~ ~ minecraft:light[level=7]",
-   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 1 {LENS} {{block_state:{{Name:"minecraft:white_concrete"}},brightness:{{sky:15,block:15}}}}',
-   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 0 {LENS} {{block_state:{{Name:"minecraft:light_gray_concrete"}},brightness:{{sky:0,block:0}}}}',
+   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 1 {LENS} {{block_state:{{id:"minecraft:white_concrete"}},brightness:{{sky:15,block:15}}}}',
+   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 0 {LENS} {{block_state:{{id:"minecraft:light_gray_concrete"}},brightness:{{sky:0,block:0}}}}',
    "execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 1 if block ~ ~ ~ minecraft:air run setblock ~ ~ ~ minecraft:light[level=15]",
    "execute if score @s elec.sig matches 0 if block ~ ~ ~ minecraft:light run setblock ~ ~ ~ minecraft:air",
    'execute if entity @s[tag=elec.conv] if score @s elec.sig matches 1 as @e[type=minecraft:text_display,tag=elec.arrow,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s text set value {text:"▼ ▼ ▼",color:"yellow"}',
