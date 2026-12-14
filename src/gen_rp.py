@@ -549,9 +549,28 @@ for name, mdl in ITEM_MODELS.items():
 # OptiFine compatibility: OptiFine ignores the item_model component of these items and shows their base item
 # (item frame for devices, stick for tools). Its Custom Item Textures rules match that component and swap in
 # the same model, copied next to the rule ("./name"). Clients without OptiFine ignore assets/minecraft/optifine.
+# OptiFine does not find elec:block/... textures from a CIT model (pink and black squares): each texture is
+# copied next to the rules too, and the copied models point to it as "./texture".
 CIT = "assets/minecraft/optifine/cit/elec"
+
+
+def cit_model(mdl):
+    m = json.loads(json.dumps(mdl))
+    for key, ref in m.get("textures", {}).items():
+        if ref.startswith("#"):
+            continue
+        ns, path = ref.split(":", 1)
+        base = path.rsplit("/", 1)[-1]
+        dst = os.path.join(ROOT, CIT, base + ".png")
+        if not os.path.exists(dst):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(os.path.join(ROOT, "assets", ns, "textures", path + ".png"), dst)
+        m["textures"][key] = "./" + base
+    return m
+
+
 for name, mdl in ITEM_MODELS.items():
-    put_json(f"{CIT}/{name}.json", mdl)
+    put_json(f"{CIT}/{name}.json", cit_model(mdl))
     with open(os.path.join(ROOT, CIT, name + ".properties"), "w", encoding="utf-8") as fh:
         fh.write("type=item\n"
                  "items=minecraft:item_frame minecraft:stick\n"
