@@ -108,8 +108,8 @@ patch("dev/out_chg", "scoreboard players operation #uid elec = @s elec.uid",
       "scoreboard players operation #uid elec = @s elec.uid\n"
       "execute if entity @s[tag=elec.moteur] if score @s elec.sig matches 1 run scoreboard players set @s elec.tmr 20\n"
       "execute if entity @s[tag=elec.conv] if score @s elec.sig matches 1 run scoreboard players set @s elec.tmr 20\n"
-      'execute if entity @s[tag=elec.radiateur] if score @s elec.sig matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}\n'
-      'execute if entity @s[tag=elec.radiateur] if score @s elec.sig matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
+      'execute if entity @s[tag=elec.radiateur] if score @s elec.sig matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}\n'
+      'execute if entity @s[tag=elec.radiateur] if score @s elec.sig matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
 patch("plc/tick", "scoreboard players set @s elec.last 1",
       "scoreboard players set @s elec.last 1\nscoreboard players set #w elec 50\nfunction elec:grid/addload with entity @s data")
 
@@ -125,9 +125,9 @@ fn("grid/borne_vis",
    'execute if score @s elec.pwr matches 1 if score @s elec.st matches 0 run data modify storage elec:scr st set value {text:"PRÊTE\\nbranchez le véhicule",color:"green"}',
    'execute if score @s elec.pwr matches 1 if score @s elec.st matches 1 run data modify storage elec:scr st set value {text:"EN CHARGE\\n7,4 kW · 32 A",color:"aqua"}',
    "execute as @e[type=minecraft:text_display,tag=elec.stat,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s text set from storage elec:scr st",
-   'execute if score @s elec.pwr matches 1 if score @s elec.st matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:cyan_concrete"},brightness:{sky:15,block:15}}',
-   'execute if score @s elec.pwr matches 1 if score @s elec.st matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:lime_concrete"},brightness:{sky:15,block:15}}',
-   'execute if score @s elec.pwr matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
+   'execute if score @s elec.pwr matches 1 if score @s elec.st matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:cyan_concrete"},brightness:{sky:15,block:15}}',
+   'execute if score @s elec.pwr matches 1 if score @s elec.st matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:lime_concrete"},brightness:{sky:15,block:15}}',
+   'execute if score @s elec.pwr matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
 fn("use/borne",
    "function elec:dev/pwr with entity @s data",
    "execute if score @s elec.pwr matches 0 run return run " + bar("@a[tag=elec.actor]", "Borne hors tension : vérifiez le coffret et le transformateur.", "red"),

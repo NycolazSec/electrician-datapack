@@ -270,25 +270,25 @@ fn("dev/pwr", "$scoreboard players operation @s elec.pwr = n$(net) elec.pw")
 for t in ORDER:
     d = TYPES[t]
     funcs = [
-        {"function": "minecraft:set_components", "components": {
+        {"type": "minecraft:set_components", "components": {
             "minecraft:entity_data": {"id": "minecraft:item_frame", "Tags": ["elec.place", f"elec.t.{t}"],
                                       "Invisible": True, "Fixed": True, "Silent": True},
             "minecraft:item_model": f"elec:{t}",
             "minecraft:custom_data": {"elec": t}}},
-        {"function": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
-        {"function": "minecraft:set_lore", "mode": "replace_all",
+        {"type": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
+        {"type": "minecraft:set_lore", "mode": "replace_all",
          "lore": [{"text": x, "color": "gray", "italic": False} for x in d["lore"]]},
     ]
     js(f"data/elec/loot_table/item/{t}.json", {"pools": [{"rolls": 1, "entries": [
-        {"type": "minecraft:item", "name": "minecraft:item_frame", "functions": funcs}]}]})
+        {"type": "minecraft:item", "name": "minecraft:item_frame", "modifier": funcs}]}]})
 for t, d in TOOLS.items():
     js(f"data/elec/loot_table/item/{t}.json", {"pools": [{"rolls": 1, "entries": [
-        {"type": "minecraft:item", "name": "minecraft:stick", "functions": [
-            {"function": "minecraft:set_components", "components": {
+        {"type": "minecraft:item", "name": "minecraft:stick", "modifier": [
+            {"type": "minecraft:set_components", "components": {
                 "minecraft:item_model": f"elec:{t}", "minecraft:custom_data": {"elec": t},
                 "minecraft:max_stack_size": 1}},
-            {"function": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
-            {"function": "minecraft:set_lore", "mode": "replace_all",
+            {"type": "minecraft:set_name", "target": "item_name", "name": {"text": d["name"], "color": d["color"]}},
+            {"type": "minecraft:set_lore", "mode": "replace_all",
              "lore": [{"text": x, "color": "gray", "italic": False} for x in d["lore"]]}]}]}]})
 
 NOTICE = [
@@ -304,8 +304,8 @@ NOTICE = [
     "§l5. Sécurité§r\n24 V⎓ (TBTS) : sans danger.\n230/400 V : démonter un appareil sous tension = électrisation !\n\nConsignation :\nséparer (O), condamner (cadenas), identifier, VAT, MALT-CC.\nOu gants isolants en main gauche.",
 ]
 js("data/elec/loot_table/item/notice.json", {"pools": [{"rolls": 1, "entries": [
-    {"type": "minecraft:item", "name": "minecraft:written_book", "functions": [
-        {"function": "minecraft:set_components", "components": {"minecraft:written_book_content": {
+    {"type": "minecraft:item", "name": "minecraft:written_book", "modifier": [
+        {"type": "minecraft:set_components", "components": {"minecraft:written_book_content": {
             "title": "Notice électricien", "author": "Électricien Réaliste", "pages": NOTICE}}}]}]}]})
 
 fn("kit",
@@ -323,9 +323,12 @@ js("data/elec/dialog/catalogue.json", {
     "type": "minecraft:multi_action", "title": {"text": "Catalogue électricien (mode Créatif)", "color": "gold"},
     "external_title": {"text": "⚡ Catalogue électricien"},
     "pause": False, "columns": 2,
-    "actions": [{"label": (TYPES[t]["name"] if t in TYPES else (TOOLS[t]["name"] if t in TOOLS else "Notice")),
-                 "width": 140, "action": {"type": "minecraft:run_command", "command": f"trigger elec.ui set {200 + i}"}}
-                for i, t in enumerate(ALL_ITEMS)],
+    # 2 x 200 px still fits a GUI 402 px wide (full-screen MacBook, 1080p at auto scale); longer names scroll
+    # inside the button and are shown whole in the tooltip
+    "actions": [{"label": n, "tooltip": n, "width": 200,
+                 "action": {"type": "minecraft:run_command", "command": f"trigger elec.ui set {200 + i}"}}
+                for i, t in enumerate(ALL_ITEMS)
+                for n in [TYPES[t]["name"] if t in TYPES else (TOOLS[t]["name"] if t in TOOLS else "Notice")]],
     "exit_action": {"label": "Fermer"}})
 
 # =====================================================================  PLACEMENT
@@ -436,7 +439,7 @@ def summon_part(p):
         extra += f",interpolation_duration:{p['interp']}"
     if p["kind"] == "block":
         lq = quat_axis((0, 0, 1), p["rotz"]) if p.get("rotz") else (0, 0, 0, 1)
-        return (f'summon minecraft:block_display ~ ~ ~ {{Tags:{taglist(tag)},block_state:{{Name:"{p["block"]}"}},'
+        return (f'summon minecraft:block_display ~ ~ ~ {{Tags:{taglist(tag)},block_state:{{id:"{p["block"]}"}},'
                 f'transformation:{block_tf(p["c"], p["s"], lq)}{extra}}}')
     if p["kind"] == "item":
         sc_ = p.get("scale", 1)
@@ -750,8 +753,8 @@ fn("dev/mee_led",
    "playsound minecraft:block.comparator.click block @a[distance=..8] ~ ~ ~ 0.3 2")
 fn("dev/cap_led",
    "scoreboard players operation #uid elec = @s elec.uid",
-   'execute if score #s elec matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}',
-   'execute if score #s elec matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{Name:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
+   'execute if score #s elec matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}',
+   'execute if score #s elec matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
 
 fn("dev/out",
    "function elec:dev/rdout with entity @s data",
@@ -765,14 +768,14 @@ fn("dev/rdout",
 LENS = "as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s"
 voy_lines = []
 for t, (on, off) in VOYANT.items():
-    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 1 {LENS} {{block_state:{{Name:"{on}"}},brightness:{{sky:15,block:15}}}}')
-    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 0 {LENS} {{block_state:{{Name:"{off}"}},brightness:{{sky:0,block:0}}}}')
+    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 1 {LENS} {{block_state:{{id:"{on}"}},brightness:{{sky:15,block:15}}}}')
+    voy_lines.append(f'execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 0 {LENS} {{block_state:{{id:"{off}"}},brightness:{{sky:0,block:0}}}}')
 fn("dev/out_chg",
    "scoreboard players operation #uid elec = @s elec.uid",
    voy_lines,
    "execute if entity @s[tag=elec.voy] if score @s elec.sig matches 1 if block ~ ~ ~ minecraft:air run setblock ~ ~ ~ minecraft:light[level=7]",
-   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 1 {LENS} {{block_state:{{Name:"minecraft:white_concrete"}},brightness:{{sky:15,block:15}}}}',
-   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 0 {LENS} {{block_state:{{Name:"minecraft:light_gray_concrete"}},brightness:{{sky:0,block:0}}}}',
+   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 1 {LENS} {{block_state:{{id:"minecraft:white_concrete"}},brightness:{{sky:15,block:15}}}}',
+   f'execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 0 {LENS} {{block_state:{{id:"minecraft:light_gray_concrete"}},brightness:{{sky:0,block:0}}}}',
    "execute if entity @s[tag=elec.lampe] if score @s elec.sig matches 1 if block ~ ~ ~ minecraft:air run setblock ~ ~ ~ minecraft:light[level=15]",
    "execute if score @s elec.sig matches 0 if block ~ ~ ~ minecraft:light run setblock ~ ~ ~ minecraft:air",
    'execute if entity @s[tag=elec.conv] if score @s elec.sig matches 1 as @e[type=minecraft:text_display,tag=elec.arrow,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s text set value {text:"▼ ▼ ▼",color:"yellow"}',
