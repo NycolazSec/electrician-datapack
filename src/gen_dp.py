@@ -323,9 +323,12 @@ js("data/elec/dialog/catalogue.json", {
     "type": "minecraft:multi_action", "title": {"text": "Catalogue électricien (mode Créatif)", "color": "gold"},
     "external_title": {"text": "⚡ Catalogue électricien"},
     "pause": False, "columns": 2,
-    "actions": [{"label": (TYPES[t]["name"] if t in TYPES else (TOOLS[t]["name"] if t in TOOLS else "Notice")),
-                 "width": 140, "action": {"type": "minecraft:run_command", "command": f"trigger elec.ui set {200 + i}"}}
-                for i, t in enumerate(ALL_ITEMS)],
+    # 2 x 200 px still fits a GUI 402 px wide (full-screen MacBook, 1080p at auto scale); longer names scroll
+    # inside the button and are shown whole in the tooltip
+    "actions": [{"label": n, "tooltip": n, "width": 200,
+                 "action": {"type": "minecraft:run_command", "command": f"trigger elec.ui set {200 + i}"}}
+                for i, t in enumerate(ALL_ITEMS)
+                for n in [TYPES[t]["name"] if t in TYPES else (TOOLS[t]["name"] if t in TOOLS else "Notice")]],
     "exit_action": {"label": "Fermer"}})
 
 # =====================================================================  PLACEMENT
