@@ -298,8 +298,11 @@ NOTICE = [
     "§l3. Câblage§r\nÀ la pose, une palette s'ouvre : cliquez l'automate puis la borne (I1..I8 ou Q1..Q8). Plus tard : clic droit avec le tournevis.\n\nBP rouge et AU sont NF : l'entrée vaut 1 au repos.",
     "§l4. Ladder§r\nClic droit sur le PC : grille façon Zelio.\nCliquez une case pour choisir le contact, à droite la bobine.\nLigne ↳ = parallèle (OU), reliée automatiquement.\n⇩ API pour transférer.",
     "§lNotation§r\nI1 contact NO\ni1 contact NF\n[Q1 bobine\nSQ1 / RQ1 set / reset\nTQ1 télérupteur\nTT1 tempo, contact T1\nCC1 compteur, contact C1\nRT1 / RC1 remise à 0\nM1 bit interne",
-    "§lRéseau HTB/HTA/BT§r\nPoste source 63/20 kV\n→ transfo HTA/BT 20 kV/400 V\n→ coffrets BT\n→ automates, charges.\n\nTournevis sur chaque appareil : numéro et appareil amont (PS, TR).",
-    "§lProtections§r\nCalibre coffret 10 à 63 A.\nSurcharge : thermique (quelques s).\nCourt-circuit, eau : magnétique instantané.\nTransfo trop chargé : disjoncteur BT général.\nMaj + clic droit coffret : test diff.",
+    "§lRéseau HTB/HTA/BT§r\nPoste source 63/20 kV\n→ transfo HTA/BT 20 kV/400 V\n→ TGBT, coffrets BT\n→ automates, charges.\n\nTournevis sur chaque appareil : numéro et appareil amont (PS, TR).",
+    "§lProtections§r\nCoffret 10 à 125 A, courbe B, C ou D (magnétique 5, 10 ou 20 In), diff. 30 ou 300 mA.\nTGBT 100 à 630 A, Ir = 0,7 à 1 In.\nSurcharge : thermique.\nCourt-circuit : magnétique.\nMaj + clic droit coffret : test diff.",
+    "§lPouvoir de coupure§r\nIcc : courant de court-circuit au tableau, fort près d'un gros transfo (affiché sur l'écran).\nIcu : courant max que le disjoncteur sait couper.\nIcc > Icu : il explose, l'amont coupe.\nIcc > Ics : il coupe mais il est à remplacer.",
+    "§lRégimes de neutre§r\nRéglage : tournevis sur le transfo. Réseau public = TT.\n\nTT : défaut ≈ 6 A vers la terre, seul le différentiel coupe.\nTN-S : défaut = court-circuit phase-PE, coupé par le magnétique si le câble n'est pas trop long.",
+    "§lTN-C et IT§r\nTN-C : neutre et PE confondus (PEN), différentiel inopérant, interdit sous 10 mm².\n\nIT : neutre isolé.\n1er défaut : pas de coupure, le CPI sonne (clic droit : acquitter).\n2e défaut : coupure.",
     "§lHTA / HTB§r\nLes gants BT ne protègent pas !\nOuvrir l'appareil, poser le cadenas, VAT HT, puis intervenir.\nFusibles HTA fondus : consigner puis clic droit.\nPince ampèremétrique : courant et charge.",
     "§l5. Sécurité§r\n24 V⎓ (TBTS) : sans danger.\n230/400 V : démonter un appareil sous tension = électrisation !\n\nConsignation :\nséparer (O), condamner (cadenas), identifier, VAT, MALT-CC.\nOu gants isolants en main gauche.",
 ]
@@ -470,13 +473,11 @@ for t in ORDER:
         part = dict(p)
         if t == "pc" and p["tag"] == "elec.scr":
             part["bg"] = argb(235, 8, 14, 24)
-        if t == "coffret" and p["tag"] == "elec.stat":
+        if t in ("coffret", "tgbt") and p["tag"] == "elec.stat":
             part["bg"] = argb(255, 30, 30, 30)
         lines.append(summon_part(part))
     if d["solid"]:
         lines.append(f"setblock ~ ~ ~ {d['solid']}")
-    if t == "coffret":
-        lines.append("function elec:cof/vis")
     fn(f"place/t/{t}", lines)
 
 # =====================================================================  INTERACTIONS
@@ -496,6 +497,8 @@ fn("hit/use",
 
 HELD = 'execute as @a[tag=elec.actor,limit=1] if items entity @s weapon.mainhand *[minecraft:custom_data~{elec:"%s"}] run scoreboard players set #tool elec %d'
 fn("comp/use",
+   "function elec:flt/touch_chk",
+   "execute if score #uc elec matches 1 run return 0",
    "scoreboard players set #tool elec 0",
    [HELD % (tool, i + 1) for i, tool in enumerate(["tournevis", "vat", "multimetre", "cadenas"])],
    "execute if score #tool elec matches 1 run return run function elec:tool/tournevis",
@@ -504,7 +507,8 @@ fn("comp/use",
    "execute if score #tool elec matches 4 run return run function elec:tool/cadenas",
    "execute if entity @s[tag=elec.api] run return run function elec:use/api",
    "execute if entity @s[tag=elec.pc] run return run function elec:use/pc",
-   "execute if entity @s[tag=elec.coffret] run return run function elec:use/coffret",
+   "execute if entity @s[tag=elec.cof] run return run function elec:use/coffret",
+   "execute if entity @s[tag=elec.cpi] run return run function elec:use/cpi",
    "execute if entity @s[tag=elec.btn] run return run function elec:use/btn",
    "execute if entity @s[tag=elec.au] run return run function elec:use/au",
    "execute if entity @s[tag=elec.com] run return run function elec:use/com",
@@ -693,8 +697,8 @@ fn("tool/multi",
    "execute if entity @s[tag=elec.in] run function elec:tool/multi_in",
    "execute if entity @s[tag=elec.out] run function elec:tool/multi_out",
    "execute if entity @s[tag=elec.api] run function elec:tool/multi_api",
-   "execute if entity @s[tag=elec.coffret] if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 230 V~ 50 Hz en aval du disjoncteur · Ph-N", "yellow"),
-   "execute if entity @s[tag=elec.coffret] unless score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 0 V en aval (disjoncteur ouvert) · amont toujours sous tension !", "yellow"),
+   "execute if entity @s[tag=elec.cof] if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 230 V~ 50 Hz en aval du disjoncteur · Ph-N", "yellow"),
+   "execute if entity @s[tag=elec.cof] unless score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 0 V en aval (disjoncteur ouvert) · amont toujours sous tension !", "yellow"),
    "execute if entity @s[tag=elec.pc] run " + bar("@a[tag=elec.actor]", "Multimètre : PC alimenté par prise 230 V~ (classe II)", "yellow"))
 fn("tool/multi_in",
    "scoreboard players set #s elec 0",
@@ -816,7 +820,9 @@ fn("lbl/upd",
    "scoreboard players operation #uid elec = @s elec.uid",
    "execute if entity @s[tag=elec.in] run function elec:lbl/in with entity @s data",
    "execute if entity @s[tag=elec.out] run function elec:lbl/out with entity @s data",
-   "execute if entity @s[tag=elec.coffret] run function elec:cof/vis",
+   "execute if entity @s[tag=elec.cof] run function elec:cof/marks",
+   "execute if entity @s[tag=elec.cof] run function elec:cof/vis",
+   "execute if entity @s[tag=elec.cpi] run function elec:cpi/vis",
    "execute if entity @s[tag=elec.api] run function elec:plc/leds")
 fn("lbl/in", '$' + LBLSEL + ' {text:"API$(net) · I$(c1)",color:"black"}')
 fn("lbl/out", '$' + LBLSEL + ' {text:"API$(net) · Q$(c1)",color:"black"}')
@@ -1028,6 +1034,7 @@ fn("pc/settext",
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_zelio.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_canvas.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "grid.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prot.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 
 # =====================================================================  PACK FILES

@@ -8,8 +8,6 @@ def patch(path, old, new, count=1):
     F[key] = s.replace(old, new, count)
 
 
-CAL = [10, 16, 20, 32, 40, 63]
-KVA = [25, 50, 100, 160, 250, 400]
 WATT = {"lampe": 80, "moteur": 1500, "conv": 750, "radiateur": 2000, "mse": 3}
 GRID_OBJ = ["elec.load", "elec.heat", "elec.cal", "elec.kva", "elec.src", "elec.tr", "elec.cause", "elec.amp", "elec.pct", "elec.hpos"]
 SNEAK = "elec:sneak"
@@ -23,11 +21,6 @@ fn("grid/init",
    "scoreboard players set #230 elec 230",
    "scoreboard players set #1000 elec 1000",
    "execute as @e[type=minecraft:marker,tag=elec.coffret] run function elec:grid/migrate")
-fn("grid/migrate",
-   "execute unless data entity @s data.tr run data modify entity @s data.tr set value 0",
-   "execute unless data entity @s data.cal run data modify entity @s data.cal set value 16",
-   "execute store result score @s elec.tr run data get entity @s data.tr",
-   "execute store result score @s elec.cal run data get entity @s data.cal")
 F["data/elec/function/load.mcfunction"] += "function elec:grid/init\n"
 
 # ---- bus: voltages and loads
@@ -58,37 +51,25 @@ fn("tick",
    "function elec:bus/reset",
    "execute as @e[type=minecraft:marker,tag=elec.source,scores={elec.st=1}] run function elec:grid/src_pub with entity @s data",
    "execute as @e[type=minecraft:marker,tag=elec.transfo] run function elec:grid/tr_pub",
-   "execute as @e[type=minecraft:marker,tag=elec.coffret] run function elec:grid/cof_pub",
+   "execute as @e[type=minecraft:marker,tag=elec.cof] at @s run function elec:grid/cof_pub",
    # 2. automation
    "execute as @e[type=minecraft:marker,tag=elec.in] at @s run function elec:dev/in",
    "execute as @e[type=minecraft:marker,tag=elec.api] at @s run function elec:plc/tick",
    "execute as @e[type=minecraft:marker,tag=elec.out] at @s run function elec:dev/out",
    "execute as @e[type=minecraft:marker,tag=elec.borne] at @s run function elec:grid/borne",
    # 3. protection downstream -> upstream
-   "execute as @e[type=minecraft:marker,tag=elec.coffret] at @s run function elec:grid/cof_prot",
+   "execute as @e[type=minecraft:marker,tag=elec.cof] at @s run function elec:grid/cof_prot",
    "execute as @e[type=minecraft:marker,tag=elec.transfo] at @s run function elec:grid/tr_prot",
    # 4. displays, faults
    "execute if score #m10 elec matches 0 as @e[type=minecraft:marker,tag=elec.pc] at @s if entity @a[distance=..16] run function elec:pc/screen",
    "execute if score #m10 elec matches 5 run function elec:grid/slow")
-fn("grid/slow",
-   "execute as @e[type=minecraft:marker,tag=elec.coffret] at @s run function elec:cof/vis",
-   "execute as @e[type=minecraft:marker,tag=elec.transfo] at @s run function elec:grid/tr_vis",
-   "execute as @e[type=minecraft:marker,tag=elec.source] at @s run function elec:grid/src_vis",
-   "execute as @e[type=minecraft:marker,tag=elec.comp,tag=!elec.v24] at @s run function elec:grid/water",
-   "execute as @e[type=minecraft:marker,tag=elec.transfo,scores={elec.st=1}] at @s if entity @a[distance=..4] run function elec:grid/dma",
-   "execute as @e[type=minecraft:marker,tag=elec.source,scores={elec.st=1}] at @s if entity @a[distance=..5] run function elec:grid/dma")
-
 # ---- voltage publication
 fn("grid/src_pub", "$scoreboard players set s$(net) elec.pw 1")
-fn("grid/tr_pub",
-   "execute unless score @s elec.st matches 1 run return 0",
-   "function elec:grid/tr_pub2 with entity @s data")
 fn("grid/tr_pub2", "$execute if score s$(src) elec.pw matches 1 run scoreboard players set t$(net) elec.pw 1")
 fn("grid/cof_pub",
-   "execute unless data entity @s data.tr run function elec:grid/migrate",
+   "execute unless data entity @s data.v run function elec:grid/migrate",
    "execute unless score @s elec.st matches 1 run return 0",
    "function elec:cof/pub with entity @s data")
-fn("cof/pub", "$execute if score t$(tr) elec.pw matches 1 run scoreboard players set n$(net) elec.pw 1")
 
 # ---- loads (power drawn, in W, on the LV network of each board)
 fn("grid/addload", "$scoreboard players operation n$(net) elec.load += #w elec")
@@ -138,47 +119,10 @@ fn("use/borne",
    "function elec:grid/borne_vis")
 
 # ---- board protection: thermal (overload) + magnetic (short circuit)
-fn("grid/cof_prot",
-   "execute unless score @s elec.st matches 1 run return run function elec:grid/cool",
-   "function elec:grid/cof_load with entity @s data",
-   "scoreboard players operation #ia elec = #w elec",
-   "scoreboard players operation #ia elec *= #10 elec",
-   "scoreboard players operation #ia elec /= #230 elec",
-   "scoreboard players operation @s elec.amp = #ia elec",
-   "scoreboard players operation #den elec = @s elec.cal",
-   "scoreboard players operation #den elec *= #230 elec",
-   "execute if score #den elec matches ..0 run scoreboard players set #den elec 3680",
-   "scoreboard players operation #pct elec = #w elec",
-   "scoreboard players operation #pct elec *= #100 elec",
-   "scoreboard players operation #pct elec /= #den elec",
-   "scoreboard players operation @s elec.pct = #pct elec",
-   "execute if score #pct elec matches 1000.. run return run function elec:grid/cof_trip_mag",
-   "execute if score #pct elec matches 114.. run scoreboard players operation @s elec.heat += #pct elec",
-   "execute if score #pct elec matches 114.. run scoreboard players remove @s elec.heat 100",
-   "execute if score #pct elec matches ..113 run function elec:grid/cool",
-   "execute if score @s elec.heat matches 12000.. run return run function elec:grid/cof_trip_th",
-   "execute if score @s elec.tr matches 1.. run function elec:grid/tr_addload with entity @s data")
-fn("grid/cof_load", "$scoreboard players operation #w elec = n$(net) elec.load")
 fn("grid/tr_addload", "$scoreboard players operation t$(tr) elec.load += #w elec")
 fn("grid/cool",
    "scoreboard players remove @s elec.heat 25",
    "execute if score @s elec.heat matches ..-1 run scoreboard players set @s elec.heat 0")
-fn("grid/cof_trip_th",
-   "scoreboard players set @s elec.st 2",
-   "scoreboard players set @s elec.cause 2",
-   "scoreboard players set @s elec.heat 0",
-   "function elec:cof/vis",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.8",
-   tell("@a[distance=..24]", tc("⚡ Surcharge : ", "gold"), tc("le disjoncteur du coffret n°", "yellow"), sc("@s", "elec.net"),
-        tc(" a déclenché (relais thermique). Réduisez la charge ou augmentez le calibre.", "yellow")))
-fn("grid/cof_trip_mag",
-   "scoreboard players set @s elec.st 2",
-   "scoreboard players set @s elec.cause 3",
-   "scoreboard players set @s elec.heat 0",
-   "function elec:cof/vis",
-   "function elec:grid/cc_fx_small",
-   tell("@a[distance=..24]", tc("⚡ Court-circuit : ", "red"), tc("déclenchement magnétique instantané du coffret n°", "yellow"), sc("@s", "elec.net")))
-
 # ---- transformer protection
 fn("grid/tr_prot",
    "execute unless score @s elec.st matches 1 run return run function elec:grid/cool",
@@ -228,26 +172,6 @@ fn("grid/cc_fx_big",
    "execute as @a[distance=..2.5] run " + f'title @s actionbar {tc("⚡ ARC ÉLECTRIQUE – brûlure !", "red", bold=True)}')
 
 # ---- water on a live device -> short circuit
-fn("grid/water",
-   "scoreboard players set #wet elec 0",
-   "execute if block ~ ~ ~ minecraft:water run scoreboard players set #wet elec 1",
-   "execute if block ~ ~1 ~ minecraft:water run scoreboard players set #wet elec 1",
-   "execute positioned ^ ^ ^1 if block ~ ~ ~ minecraft:water run scoreboard players set #wet elec 1",
-   "execute if score #wet elec matches 0 run return 0",
-   "function elec:comp/volt",
-   "execute if score #volt elec matches 200.. run function elec:grid/fault")
-fn("grid/fault",
-   "function elec:grid/cc_fx_big",
-   tell("@a[distance=..24]", tc("⚡ Court-circuit : ", "red", bold=True), tc("de l'eau est entrée dans un appareil sous tension !", "red")),
-   "execute if entity @s[tag=elec.transfo] run scoreboard players set @s elec.st 3",
-   "execute if entity @s[tag=elec.transfo] run return run function elec:grid/tr_vis",
-   "execute if entity @s[tag=elec.source] run scoreboard players set @s elec.st 2",
-   "execute if entity @s[tag=elec.source] run scoreboard players set @s elec.cause 3",
-   "execute if entity @s[tag=elec.source] run return run function elec:grid/src_vis",
-   "execute if entity @s[tag=elec.coffret] run return run function elec:grid/cof_trip_mag",
-   "scoreboard players operation #net elec = @s elec.net",
-   "execute as @e[type=minecraft:marker,tag=elec.coffret,scores={elec.st=1}] if score @s elec.net = #net elec at @s run function elec:grid/cof_trip_mag")
-
 # ---- MV / HV proximity zone (warning)
 fn("grid/dma",
    "execute if entity @s[tag=elec.transfo] run " + bar("@a[distance=..4]", "⚠ DANGER – zone de voisinage HTA 20 kV : ne pas démonter sans consignation", "red"),
@@ -288,18 +212,6 @@ fn("grid/src_vis",
 fn("grid/src_hdr", '$data modify storage elec:scr st set value [{text:"POSTE SOURCE n°$(net) · 63 kV / 20 kV\\n",color:"white"}]')
 
 # ---- board: full display (rating, current, trip cause)
-fn("cof/stat",
-   "$data modify storage elec:scr st set value [{text:\"Q1 · réseau n°$(net) · $(cal) A\\n\",color:\"white\"}]",
-   "execute if score @s elec.st matches 1 run " + S_("● I  EN SERVICE", "red"),
-   "execute if score @s elec.st matches 0 run " + S_("○ O  HORS SERVICE", "green"),
-   "execute if score @s elec.st matches 2 if score @s elec.cause matches 1 run " + S_("⚡ Déclenché : défaut différentiel", "gold"),
-   "execute if score @s elec.st matches 2 if score @s elec.cause matches 2 run " + S_("⚡ Déclenché : surcharge", "gold"),
-   "execute if score @s elec.st matches 2 if score @s elec.cause matches 3 run " + S_("⚡ Déclenché : court-circuit", "red"),
-   "execute if score @s elec.st matches 2 if score @s elec.cause matches 4 run " + S_("⚡ Déclenché : test différentiel", "gold"),
-   "execute if score @s elec.st matches 2 unless score @s elec.cause matches 1.. run " + S_("⚡ Déclenché", "gold"),
-   "execute if score @s elec.st matches 1 run function elec:grid/cof_up with entity @s data",
-   "execute if score @s elec.lock matches 1.. run " + S_("\n⚠ CONSIGNÉ", "yellow", bold=True),
-   "execute as @e[type=minecraft:text_display,tag=elec.stat,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s text set from storage elec:scr st")
 fn("grid/cof_up",
    "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw",
    "execute if score #up elec matches 0 run " + S_("\n⚠ Pas de tension amont (transfo)", "gold"),
@@ -321,7 +233,7 @@ fn("comp/volt",
    "execute if entity @s[tag=elec.source] if score @s elec.st matches 1 run return run scoreboard players set #volt elec 63000",
    "execute if entity @s[tag=elec.transfo] run return run function elec:grid/tr_volt with entity @s data",
    "function elec:dev/pwr with entity @s data",
-   "execute if entity @s[tag=elec.coffret] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 230",
+   "execute if entity @s[tag=elec.cof] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 230",
    "execute if entity @s[tag=elec.v24] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 24",
    "execute if entity @s[tag=elec.v230] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 230",
    "execute if entity @s[tag=elec.v400] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 400")
@@ -330,6 +242,8 @@ fn("grid/tr_volt",
 
 # ---- removal while live: LV (gloves possible) / HV (deadly arc)
 fn("comp/try_dismantle",
+   "function elec:flt/touch_chk",
+   "execute if score #uc elec matches 1 run return 0",
    "function elec:comp/volt",
    "execute if score #volt elec matches 1000.. run return run function elec:grid/ht_arc",
    "scoreboard players set #shock elec 0",
@@ -364,33 +278,8 @@ fn("p/shock",
    "execute if score #volt elec matches ..999 run " + tell("@s", tc("⚡ Électrisation ! ", "red", bold=True), tc("Vous avez touché une partie active sous ", "red"),
         '{score:{name:"#volt",objective:"elec"},color:"red"}', tc(" V. ", "red"),
         tc("Consignez avant d'intervenir : séparer, condamner, identifier, VAT, MALT-CC. Ou gants isolants en main gauche.", "gold")))
-patch("comp/shock", "execute as @a[tag=elec.actor,limit=1] at @s run function elec:p/shock",
-      "execute as @a[tag=elec.actor,limit=1] at @s run function elec:p/shock\nscoreboard players set #cause elec 1")
-patch("cof/trip", "scoreboard players set @s elec.st 2", "scoreboard players set @s elec.st 2\nscoreboard players set @s elec.cause 1")
 
 # ---- right-click actions
-fn("use/coffret",
-   "execute if entity @a[tag=elec.actor,predicate=elec:sneak] if score @s elec.st matches 1 run return run function elec:grid/cof_test",
-   "scoreboard players operation #st elec = @s elec.st",
-   "execute if score #st elec matches 2 run scoreboard players set @s elec.st 0",
-   "execute if score #st elec matches 2 run " + tell("@a[tag=elec.actor]", tc("Disjoncteur réarmé sur O. ", "yellow"),
-                                                    tc("Recherchez la cause du défaut avant de remettre sous tension !", "gray")),
-   "execute if score #st elec matches 1 run scoreboard players set @s elec.st 0",
-   "execute if score #st elec matches 1 run " + bar("@a[tag=elec.actor]", "Disjoncteur ouvert (O) – aval hors tension", "green"),
-   "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run " + tell(
-       "@a[tag=elec.actor]", tc("⚠ COFFRET CONSIGNÉ ", "red", bold=True), tc("– le cadenas interdit la fermeture du disjoncteur.", "red")),
-   "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run return run playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.5 0.6",
-   "execute if score #st elec matches 0 run scoreboard players set @s elec.st 1",
-   "execute if score #st elec matches 0 run scoreboard players set @s elec.cause 0",
-   "execute if score #st elec matches 0 run " + bar("@a[tag=elec.actor]", "Disjoncteur fermé (I) – aval sous tension (si le transfo est en service)", "red"),
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.8 1.3",
-   "function elec:cof/vis")
-fn("grid/cof_test",
-   "scoreboard players set @s elec.st 2",
-   "scoreboard players set @s elec.cause 4",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.9",
-   tell("@a[tag=elec.actor]", tc("✔ Test du différentiel 30 mA : déclenchement correct. ", "green"), tc("Clic droit pour réarmer.", "gray")),
-   "function elec:cof/vis")
 TOGGLE_HT = lambda what, okmsg, offmsg: [
     "scoreboard players operation #st elec = @s elec.st",
     "execute if score #st elec matches 2 run scoreboard players set @s elec.st 0",
@@ -430,7 +319,7 @@ fn("tool/pince_as", "execute as @e[type=minecraft:marker,tag=elec.comp,distance=
 
 # ---- tools
 fn("tool/pince",
-   "execute if entity @s[tag=elec.coffret] run return run function elec:tool/pince_cof",
+   "execute if entity @s[tag=elec.cof] run return run function elec:tool/pince_cof",
    "execute if entity @s[tag=elec.transfo] run return run function elec:tool/pince_tr",
    "function elec:dev/pwr with entity @s data",
    "scoreboard players set #w elec 0",
@@ -491,7 +380,7 @@ patch("tool/multi", 'execute if entity @s[tag=elec.pc] run',
       'execute if entity @s[tag=elec.borne] run ' + bar("@a[tag=elec.actor]", "Multimètre : 230 V~ si le coffret est fermé · pince pour le courant", "yellow") + "\n"
       'execute if entity @s[tag=elec.pc] run')
 fn("tool/cadenas",
-   "execute unless entity @s[tag=elec.coffret] unless entity @s[tag=elec.transfo] unless entity @s[tag=elec.source] run return run " + bar("@a[tag=elec.actor]", "Le cadenas se pose sur un coffret, un transformateur ou un poste source.", "gray"),
+   "execute unless entity @s[tag=elec.cof] unless entity @s[tag=elec.transfo] unless entity @s[tag=elec.source] run return run " + bar("@a[tag=elec.actor]", "Le cadenas se pose sur un tableau, un transformateur ou un poste source.", "gray"),
    "scoreboard players operation #pid elec = @a[tag=elec.actor,limit=1] elec.pid",
    "execute if score @s elec.st matches 1 run return run " + tell("@a[tag=elec.actor]", tc("Séparez d'abord : ", "red"), tc("ouvrez l'appareil (O) avant de le condamner.", "gray")),
    "execute if score @s elec.lock matches 1.. unless score @s elec.lock = #pid elec run return run " + tell("@a[tag=elec.actor]", tc("Ce cadenas appartient à un autre intervenant !", "red")),
@@ -501,10 +390,6 @@ fn("tool/cadenas",
    tell("@a[tag=elec.actor]", tc("⚠ Appareil condamné (cadenas posé). ", "yellow"), tc("Identifiez le circuit puis vérifiez l'absence de tension avec la VAT.", "gray")),
    "function elec:grid/vis_any")
 patch("tool/cadenas_off", "function elec:cof/vis", "function elec:grid/vis_any")
-fn("grid/vis_any",
-   "execute if entity @s[tag=elec.coffret] run function elec:cof/vis",
-   "execute if entity @s[tag=elec.transfo] run function elec:grid/tr_vis",
-   "execute if entity @s[tag=elec.source] run function elec:grid/src_vis")
 patch("lbl/upd", "execute if entity @s[tag=elec.api] run function elec:plc/leds",
       "execute if entity @s[tag=elec.api] run function elec:plc/leds\n"
       "execute if entity @s[tag=elec.transfo] run function elec:grid/tr_vis\n"
@@ -520,16 +405,24 @@ patch("place/setup", "execute if entity @s[tag=elec.api] run function elec:place
       "execute if entity @s[tag=elec.transfo] run function elec:place/free_tr")
 patch("place/setup", "execute store result entity @s data.net int 1 run scoreboard players get #n elec",
       "execute store result entity @s data.net int 1 run scoreboard players get #n elec\n"
-      "execute if entity @s[tag=elec.coffret] run function elec:place/link_tr\n"
+      "execute if entity @s[tag=elec.cof] run function elec:place/link_tr\n"
+      "execute if entity @s[tag=elec.cpi] run function elec:place/link_tr\n"
+      "execute if entity @s[tag=elec.coffret] run function elec:place/def_coffret\n"
+      "execute if entity @s[tag=elec.tgbt] run function elec:place/def_tgbt\n"
       "execute if entity @s[tag=elec.transfo] run function elec:place/link_src")
 patch("place/setup", "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.6 1.6",
       "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.6 1.6\n"
       'execute if entity @s[tag=elec.source] run interaction_height_placeholder\n'
+      'execute if entity @s[tag=elec.tgbt] run interaction_height_placeholder\n'
+      "execute if entity @s[tag=elec.tgbt] as @a[tag=elec.placer] run " + tell("@s", tc("TGBT posé : il alimente le réseau n°", "yellow"), sc("#n"), tc(" (250 A, Icu 36 kA). Tournevis : calibre, Ir, pouvoir de coupure, Vigi.", "gray")) + "\n"
+      "execute if entity @s[tag=elec.cpi] run scoreboard players operation #t elec = @s elec.tr\n"
+      "execute if entity @s[tag=elec.cpi] as @a[tag=elec.placer] run " + tell("@s", tc("CPI posé : il surveille le transformateur n°", "aqua"), sc("#t"), tc(". Il ne sert qu'en régime IT (tournevis sur le transformateur).", "gray")) + "\n"
       "execute if entity @s[tag=elec.source] as @a[tag=elec.placer] run " + tell("@s", tc("Poste source n°", "red"), sc("#n"), tc(" en service (63 kV / 20 kV). Reliez-y vos transformateurs.", "gray")) + "\n"
-      "execute if entity @s[tag=elec.transfo] as @a[tag=elec.placer] run " + tell("@s", tc("Transformateur n°", "red"), sc("#n"), tc(" posé (50 kVA). Clic droit pour fermer l'interrupteur HTA. Tournevis : poste source, puissance.", "gray")))
-F["data/elec/function/place/setup.mcfunction"] = F["data/elec/function/place/setup.mcfunction"].replace(
-    "execute if entity @s[tag=elec.source] run interaction_height_placeholder\n",
-    "execute if entity @s[tag=elec.source] as @e[type=minecraft:interaction,tag=elec.hit,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s height set value 2.0f\n")
+      "execute if entity @s[tag=elec.transfo] as @a[tag=elec.placer] run " + tell("@s", tc("Transformateur n°", "red"), sc("#n"), tc(" posé (50 kVA, régime TT). Clic droit pour fermer l'interrupteur HTA. Tournevis : poste source, puissance, régime de neutre.", "gray")))
+for _t in ("source", "tgbt"):
+    F["data/elec/function/place/setup.mcfunction"] = F["data/elec/function/place/setup.mcfunction"].replace(
+        f"execute if entity @s[tag=elec.{_t}] run interaction_height_placeholder\n",
+        f"execute if entity @s[tag=elec.{_t}] as @e[type=minecraft:interaction,tag=elec.hit,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s height set value 2.0f\n")
 for kind, tag in (("src", "source"), ("tr", "transfo")):
     fn(f"place/free_{kind}",
        "scoreboard players set #n elec 0",
@@ -538,26 +431,13 @@ for kind, tag in (("src", "source"), ("tr", "transfo")):
        "scoreboard players set @s elec.heat 0",
        "scoreboard players set @s elec.cause 0")
 F["data/elec/function/place/t/source.mcfunction"] += "scoreboard players set @s elec.st 1\n"
-fn("place/link_tr",
-   "scoreboard players set #t elec 0",
-   "execute as @e[type=minecraft:marker,tag=elec.transfo,tag=!elec.new,sort=nearest,limit=1,distance=..64] run scoreboard players operation #t elec = @s elec.net",
-   "scoreboard players operation @s elec.tr = #t elec",
-   "execute store result entity @s data.tr int 1 run scoreboard players get #t elec",
-   "data modify entity @s data.cal set value 16",
-   "scoreboard players set @s elec.cal 16",
-   "scoreboard players set @s elec.heat 0")
-fn("place/link_src",
-   "scoreboard players set #t elec 0",
-   "execute as @e[type=minecraft:marker,tag=elec.source,tag=!elec.new,sort=nearest,limit=1,distance=..96] run scoreboard players operation #t elec = @s elec.net",
-   "scoreboard players operation @s elec.src = #t elec",
-   "execute store result entity @s data.src int 1 run scoreboard players get #t elec",
-   "data modify entity @s data.kva set value 50",
-   "scoreboard players set @s elec.kva 50")
-patch("place/t/source", "setblock ~ ~ ~ minecraft:barrier",
-      "setblock ~ ~ ~ minecraft:barrier\nexecute if block ~ ~1 ~ minecraft:air run setblock ~ ~1 ~ minecraft:barrier")
+for _t in ("source", "tgbt"):
+    patch(f"place/t/{_t}", "setblock ~ ~ ~ minecraft:barrier",
+          "setblock ~ ~ ~ minecraft:barrier\nexecute if block ~ ~1 ~ minecraft:air run setblock ~ ~1 ~ minecraft:barrier")
 patch("comp/dismantle", "execute if entity @s[tag=elec.solid] run setblock ~ ~ ~ minecraft:air",
       "execute if entity @s[tag=elec.solid] run setblock ~ ~ ~ minecraft:air\n"
-      "execute if entity @s[tag=elec.source] if block ~ ~1 ~ minecraft:barrier run setblock ~ ~1 ~ minecraft:air")
+      "execute if entity @s[tag=elec.source] if block ~ ~1 ~ minecraft:barrier run setblock ~ ~1 ~ minecraft:air\n"
+      "execute if entity @s[tag=elec.tgbt] if block ~ ~1 ~ minecraft:barrier run setblock ~ ~1 ~ minecraft:air")
 
 # ---- wiring / settings (palettes): board, transformer, substation
 def btn_cfg(label, val, color="white", tip=None, w=34):
@@ -567,118 +447,13 @@ def btn_cfg(label, val, color="white", tip=None, w=34):
     return b
 
 
-cfgCOF = ([btn_cfg(f"API{i}", i, tip=f"Réseau / automate n°{i}") for i in range(1, 9)] +
-          [btn_cfg(f"TR{i}", 30 + i, "gold", f"Alimenté par le transformateur n°{i}") for i in range(1, 9)] +
-          [btn_cfg("Direct", 30, "gray", "Branché sur le réseau public (sans transfo)")] +
-          [btn_cfg(f"{a} A", 40 + i + 1, "aqua", f"Calibre du disjoncteur : {a} A") for i, a in enumerate(CAL)] +
-          [btn_cfg("✔ OK", 99, "green")])
-cfgTR = ([btn_cfg(f"TR{i}", 50 + i, "gold", f"Numéro du transformateur : {i}") for i in range(1, 9)] +
-         [btn_cfg(f"PS{i}", 60 + i, "red", f"Alimenté par le poste source n°{i}") for i in range(1, 9)] +
-         [btn_cfg("Direct", 60, "gray", "Raccordé directement au réseau HTA")] +
-         [btn_cfg(f"{k}", 70 + i + 1, "aqua", f"Puissance : {k} kVA") for i, k in enumerate(KVA)] +
-         [btn_cfg("✔ OK", 99, "green")])
-cfgPS = [btn_cfg(f"PS{i}", 80 + i, "red", f"Numéro du poste source : {i}") for i in range(1, 9)]
-F["data/elec/function/init/ui.mcfunction"] += (
-    f"data modify storage elec:tok cfgCOF set value {snbt(cfgCOF)}\n"
-    f"data modify storage elec:tok cfgTR set value {snbt(cfgTR)}\n"
-    f"data modify storage elec:tok cfgPS set value {snbt(cfgPS)}\n")
-
-fn("ui/cfg_open",
-   "tag @e[type=minecraft:marker,tag=elec.cfgc] remove elec.cfgc",
-   "scoreboard players operation #sel elec = @s elec.sel",
-   "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..10] if score @s elec.uid = #sel elec run tag @s add elec.cfgc",
-   "execute unless entity @e[type=minecraft:marker,tag=elec.cfgc] run return 0",
-   "data modify storage elec:ui d set value {}",
-   "execute as @e[type=minecraft:marker,tag=elec.cfgc,limit=1] run function elec:ui/cfg_idx",
-   'data modify storage elec:ui d.title set value "Réglage du numéro"',
-   'data modify storage elec:ui d.hint set value "Choisissez le numéro de réseau / d\'automate."',
-   "data modify storage elec:ui d.acts set from storage elec:tok cfg1",
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.in] run data modify storage elec:ui d.title set value "Câblage d\'une entrée"',
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.out] run data modify storage elec:ui d.title set value "Câblage d\'une sortie"',
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.in] run data modify storage elec:ui d.hint set value "Ligne du haut : l\'automate.  Ligne du bas : la borne d\'entrée I1 à I8."',
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.out] run data modify storage elec:ui d.hint set value "Ligne du haut : l\'automate.  Ligne du bas : la borne de sortie Q1 à Q8."',
-   "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.in] run data modify storage elec:ui d.acts set from storage elec:tok cfgIO",
-   "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.out] run data modify storage elec:ui d.acts set from storage elec:tok cfgQO",
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.coffret] run data modify storage elec:ui d.title set value "Coffret électrique"',
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.coffret] run data modify storage elec:ui d.hint set value "1. Réseau / automate alimenté   2. Transformateur amont   3. Calibre du disjoncteur"',
-   "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.coffret] run data modify storage elec:ui d.acts set from storage elec:tok cfgCOF",
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.transfo] run data modify storage elec:ui d.title set value "Transformateur HTA/BT"',
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.transfo] run data modify storage elec:ui d.hint set value "1. Numéro du transfo   2. Poste source amont   3. Puissance (kVA)"',
-   "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.transfo] run data modify storage elec:ui d.acts set from storage elec:tok cfgTR",
-   'execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.source] run data modify storage elec:ui d.title set value "Poste source HTB/HTA"',
-   "execute if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.source] run data modify storage elec:ui d.acts set from storage elec:tok cfgPS",
-   "function elec:ui/cfg_mark with storage elec:ui d",
-   "execute if score #j elec matches 0.. run function elec:ui/cfg_mark2 with storage elec:ui d",
-   "execute if score #k elec matches 0.. run function elec:ui/cfg_mark3 with storage elec:ui d",
-   "function elec:ui/cfg_show with storage elec:ui d")
-fn("ui/cfg_idx",
-   "execute store result score #i elec run data get entity @s data.net",
-   "scoreboard players remove #i elec 1",
-   "scoreboard players set #j elec -1",
-   "scoreboard players set #k elec -1",
-   "execute if entity @s[tag=elec.in] store result score #j elec run data get entity @s data.ch",
-   "execute if entity @s[tag=elec.in] run scoreboard players add #j elec 8",
-   "execute if entity @s[tag=elec.out] store result score #j elec run data get entity @s data.ch",
-   "execute if entity @s[tag=elec.out] run scoreboard players add #j elec 8",
-   "execute if entity @s[tag=elec.coffret] store result score #j elec run data get entity @s data.tr",
-   "execute if entity @s[tag=elec.coffret] run scoreboard players add #j elec 7",
-   "execute if entity @s[tag=elec.coffret] if score #j elec matches 7 run scoreboard players set #j elec 16",
-   [f"execute if entity @s[tag=elec.coffret] if score @s elec.cal matches {a} run scoreboard players set #k elec {17 + i}" for i, a in enumerate(CAL)],
-   "execute if entity @s[tag=elec.transfo] store result score #j elec run data get entity @s data.src",
-   "execute if entity @s[tag=elec.transfo] run scoreboard players add #j elec 7",
-   "execute if entity @s[tag=elec.transfo] if score #j elec matches 7 run scoreboard players set #j elec 16",
-   [f"execute if entity @s[tag=elec.transfo] if score @s elec.kva matches {k} run scoreboard players set #k elec {17 + i}" for i, k in enumerate(KVA)],
-   "execute store result storage elec:ui d.i int 1 run scoreboard players get #i elec",
-   "execute store result storage elec:ui d.j int 1 run scoreboard players get #j elec",
-   "execute store result storage elec:ui d.k int 1 run scoreboard players get #k elec")
-fn("ui/cfg_mark3",
-   '$data modify storage elec:ui d.acts[$(k)].label.color set value "green"',
-   '$data modify storage elec:ui d.acts[$(k)].label.underlined set value 1b')
-F["data/elec/function/ui/cfg_mark.mcfunction"] = F["data/elec/function/ui/cfg_mark.mcfunction"]
-fn("ui/t_cfg",
-   "scoreboard players operation #val elec = @s elec.cfg",
-   "scoreboard players set @s elec.cfg 0",
-   "tag @e[type=minecraft:marker,tag=elec.cfgc] remove elec.cfgc",
-   "scoreboard players operation #sel elec = @s elec.sel",
-   "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..10] if score @s elec.uid = #sel elec run tag @s add elec.cfgc",
-   "execute unless entity @e[type=minecraft:marker,tag=elec.cfgc] run return run " + tell("@s", tc("Appareil introuvable (trop loin ?).", "red")),
-   "scoreboard players set #dup elec 0",
-   "scoreboard players set #reopen elec 0",
-   "execute if score #val elec matches 1..8 if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.in] run scoreboard players set #reopen elec 1",
-   "execute if score #val elec matches 1..8 if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.out] run scoreboard players set #reopen elec 1",
-   "execute if score #val elec matches 1..8 if entity @e[type=minecraft:marker,tag=elec.cfgc,tag=elec.coffret] run scoreboard players set #reopen elec 1",
-   "execute if score #val elec matches 30..76 run scoreboard players set #reopen elec 1",
-   "execute if score #val elec matches 21..28 run scoreboard players remove #val elec 20",
-   "execute as @e[type=minecraft:marker,tag=elec.cfgc] at @s run function elec:ui/cfg_apply2",
-   "playsound minecraft:item.spyglass.use master @s ~ ~ ~ 0.6 1.8",
-   "execute if score #dup elec matches 2.. run " + tell("@s", tc("⚠ Deux appareils de ce type portent ce numéro !", "gold")),
-   "execute if score #reopen elec matches 1 run return run function elec:ui/cfg_open",
-   "execute if score #val elec matches 11..18 run return run function elec:ui/cfg_msg",
-   tell("@s", tc("✔ Réglage enregistré.", "green")))
-fn("ui/cfg_apply2",
-   "execute if score #val elec matches 81..88 run scoreboard players remove #val elec 80",
-   "execute if score #val elec matches 51..58 run scoreboard players remove #val elec 50",
-   "execute if score #val elec matches 1..8 run function elec:ui/cfg_net",
-   "execute if score #val elec matches 11..18 run function elec:ui/cfg_ch",
-   "execute if score #val elec matches 30..38 run function elec:ui/cfg_tr",
-   [f"execute if score #val elec matches {41 + i} run function elec:ui/cfg_cal {{a:{a}}}" for i, a in enumerate(CAL)],
-   "execute if score #val elec matches 60..68 run function elec:ui/cfg_src",
-   [f"execute if score #val elec matches {71 + i} run function elec:ui/cfg_kva {{k:{k}}}" for i, k in enumerate(KVA)],
-   "function elec:grid/vis_any")
 patch("ui/cfg_net", "execute if entity @s[tag=elec.api] as @e[type=minecraft:marker,tag=elec.api] if score @s elec.net = #n elec run scoreboard players add #dup elec 1",
       "execute if entity @s[tag=elec.api] as @e[type=minecraft:marker,tag=elec.api] if score @s elec.net = #n elec run scoreboard players add #dup elec 1\n"
       "execute if entity @s[tag=elec.transfo] as @e[type=minecraft:marker,tag=elec.transfo] if score @s elec.net = #n elec run scoreboard players add #dup elec 1\n"
       "execute if entity @s[tag=elec.source] as @e[type=minecraft:marker,tag=elec.source] if score @s elec.net = #n elec run scoreboard players add #dup elec 1")
-fn("ui/cfg_tr",
-   "scoreboard players operation @s elec.tr = #val elec",
-   "scoreboard players remove @s elec.tr 30",
-   "execute store result entity @s data.tr int 1 run scoreboard players get @s elec.tr")
 fn("ui/cfg_src",
    "scoreboard players operation @s elec.src = #val elec",
    "scoreboard players remove @s elec.src 60",
    "execute store result entity @s data.src int 1 run scoreboard players get @s elec.src")
-fn("ui/cfg_cal", "$scoreboard players set @s elec.cal $(a)", "$data modify entity @s data.cal set value $(a)")
-fn("ui/cfg_kva", "$scoreboard players set @s elec.kva $(k)", "$data modify entity @s data.kva set value $(k)")
-
 # ---- kit: fewer conveyors, plus the new devices
 F["data/elec/function/kit.mcfunction"] = F["data/elec/function/kit.mcfunction"].replace("loot give @s loot elec:item/conv\n" * 6, "loot give @s loot elec:item/conv\n" * 3)

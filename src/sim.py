@@ -12,13 +12,18 @@ ROOT = BUILD + "/ElectricienRealiste_DP/data/elec/function"
 
 
 class Ent:
+    _n = 0
+
     def __init__(self, data):
         self.nbt = {"data": data}
         self.scores = {}
+        Ent._n += 1
+        self.key = ("ent", Ent._n)   # never reused, unlike id()
 
 
 class VM:
     def __init__(self):
+        self.ents = []            # entities that "@e[...]" selectors can match (markers of the grid tests)
         self.scores = {}          # (holder, obj) -> int
         self.storage = {}         # "elec:tok" -> dict
         self.cache = {}
@@ -28,13 +33,48 @@ class VM:
     # ---------------- scores
     def gs(self, holder, obj, ctx):
         h = ctx if holder == "@s" else holder
-        key = (id(h) if isinstance(h, Ent) else h, obj)
+        key = (h.key if isinstance(h, Ent) else h, obj)
         return self.scores.get(key)
 
     def ss(self, holder, obj, val, ctx):
         h = ctx if holder == "@s" else holder
-        key = (id(h) if isinstance(h, Ent) else h, obj)
+        key = (h.key if isinstance(h, Ent) else h, obj)
         self.scores[key] = int(val)
+
+    # ---------------- selectors (subset: type, tag, scores, limit; distance and sort are ignored)
+    def select(self, sel, ctx):
+        if sel == "@s":
+            return [ctx]
+        m = re.fullmatch(r"@([es])\[(.*)\]", sel)
+        if not m:
+            return []
+        pool = [ctx] if m.group(1) == "s" else list(self.ents)
+        m = re.fullmatch(r"@[es]\[(.*)\]", sel)
+        args, depth, cur = [], 0, ""
+        for ch in m.group(1):
+            if ch == "," and depth == 0:
+                args.append(cur); cur = ""
+                continue
+            depth += ch in "{[" ; depth -= ch in "}]"
+            cur += ch
+        args.append(cur)
+        out = pool
+        limit = None
+        for arg in args:
+            k, v = arg.split("=", 1)
+            if k == "type":
+                out = [e for e in out if e.nbt.get("type", "minecraft:marker") == v]
+            elif k == "tag":
+                neg = v.startswith("!")
+                t = v[1:] if neg else v
+                out = [e for e in out if (t in e.nbt.get("Tags", [])) != neg]
+            elif k == "scores":
+                for item in v[1:-1].split(","):
+                    o, r = item.split("=")
+                    out = [e for e in out if self.gs("@s", o, e) is not None and self.in_range(self.gs("@s", o, e), r)]
+            elif k == "limit":
+                limit = int(v)
+        return out[:limit] if limit else out
 
     # ---------------- NBT paths
     def split_path(self, path):
@@ -149,11 +189,12 @@ class VM:
                 if m.group(1) == "unless":
                     ok = not ok
                 return self.store_val(store, 1 if ok else 0, ctx, success_only=True)
-            m = re.match(r"(if|unless) score (\S+) (\S+) (=|<|>) (\S+) (\S+) ", rest)
+            m = re.match(r"(if|unless) score (\S+) (\S+) (=|<=|>=|<|>) (\S+) (\S+) ", rest)
             if m:
                 a = self.gs(m.group(2), m.group(3), ctx)
                 b = self.gs(m.group(5), m.group(6), ctx)
-                ok = a is not None and b is not None and {"=": a == b, "<": a < b, ">": a > b}[m.group(4)]
+                ok = a is not None and b is not None and {"=": a == b, "<": a < b, ">": a > b,
+                                                          "<=": a <= b, ">=": a >= b}[m.group(4)]
                 if m.group(1) == "unless":
                     ok = not ok
                 rest = rest[m.end():]
@@ -182,11 +223,19 @@ class VM:
                 if store:
                     self.store_val(store, r if isinstance(r, int) else 1, ctx)
                 return r
+            if rest.startswith("at @s "):
+                rest = rest[6:]
+                continue
+            m = re.match(r"as (@e\[[^ ]*\]|@s) ", rest)
+            if m and self.ents:
+                for e in self.select(m.group(1), ctx):
+                    self.execute(rest[m.end():], e)
+                return None
             if rest.startswith(("as @e", "as @a", "positioned ", "on ")):
                 return None
-            m = re.match(r"(if|unless) entity @s\[tag=([a-z.]+)\] ", rest)
+            m = re.match(r"(if|unless) entity (@[es]\[[^ ]*\]) ", rest)
             if m:
-                ok = m.group(2) in ctx.nbt.get("Tags", [])
+                ok = bool(self.select(m.group(2), ctx))
                 if m.group(1) == "unless":
                     ok = not ok
                 rest = rest[m.end():]
@@ -221,6 +270,21 @@ class VM:
     def simple(self, line, ctx):
         if line == "return 0":
             return "RETURN"
+        if line.startswith("scoreboard objectives "):
+            return 1
+        m = re.match(r"scoreboard players set (@e\[\S+) (\S+) (-?\d+)$", line)
+        if m:
+            for e in self.select(m.group(1), ctx):
+                self.ss("@s", m.group(2), int(m.group(3)), e)
+            return 1
+        m = re.match(r"data merge entity @s (\{.*\})$", line)
+        if m:
+            for k, v in parse_snbt_full(m.group(1)).items():
+                if isinstance(v, dict) and isinstance(ctx.nbt.get(k), dict):
+                    ctx.nbt[k].update(v)
+                else:
+                    ctx.nbt[k] = v
+            return 1
         m = re.match(r"scoreboard players set (\S+) (\S+) (-?\d+)$", line)
         if m:
             self.ss(m.group(1), m.group(2), int(m.group(3)), ctx)
