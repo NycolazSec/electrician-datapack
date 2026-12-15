@@ -101,6 +101,9 @@ fn("place/link_src",
 
 # ---- publication on the bus (every tick): earthing system and impedance of each transformer, upstream of each network
 fn("grid/tr_pub",
+   # transformers of 1.0.x whose chunk was not loaded when the pack was updated: migrate them when they come back
+   "execute unless data entity @s data.slt run function elec:grid/tr_migrate",
+   "execute unless score @s elec.ztr matches 1.. run function elec:grid/tr_z",
    "function elec:grid/tr_pubz with entity @s data",
    "execute unless score @s elec.st matches 1 run return 0",
    "function elec:grid/tr_pub2 with entity @s data")
@@ -326,7 +329,8 @@ fn("grid/water",
    "execute if entity @s[tag=elec.pc] run return 0",
    "execute if entity @s[tag=elec.cpi] run return 0",
    "scoreboard players set @s elec.flt 1",
-   "execute unless entity @s[tag=elec.cof] run function elec:flt/it_cnt with entity @s data")
+   "execute unless entity @s[tag=elec.cof] run function elec:flt/it_cnt with entity @s data",
+   "execute if entity @s[tag=elec.cof] run function elec:flt/it_cnt_b with entity @s data")
 fn("grid/water_ht",
    "function elec:comp/volt",
    "execute if score #volt elec matches 200.. run function elec:grid/fault")
@@ -344,6 +348,12 @@ fn("flt/it_cnt",
    "$execute store result storage elec:scr f.tr int 1 run scoreboard players get n$(net) elec.tr",
    "function elec:flt/it_cnt2 with storage elec:scr f")
 fn("flt/it_cnt2", "$scoreboard players add t$(tr) elec.nflt 1")
+# water in a board fed by an IT transformer: an insulation fault on the incoming side, seen by the CPI
+# even when the board's own breaker is open
+fn("flt/it_cnt_b",
+   "$execute unless score t$(tr) elec.pw matches 1 run return 0",
+   "$execute unless score t$(tr) elec.slt matches 4 run return 0",
+   "$scoreboard players add t$(tr) elec.nflt 1")
 fn("flt/dev",
    "execute if entity @s[tag=elec.cof] run return run function elec:flt/board",
    "function elec:flt/dev_net with entity @s data")
@@ -397,9 +407,23 @@ fn("flt/board",
    "execute unless score @s elec.st matches 1 run return 0",
    "function elec:grid/cof_load with entity @s data",
    "execute if score #up elec matches 0 run return 0",
+   # IT: water in the board is a 1st insulation fault (no current); with a 2nd fault it becomes a double fault
+   "execute if score @s elec.slt matches 4 run return run function elec:flt/board_it with entity @s data",
    "scoreboard players operation @s elec.ifl += @s elec.icc",
    "scoreboard players operation @s elec.idf = @s elec.icc",
    "scoreboard players set @s elec.fk 5",
+   "function elec:grid/cc_fx_small")
+
+fn("flt/board_it",
+   "$execute store result score #nf elec run scoreboard players get t$(tr) elec.nflt",
+   "execute if score #nf elec matches ..1 run return run function elec:flt/acc_it1",
+   "scoreboard players operation #L elec = @s elec.zl",
+   "scoreboard players operation #L elec += #zf elec",
+   "scoreboard players operation #id elec = #k159 elec",
+   "scoreboard players operation #id elec /= #L elec",
+   "scoreboard players operation @s elec.ifl += #id elec",
+   "scoreboard players operation @s elec.idf = #id elec",
+   "scoreboard players set @s elec.fk 3",
    "function elec:grid/cc_fx_small")
 
 # ---- indirect contact: the exposed conductive parts of a network with an uncleared fault are live
