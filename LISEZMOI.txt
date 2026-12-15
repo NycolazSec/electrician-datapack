@@ -46,12 +46,30 @@ RÉSEAU HTB / HTA / BT
    Surcharge -> déclenchement thermique en quelques secondes ; court-circuit ou eau sur un
    appareil sous tension -> déclenchement magnétique instantané ; transfo trop chargé ->
    disjoncteur BT général (tout l'aval coupé). Maj + clic droit sur un coffret = test diff.
-   Pince ampèremétrique : courant, calibre, charge du transfo.
-   Charges : radiateur 2 kW (sortie Q), borne de recharge VE 7,4 kW (clic droit).
+   Triphasé 400 V (L1 L2 L3 N PE) : moteurs, convoyeur, borne sur 3 phases ; luminaires, radiateurs,
+   API sur une phase chacun. Le disjoncteur voit la phase la plus chargée.
+   Pince ampèremétrique : I1 I2 I3 et IN, calibre, charge du transfo.
+   Charges : radiateur 2 kW (sortie Q), borne de recharge VE 22 kW (clic droit).
+
+DÉPARTS MOTEURS ET ARMOIRE (400 V)
+   Câble un démarreur sur une sortie Q de l'API, et le moteur sur la même sortie : le démarreur le commande.
+   Direct (disjoncteur-moteur ou contacteur + relais thermique) : 6 x In pendant 1 s.
+   Étoile-triangle : environ 2 x In en étoile, puis triangle (2 à 8 s). Progressif : rampe à 3 x In (2 à 10 s).
+   Variateur de vitesse : 10 à 60 Hz, rampes de 1 à 10 s, sans appel de courant.
+   Tournevis : Ir = intensité de la plaque du moteur (3,3 A ; tapis 1,9 A), contacts de marche / défaut
+   -> entrées de l'API.
+   Rotor bloqué (bloc contre l'arbre du moteur) : 6 x In ; le relais thermique doit déclencher avant que
+   le bobinage ne grille (15 s).
+   Armoire de distribution : disjoncteur de tête Q0 + départs D1 à D4 (2 à 63 A, courbe B/C/D, étiquette).
+   Tournevis sur un appareil : choix de son départ. Une surcharge ne coupe que son départ (sélectivité).
+   Clic droit sur une manette : I / O de ce disjoncteur.
+
+BRUITAGES
+   Chaque appareil et chaque outil a ses sons, sous-titrés (resource pack).
 
 SÉCURITÉ (comme en vrai)
 - 24 V⎓ (boutons, capteurs, voyants) : sans danger.
-- 230 / 400 V (API, luminaire, moteur, convoyeur, coffret fermé) : démonter sous tension = électrisation
+- 230 / 400 V (API, luminaire, moteur, convoyeur, démarreurs, coffret ou armoire fermés) : démonter sous tension = électrisation
   + déclenchement du différentiel 30 mA.
 - Consignation : disjoncteur sur O, cadenas sur le coffret, VAT, puis démontage.
 - HTA / HTB : les gants BT ne protègent pas. Ouvrir l'appareil, cadenas, VAT HT, puis intervenir.

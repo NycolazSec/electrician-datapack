@@ -596,9 +596,14 @@ for i in range(8):
     SAMPLE[f"q{i}"] = "( ) %Q0.0"
 BTN = '{label:{text:"I1",color:"white"},width:42,tooltip:"x",action:{type:"minecraft:run_command",command:"trigger elec.ui set 9"}}'
 SAMPLE["g"] = "[" + BTN + "," + BTN + "]"
+# industrial: starters, drives, feeders
+SAMPLE.update({"im": "330", "id": "1", "ys": "5", "o": "fbm", "m": "2", "fb": "0", "rv": "3", "dep": "0", "fa": "0", "rp": "10", "hz": "50",
+               "u": "Éclairage"})
 SAMPLE["acts"] = "[" + BTN + "]"
 SAMPLE.update({"i": "0", "j": "8", "hint": "Indice", "lv": "en ligne", "c1": "1", "cal": "16", "tr": "1", "kw": "12",
                "kva": "50", "src": "1", "txt": "HTA 20 kV"})
+for c in ("ia", "ja", "ib", "jb", "ic", "jc", "na", "nb", "ph"):     # phase currents (three-phase boards)
+    SAMPLE[c] = "3"
 for c in ("a1", "a2", "a3", "a4", "a5", "b1", "b2", "b3", "b4", "b5", "q"):
     SAMPLE[c] = "] [ %I0.0"
 
@@ -645,6 +650,16 @@ def main():
                         check_dialog(obj, rel)
                     except PErr as e:
                         errors.append(f"{rel}: {e}")
+                # tags: every vanilla tag / id they reference must exist (a missing reference voids the whole tag)
+                m_tag = re.match(r"data[\\/](\w+)[\\/]tags[\\/](\w+)[\\/]", rel)
+                if m_tag and m_tag.group(2) in ("block", "item", "entity_type"):
+                    kind = m_tag.group(2)
+                    for v in obj.get("values", []):
+                        v = v["id"] if isinstance(v, dict) else v
+                        if v.startswith("#minecraft:") and v[11:] not in REG.get("tag/" + kind, []):
+                            errors.append(f"{rel}: tag inexistant {v}")
+                        elif v.startswith("minecraft:") and v[10:] not in REG[kind]:
+                            errors.append(f"{rel}: {kind} inexistant {v}")
                 if ("/loot_table/" in rel or "/predicate/" in rel) and "/tags/" not in rel:
                     try:
                         check_loot_format(obj)

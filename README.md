@@ -20,8 +20,9 @@
 
 **Realistic Electrician** (*Électricien Réaliste*) turns Minecraft into an electrician simulator, with no mods.
 You wire push buttons and pilot lights to a PLC, program it in ladder logic with a real drawn, clickable
-piece of software, and feed everything from an HV / MV / LV grid with its transformers. Protection devices
-behave like the real ones: overload, short circuit, insulation fault. To work safely, you have to lock out.
+piece of software, and feed everything from a three-phase HV / MV / LV grid with its transformers, cabinets
+and motor starters. Protection devices behave like the real ones: overload, short circuit, locked rotor,
+insulation fault. Every device has its own sound effects. To work safely, you have to lock out.
 
 The whole pack is available in **English and French**: one command switches the language of every message,
 menu, item and on-device display.
@@ -52,8 +53,8 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
 - **Primary substation** HV / MV 63 kV → 20 kV, with an MV switch.
 - **Transformer** MV / LV 20 kV → 400 V, 25 to 2500 kVA, with MV fuses and a main LV breaker.
   When overloaded it heats up, then trips and cuts everything downstream.
-- **Modular LV board**: DIN-rail breaker module 10 to 125 A, curve B, C or D (magnetic trip at 5, 10 or 20 In),
-  breaking capacity 3 to 25 kA, plus an RCD module of 30 mA, 300 mA or none (Shift + right-click to test it).
+- **Modular LV board**: 4-pole DIN-rail breaker 10 to 125 A, curve B, C or D (magnetic trip at 5, 10 or 20 In),
+  breaking capacity 3 to 25 kA, plus an RCD block of 30 mA, 300 mA or none (Shift + right-click to test it).
   Thermal trip on overload, instant magnetic trip on a short circuit.
 - **Main LV switchboard (MLVS)**: moulded-case breaker 100 to 630 A, long-time setting Ir 0.7 to 1 In,
   breaking capacity Icu 25 to 100 kA, optional earth-leakage block.
@@ -65,11 +66,38 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
   TT (only the RCD clears an insulation fault), TN-S (the fault is a short circuit cleared by the magnetic
   release if the cable is short enough), TN-C (PEN, RCD inoperative, not allowed below 10 mm²) and IT
   (the **insulation monitoring device** raises an alarm on the first fault, the second fault trips).
-- **Real loads in watts**: light fitting 80 W, conveyor 750 W, motor 1.5 kW with inrush current at start-up,
-  heater 2 kW, EV charger 7.4 kW.
+- **Three-phase 400 V** (L1 L2 L3 N PE): motors, conveyor and EV charger are three-phase; light fittings,
+  heaters and PLCs are spread over one phase each. The breaker sees the most loaded phase and the neutral
+  carries the imbalance: the clamp meter shows I1, I2, I3 and IN.
+- **Real loads**: light fitting 80 W, conveyor 750 W, motor 1.5 kW (3.3 A) with inrush current at start-up,
+  heater 2 kW, EV charger 22 kW (3 × 32 A).
 - **Faults**: water on a live device causes a short circuit; removing an MV / HV device without lockout
   causes an arc flash.
 - The **clamp meter** shows the current, the breaker rating and the transformer load.
+
+## Industrial power
+
+- **Motor starters**: a starter is wired to a PLC output Q, and the motor to the same output; the starter
+  drives and protects it.
+  - **Direct-on-line starter**: motor circuit breaker (adjustable thermal Ir + magnetic 13 × Ir, handle that
+    can be padlocked) or contactor + thermal overload relay. 6 × In for 1 s at start-up.
+  - **Star-delta starter**: KM1 line, KM2 star, KM3 delta and an overload relay. About 2 × In in star,
+    a 2 to 8 s timer before switching to delta.
+  - **Soft starter**: 2, 5 or 10 s ramp limited to 3 × In, then a bypass contactor.
+  - **Variable speed drive**: 10 to 60 Hz, 1 to 10 s ramps, no inrush current, speed and current on its screen.
+  - Run (13-14) and fault (97-98) contacts to wire to PLC inputs.
+- **Locked rotor**: put a block in front of the motor shaft and it draws 6 × In. An overload relay set to In
+  cuts it within seconds; with Ir set too high, the winding burns out after 15 s.
+- **Distribution cabinet**: a main breaker Q0 and four feeders D1 to D4, each with its own rating (2 to 63 A),
+  curve (B, C or D) and label (lighting, sockets, motors, heating…). With the screwdriver, each device picks its
+  feeder. An overload only cuts its own feeder: that is selectivity. The cabinet screen and the clamp meter
+  show the current of each feeder.
+
+## Sound effects
+
+Every device and every tool has its own sounds, synthesised for the pack and subtitled in English and French:
+breakers and contactors clicking, transformers humming, motors starting and running at their speed, a jammed
+motor groaning, the drive whining, the soft starter buzzing, the insulation monitor alarm, arc flashes, and more.
 
 ## The hardware
 
@@ -84,7 +112,7 @@ carries entities. The redstone input and output modules connect the PLC to vanil
 | Voltage | Devices | Risk |
 |---|---|---|
 | **SELV 24 V** | buttons, sensors, pilot lights, modules | none |
-| **LV 230 / 400 V** | PLC, light fitting, motor, conveyor, board | electric shock when removed while live, the RCD trips |
+| **LV 230 / 400 V** | PLC, light fitting, motor, conveyor, board, cabinet, starters | electric shock when removed while live, the RCD trips |
 | **MV 20 kV / HV 63 kV** | transformer, primary substation | arc flash, LV gloves do not protect you |
 
 **Lock out before working**, like on a real job site: switch the breaker to O, fit the padlock,
@@ -123,7 +151,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=384313fd7de9ca3429c5d53b07c3a3e79237c03e
+resource-pack-sha1=0ba1ba1c67d41ac3dc4994c4e124329ffecfbdb8
 require-resource-pack=true
 ```
 
@@ -138,7 +166,9 @@ Players without operator rights can use everything: the menus go through `/trigg
 3. Right-click the board to switch the breaker to I: the PLC powers up.
 4. Place the **PC** and right-click it: AutoLadder opens. Load an example or draw your program,
    transfer it to the PLC, then switch to RUN.
-5. For the full grid, place the primary substation, then the transformer, then the boards: each device links
+5. For a motor: place a starter, wire it to an output Q, wire the motor to the same output, and set Ir to 3.3 A
+   with the screwdriver (then right-click the direct-on-line starter to close it).
+6. For the full grid, place the primary substation, then the transformer, then the boards: each device links
    to the nearest upstream device. With the screwdriver you can change that link, the board rating and the
    transformer rating. A board with no transformer within 64 blocks is fed directly.
 
@@ -161,7 +191,9 @@ pip install pillow numpy
 | `src/geom.py` | device types, 3D models, animated parts |
 | `src/gen_dp.py` | datapack generator: ladder engine, devices, tools |
 | `src/ui_zelio.py`, `src/ui_canvas.py` | AutoLadder software: palettes, drawn diagram |
-| `src/grid.py` | HV / MV / LV grid, protection, short circuits |
+| `src/grid.py`, `src/prot.py` | three-phase HV / MV / LV grid, protection, short circuits, earthing systems |
+| `src/indus.py` | motor starters, drive, cabinet |
+| `src/sfx.py`, `src/gen_sounds.py` | sound effects: list of the sounds, synthesis of the OGG files |
 | `src/lang.py`, `src/i18n.py`, `src/lang_en.py` | language choice, English side of the datapack, translations |
 | `src/glyphs.py` | graphic font of the software (ladder symbols, icons) |
 | `src/gen_rp.py` | resource pack: models and textures |

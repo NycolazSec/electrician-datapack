@@ -13,8 +13,9 @@ TYPES = {
                     lore=["8 entrées %I0.0–%I0.7 · 8 sorties %Q0.0–%Q0.7", "Alimentation 230 V~ / E-S 24 V⎓", "Clic droit : RUN / STOP"]),
     "pc":      dict(name="PC de programmation (AutoLadder)", color="aqua", cat="pc", mount="stand", solid="minecraft:barrier", volt=None,
                     lore=["Éditeur ladder + visualisation en ligne", "Clic droit : ouvrir le logiciel", "Tournevis : choisir l'API cible"]),
-    "coffret": dict(name="Coffret modulaire (disjoncteur + différentiel)", color="yellow", cat="cof", mount="wall", solid="minecraft:barrier", volt=None,
-                    lore=["Disjoncteur 10 à 125 A · courbes B, C, D", "Pouvoir de coupure 3 à 25 kA · DDR 30 / 300 mA",
+    "coffret": dict(name="Coffret modulaire 400 V (disjoncteur 4P + différentiel)", color="yellow", cat="cof", mount="wall", solid="minecraft:barrier", volt=None,
+                    lore=["Triphasé 400 V + neutre : L1 L2 L3 N PE", "Disjoncteur 4P 10 à 125 A · courbes B, C, D",
+                          "Pouvoir de coupure 3 à 25 kA · DDR 30 / 300 mA",
                           "Alimente le réseau de l'API du même numéro", "Clic droit : I / O · Tournevis : réglages"]),
     "bpv":     dict(name="Bouton poussoir vert (NO)", color="green", cat="in", mount="wall", solid=None, volt="v24",
                     lore=["Contact normalement ouvert", "Câblage : tournevis → entrée %I"]),
@@ -32,11 +33,14 @@ TYPES = {
     "vr":      dict(name="Voyant lumineux rouge", color="red", cat="out", mount="wall", solid=None, volt="v24", lore=["Voyant 24 V⎓ Ø22"]),
     "vo":      dict(name="Voyant lumineux orange", color="gold", cat="out", mount="wall", solid=None, volt="v24", lore=["Voyant 24 V⎓ Ø22"]),
     "lampe":   dict(name="Luminaire LED 230 V", color="white", cat="out", mount="wall", solid=None, volt="v230",
-                    lore=["Éclaire réellement (niveau 15)", "Se pose au mur ou au plafond"]),
+                    lore=["Éclaire réellement (niveau 15)", "Se pose au mur ou au plafond",
+                          "Monophasé : sur L1, L2 ou L3 (pince)"]),
     "moteur":  dict(name="Moteur asynchrone triphasé 400 V", color="blue", cat="out", mount="stand", solid="minecraft:barrier", volt="v400",
-                    lore=["1,5 kW · 1450 tr/min", "Commandé par contacteur (sortie %Q)"]),
+                    lore=["1,5 kW · 400 V Δ · 3,3 A · cos φ 0,80", "1450 tr/min · démarrage direct 6 × In",
+                          "Commandé par contacteur (sortie %Q)"]),
     "conv":    dict(name="Tapis convoyeur", color="dark_aqua", cat="out", mount="stand", solid="minecraft:smooth_stone_slab[type=bottom]", volt="v400",
-                    lore=["Transporte joueurs, mobs et objets", "dans le sens des flèches"]),
+                    lore=["Transporte joueurs, mobs et objets", "dans le sens des flèches",
+                          "Motoréducteur 0,75 kW · 400 V · 1,9 A"]),
     "mse":     dict(name="Module de sortie redstone (relais)", color="gray", cat="out", mount="block", solid="minecraft:polished_blackstone", volt="v24",
                     lore=["Devient un bloc de redstone", "quand la sortie %Q est à 1"]),
 }
@@ -45,10 +49,10 @@ TYPES.update({
                       lore=["Alimente les transformateurs HTA/BT", "Clic droit : départ HTA fermé / ouvert", "⚠ 63 kV – consignation obligatoire"]),
     "transfo":   dict(name="Transformateur HTA/BT 20 kV / 400 V", color="red", cat="tr", mount="stand", solid="minecraft:barrier", volt="vhta",
                       lore=["Alimente les coffrets BT reliés", "Puissance réglable 25 à 400 kVA", "Clic droit : interrupteur HTA", "⚠ 20 kV"]),
-    "borne":     dict(name="Borne de recharge VE 7 kW", color="green", cat="load", mount="wall", solid=None, volt="v230",
-                      lore=["Consomme 7,4 kW (32 A) en charge", "Clic droit : démarrer / arrêter la charge"]),
+    "borne":     dict(name="Borne de recharge VE 22 kW", color="green", cat="load", mount="wall", solid=None, volt="v400",
+                      lore=["Triphasée : 22 kW (32 A par phase) en charge", "Clic droit : démarrer / arrêter la charge"]),
     "radiateur": dict(name="Radiateur électrique 2 kW", color="gold", cat="out", mount="wall", solid=None, volt="v230",
-                      lore=["Commandé par une sortie Q", "Consomme 2 kW (8,7 A)"]),
+                      lore=["Commandé par une sortie Q", "Monophasé 230 V : 2 kW (8,7 A sur sa phase)"]),
     "tgbt":      dict(name="TGBT – disjoncteur de puissance 100 à 630 A", color="yellow", cat="cof", mount="stand", solid="minecraft:barrier", volt=None,
                       lore=["Disjoncteur boîtier moulé 3P · Icu 25 à 100 kA", "Réglage thermique Ir 0,7 à 1 × In · option Vigi",
                             "Alimente le réseau de l'API du même numéro", "Clic droit : I / O · déclenché = manette au milieu"]),
@@ -99,8 +103,33 @@ MODELS["pc"] = [
     E((0.24, -0.49, 0.19), (0.06, 0.02, 0.10), "noir"),                              # mouse
     E((0.38, -0.25, -0.06), (0.20, 0.50, 0.46), {"all": "noir_mat", "front": ("tour", "full")}),
 ]
-# Modular board: white enclosure, DIN rail, 2P breaker + 2P RCD (white modules, dark grey toggles) and terminals.
-# The rating, curve and breaking capacity printed on the modules are text displays (they follow the settings).
+# Modular board: white enclosure, DIN rail, 4P breaker + 4P RCD in the style of the usual industrial modular ranges
+# (white body, round terminal screws, raised label panel, four white levers tied by an anthracite bar) and a
+# L1 L2 L3 N PE terminal strip on a second rail. The rating, curve and breaking capacity printed on the label
+# panels are text displays (they follow the settings); the levers are an animated item display.
+COF_X = (-0.1575, 0.1575)                                                           # breaker, RCD
+COF_LBL_Y = 0.172                                                                   # base of the markings
+# front of a 4P device: 0.30 x 0.375 for a 64 x 80 texture; rows of each part (top to bottom) and their heights
+MOD4_ROWS = (("haut", 0, 22), ("etiq", 22, 40), ("logement", 40, 62), ("bas", 62, 80))
+MOD4_Y0, MOD4_PX = -0.02, 0.30 / 64
+
+
+def _mod4(x, face, y0=MOD4_Y0, zr=-0.435):
+    """4P device of 0.30 x 0.375, bottom at y0, back on the DIN rail at depth zr (its front at zr + 0.09)."""
+    out = []
+    for part, r0, r1 in MOD4_ROWS:
+        h = (r1 - r0) * MOD4_PX
+        cy = y0 + (80 - r1) * MOD4_PX + h / 2
+        z, dz = (zr + 0.055, 0.11) if part == "etiq" else (zr + 0.045, 0.09)        # raised label panel
+        tex = {"all": "mod_cote", "front": (face, (0, r0 * 0.2, 16, r1 * 0.2))}
+        if part == "haut":
+            tex["up"] = ("mod4_dessus", "full")
+        if part == "bas":
+            tex["down"] = ("mod4_dessus", "full")
+        out.append(E((x, round(cy, 6), z), (0.30, round(h, 6), dz), tex))
+    return out
+
+
 _COF_SHELL = [
     E((0, 0, -0.48), (0.80, 0.90, 0.04), "blanc"),
     E((0.38, 0, -0.36), (0.04, 0.90, 0.20), "blanc"),
@@ -109,13 +138,27 @@ _COF_SHELL = [
     E((0, -0.43, -0.36), (0.72, 0.04, 0.20), "blanc"),
     E((0, 0, -0.455), (0.70, 0.80, 0.01), "tole"),
     E((0, 0.17, -0.44), (0.70, 0.05, 0.02), "metal"),                                # DIN rail
-    E((-0.19, 0.17, -0.385), (0.17, 0.27, 0.10), {"all": "mod_cote", "front": ("mod_disj", "full")}),
-    E((0.22, 0.17, -0.40), (0.13, 0.16, 0.07), {"all": "gris", "front": ("bornier_gris", "full")}),
-    E((0, 0.375, -0.448), (0.12, 0.10, 0.005), {"all": "blanc", "front": ("danger", "full")}),
+    E((-0.06, -0.085, -0.44), (0.40, 0.05, 0.02), "metal"),                          # DIN rail (terminals)
+    E((-0.06, -0.085, -0.40), (0.275, 0.11, 0.07), {"all": "gris", "front": ("bornier_5", "full")}),
+    E((0.24, -0.085, -0.448), (0.10, 0.10, 0.005), {"all": "blanc", "front": ("danger", "full")}),
     E((0, -0.47, -0.36), (0.12, 0.05, 0.12), "noir"),
-]
-MODELS["coffret"] = _COF_SHELL + [E((0.0, 0.17, -0.385), (0.17, 0.27, 0.10), {"all": "mod_cote", "front": ("mod_ddr", "full")})]
-MODELS["coffret_sd"] = _COF_SHELL + [E((0.0, 0.17, -0.40), (0.17, 0.27, 0.07), {"all": "mod_cote", "front": ("obturateur", "full")})]
+] + _mod4(COF_X[0], "mod4_disj")
+MODELS["coffret"] = _COF_SHELL + _mod4(COF_X[1], "mod4_ddr")
+MODELS["coffret_sd"] = _COF_SHELL + [E((COF_X[1], MOD4_Y0 + 0.1875, -0.40), (0.30, 0.375, 0.07), {"all": "mod_cote", "front": ("obturateur4", "full")})]
+
+
+# levers of a 4-pole device, origin on the hinge: four white paddles tied by an anthracite bar,
+# coloured band on each paddle (green = open, red = closed); the bar follows the tip of the paddles
+def _manette(on):
+    els = [E((dx, 0, 0.02), (0.05, 0.055, 0.04), {"all": "manette_cote", "front": ("manette_on" if on else "manette_off", "full")})
+           for dx in (-0.1125, -0.0375, 0.0375, 0.1125)]
+    els.append(E((0, 0.022 if on else -0.022, 0.03), (0.295, 0.018, 0.03), "anthracite"))
+    return els
+
+
+MODELS["manette4_on"] = _manette(True)
+MODELS["manette4_off"] = _manette(False)
+MODELS["vide"] = []                                                                  # hidden part (board without RCD)
 _BOITE = [
     E((0, -0.02, -0.39), (0.32, 0.42, 0.22), "gris"),
     E((0, 0.04, -0.275), (0.22, 0.22, 0.01), {"all": "metal", "front": ("collerette", "full")}),
@@ -273,12 +316,11 @@ PARTS = {
     "api": [P("text", tag="elec.led", c=(0.16, -0.105, -0.211), scale=0.22, text='{text:"API"}', bg=0, lw=200)],
     "pc": [P("text", tag="elec.scr", c=(0, 0.42, -0.1), scale=0.2, text='{text:"AutoLadder"}', bg=-15724009, lw=420)],
     "coffret": [
-        P("block", tag="elec.handle", block="minecraft:gray_concrete", c=(-0.19, 0.205, -0.322), s=(0.10, 0.045, 0.035), interp=3),
-        P("block", tag="elec.ind", block="minecraft:lime_concrete", c=(-0.125, 0.268, -0.334), s=(0.025, 0.014, 0.004)),
-        P("block", tag="elec.handle2", block="minecraft:gray_concrete", c=(0.0, 0.205, -0.322), s=(0.10, 0.045, 0.035)),
-        P("text", tag="elec.mark", c=(-0.19, 0.052, -0.3345), scale=0.13, text='{text:"C16"}', bg=0, lw=60),
-        P("text", tag="elec.mark2", c=(0.0, 0.052, -0.3345), scale=0.13, text='{text:"30 mA"}', bg=0, lw=60),
-        P("text", tag="elec.stat", c=(0, -0.35, -0.33), scale=0.15, text='{text:"Q1"}', bg=-14671840, lw=280),
+        P("item", tag="elec.handle", model="elec:manette4_on", c=(COF_X[0], 0.127, -0.35), interp=3),
+        P("item", tag="elec.handle2", model="elec:manette4_on", c=(COF_X[1], 0.127, -0.35), interp=3),
+        P("text", tag="elec.mark", c=(COF_X[0], COF_LBL_Y, -0.3245), scale=0.13, text='{text:"C16"}', bg=0, lw=100),
+        P("text", tag="elec.mark2", c=(COF_X[1], COF_LBL_Y, -0.3245), scale=0.13, text='{text:"30 mA"}', bg=0, lw=100),
+        P("text", tag="elec.stat", c=(0, -0.35, -0.33), scale=0.13, text='{text:"Q1"}', bg=-14671840, lw=300),
     ],
     "tgbt": [
         P("block", tag="elec.handle", block="minecraft:black_concrete", c=(0, 0.86, 0.305), s=(0.07, 0.1, 0.05), interp=3),
@@ -331,7 +373,8 @@ ANIM = {
     "bpv": dict(up=(0, 0.04, -0.245), down=(0, 0.04, -0.262)),
     "bpr": dict(up=(0, 0.04, -0.245), down=(0, 0.04, -0.262)),
     "au": dict(up=(0, 0.04, -0.215), down=(0, 0.04, -0.238)),
-    "coffret": dict(on=(-0.19, 0.205, -0.322), off=(-0.19, 0.145, -0.322)),
+    # levers of the modular board: (y, z) of the hinge and tilt around X (degrees, + = tip down)
+    "coffret": dict(on=(0.127, -0.35), off=(0.103, -0.35), tilt_on=-16, tilt_off=16),
     "tgbt": dict(on=(0, 0.86, 0.305), trip=(0, 0.79, 0.305), off=(0, 0.72, 0.305)),
 }
 VOYANT = {"vv": ("minecraft:lime_concrete", "minecraft:green_terracotta"),
@@ -351,3 +394,169 @@ DISPLAY = {
              "firstperson_righthand": {"rotation": [0, 45, 0], "translation": [0, -1, 0], "scale": [0.22, 0.22, 0.22]},
              "firstperson_lefthand": {"rotation": [0, 225, 0], "translation": [0, -1, 0], "scale": [0.22, 0.22, 0.22]}},
 }
+
+# ================================================================ industrial power (1.2): motor starters, distribution cabinet
+TYPES.update({
+    "dmot":       dict(name="Départ-moteur direct (disjoncteur-moteur + contacteur)", color="blue", cat="drv", mount="wall", solid=None, volt="v400",
+                       lore=["Disjoncteur-moteur : thermique Ir réglable + magnétique 13 × Ir",
+                             "ou contacteur + relais thermique (tournevis)",
+                             "Bobine du contacteur KM1 : sortie Q de l'API (24 V⎓)",
+                             "Démarrage direct : 6 × In pendant 1 s",
+                             "Commande les moteurs câblés sur la même sortie Q",
+                             "Clic droit : manette I / O · réarmement"]),
+    "etoile":     dict(name="Démarreur étoile-triangle", color="blue", cat="drv", mount="wall", solid=None, volt="v400",
+                       lore=["KM1 ligne · KM2 étoile Y · KM3 triangle Δ + relais thermique",
+                             "Démarrage en étoile : courant ÷ 3 (≈ 2 × In)",
+                             "puis passage en triangle (temporisation réglable)",
+                             "Bobine KM1 : sortie Q de l'API",
+                             "Clic droit : réarmer le relais thermique"]),
+    "progressif": dict(name="Démarreur progressif", color="blue", cat="drv", mount="wall", solid=None, volt="v400",
+                       lore=["Rampe de tension par thyristors + contacteur de by-pass",
+                             "Courant limité à 3 × In pendant la rampe",
+                             "Rampe et courant moteur réglables (tournevis)",
+                             "Ordre de marche : sortie Q de l'API",
+                             "Clic droit : acquitter un défaut"]),
+    "variateur":  dict(name="Variateur de vitesse 400 V", color="blue", cat="drv", mount="wall", solid=None, volt="v400",
+                       lore=["Convertisseur de fréquence : 10 à 60 Hz, vitesse ∝ fréquence",
+                             "Rampe d'accélération : pas d'appel de courant",
+                             "cos φ ≈ 0,95 vu du réseau",
+                             "Ordre de marche : sortie Q de l'API",
+                             "Clic droit : acquitter un défaut"]),
+    "armoire":    dict(name="Armoire de distribution 400 V – 4 départs", color="yellow", cat="cof", mount="stand", solid="minecraft:barrier", volt=None,
+                       lore=["Disjoncteur de tête Q0 + 4 départs D1 à D4",
+                             "Un disjoncteur par départ : éclairage, prises, moteurs…",
+                             "Tournevis sur un appareil : choix de son départ",
+                             "Clic droit sur une manette : I / O de ce disjoncteur",
+                             "Alimente le réseau de l'API du même numéro"]),
+})
+ORDER += ["dmot", "etoile", "progressif", "variateur", "armoire"]
+DRIVES = ("dmot", "etoile", "progressif", "variateur")
+
+# ---- motor starters (wall mounted on a steel plate; contactors and protection in the style of the usual DIN-rail ranges)
+_KM = {"all": "km_cote", "front": ("km_face", "full")}
+_RT = {"all": "km_cote", "front": ("rt_face", "full")}
+_GV = {"all": "gv_cote", "front": ("gv_face", "full")}
+DMOT_GV = dict(gv=0.22, km=-0.17)       # y of the motor circuit breaker and of the contactor
+DMOT_RT = dict(km=0.20, rt=-0.17)       # y of the contactor and of the thermal relay (below it)
+_DMOT = [
+    E((0, 0, -0.48), (0.42, 0.92, 0.04), "tole"),
+    E((0, -0.40, -0.455), (0.36, 0.07, 0.01), "blanc"),                               # label strip
+]
+MODELS["dmot"] = _DMOT + [
+    E((0, DMOT_GV["gv"], -0.45), (0.42, 0.05, 0.02), "metal"),
+    E((0, DMOT_GV["km"], -0.45), (0.42, 0.05, 0.02), "metal"),
+    E((0, DMOT_GV["gv"], -0.36), (0.24, 0.36, 0.16), _GV),
+    E((0, DMOT_GV["km"], -0.345), (0.26, 0.34, 0.19), _KM),
+] + [E((x, 0.02, -0.38), (0.025, 0.06, 0.025), "noir") for x in (-0.07, 0, 0.07)]
+MODELS["dmot_rt"] = _DMOT + [
+    E((0, DMOT_RT["km"], -0.45), (0.42, 0.05, 0.02), "metal"),
+    E((0, DMOT_RT["km"], -0.345), (0.26, 0.34, 0.19), _KM),
+    E((0, DMOT_RT["rt"], -0.36), (0.26, 0.22, 0.16), _RT),
+]
+# rotary handle of the motor circuit breaker (origin on its axis, turns around Z: I up, O horizontal, tripped at 45°)
+MODELS["gv_bouton"] = [
+    E((0, 0, 0), (0.12, 0.12, 0.02), "noir"),
+    E((0, 0, 0.022), (0.04, 0.13, 0.026), {"all": "noir_mat", "front": ("gv_repere", "full")}),
+]
+ETOILE_X = (-0.27, 0.0, 0.27)           # KM1 (line), KM2 (star), KM3 (delta)
+MODELS["etoile"] = [
+    E((0, 0, -0.48), (0.86, 0.90, 0.04), "tole"),
+    E((0, 0.20, -0.45), (0.86, 0.05, 0.02), "metal"),
+    E((0, -0.13, -0.45), (0.86, 0.05, 0.02), "metal"),
+    E((0, -0.38, -0.455), (0.70, 0.07, 0.01), "blanc"),
+] + [E((x, 0.20, -0.345), (0.24, 0.32, 0.19), {"all": "km_cote", "front": (f"km{i + 1}_face", "full")}) for i, x in enumerate(ETOILE_X)] + [
+    E((ETOILE_X[0], -0.13, -0.36), (0.24, 0.20, 0.16), _RT),
+    E((ETOILE_X[2], -0.13, -0.37), (0.12, 0.22, 0.14), {"all": "km_cote", "front": ("tempo_face", "full")}),
+    E((0, 0.385, -0.39), (0.62, 0.02, 0.02), "noir"),                                 # bridges between the contactors
+    E((0.135, 0.015, -0.39), (0.30, 0.02, 0.02), "noir"),
+]
+MODELS["progressif"] = [
+    E((0, 0, -0.48), (0.44, 0.86, 0.04), "tole"),
+    E((0, 0.02, -0.45), (0.44, 0.05, 0.02), "metal"),
+    E((0, 0.02, -0.36), (0.34, 0.60, 0.16), {"all": "ss_cote", "front": ("ss_face", "full")}),
+    E((0, -0.38, -0.455), (0.36, 0.07, 0.01), "blanc"),
+]
+MODELS["variateur"] = [
+    E((0, 0.02, -0.38), (0.40, 0.70, 0.22), {"all": "vfd_cote", "front": ("vfd_face", "full"), "up": "noir_mat", "down": "noir_mat"}),
+    E((0, -0.405, -0.475), (0.32, 0.06, 0.01), "blanc"),
+]
+
+# ---- distribution cabinet: 2 blocks high, open door; head breaker Q0 and feeders D1..D4 (4P modules)
+ARM_ZR = 0.02                                       # front of the DIN rails
+ARM_MODS = ((-0.17, 0.95), (-0.17, 0.47), (0.17, 0.47), (-0.17, -0.01), (0.17, -0.01))   # (x, bottom): Q0, D1, D2, D3, D4
+
+
+def _arm(head_face):
+    els = [
+        E((0, -0.46, 0), (0.92, 0.08, 0.58), "noir"),                                 # plinth
+        E((0, 0.48, -0.27), (0.90, 1.80, 0.04), "armoire"),                           # back
+        E((-0.43, 0.48, 0), (0.04, 1.80, 0.54), "armoire"),
+        E((0.43, 0.48, 0), (0.04, 1.80, 0.54), "armoire"),
+        E((0, 1.40, -0.02), (0.92, 0.04, 0.58), "armoire"),                           # roof
+        E((0, -0.405, 0), (0.82, 0.03, 0.54), "armoire"),
+        E((-0.395, 0.48, 0.255), (0.03, 1.80, 0.03), "armoire"),                      # front frame
+        E((0.395, 0.48, 0.255), (0.03, 1.80, 0.03), "armoire"),
+        E((0, 1.365, 0.255), (0.76, 0.03, 0.03), "armoire"),
+        E((0, 0.48, -0.01), (0.78, 1.74, 0.02), "tole"),                              # mounting plate
+        E((0, 1.30, 0.27), (0.12, 0.10, 0.005), {"all": "blanc", "front": ("danger", "full")}),
+        E((0.17, 1.02, 0.045), (0.30, 0.11, 0.07), {"all": "gris", "front": ("bornier_5", "full")}),   # incoming terminals
+        E((0.17, 1.02, 0.0), (0.34, 0.05, 0.02), "metal"),
+        E((0, -0.235, 0.015), (0.76, 0.31, 0.03), "noir"),                            # status screen
+    ]
+    els += [E((0, y0 + 0.1875, ARM_ZR - 0.01), (0.64, 0.05, 0.02), "metal") for y0 in sorted({m[1] for m in ARM_MODS})]  # DIN rails
+    for i, (x, y0) in enumerate(ARM_MODS):
+        els += _mod4(x, head_face if i == 0 else "mod4_disj", y0, ARM_ZR)
+        els.append(E((x, y0 - 0.035, 0.04), (0.30, 0.05, 0.04), "blanc"))           # label of the feeder
+    els += [E((x, 0.64, 0.035), (0.05, 1.40, 0.07), {"all": "goulotte", "front": "goulotte"}) for x in (-0.355, 0.355)]  # cable ducts
+    return els
+
+
+MODELS["armoire"] = _arm("mod4_ddr")
+MODELS["armoire_sd"] = _arm("mod4_disj")
+DISPLAY["armoire"] = DISPLAY["tgbt"]
+
+
+def _lever_y(y0, state):
+    return y0 + (0.147 if state == "on" else 0.123)
+
+
+PARTS.update({
+    "dmot": [
+        P("item", tag="elec.knob", model="elec:gv_bouton", c=(0, DMOT_GV["gv"] + 0.04, -0.27), interp=3),
+        P("block", tag="elec.lens", block="minecraft:black_concrete", c=(0, DMOT_GV["km"] + 0.07, -0.2485), s=(0.06, 0.035, 0.004)),
+        P("text", tag="elec.mark", c=(0, DMOT_GV["gv"] - 0.11, -0.2795), scale=0.1, text='{text:""}', bg=0, lw=200),
+        P("text", tag="elec.lbl", c=(0, -0.428, -0.4495), scale=0.1, text='{text:""}', bg=0, lw=340),
+    ],
+    "etoile": [P("block", tag=f"elec.km{i + 1}", block="minecraft:black_concrete", c=(x, 0.27, -0.2485), s=(0.06, 0.035, 0.004))
+               for i, x in enumerate(ETOILE_X)] + [
+        P("text", tag="elec.mark", c=(ETOILE_X[0], -0.17, -0.2795), scale=0.1, text='{text:""}', bg=0, lw=200),
+        P("text", tag="elec.mark2", c=(ETOILE_X[2], -0.19, -0.2995), scale=0.1, text='{text:""}', bg=0, lw=100),
+        P("text", tag="elec.lbl", c=(0, -0.408, -0.4495), scale=0.1, text='{text:""}', bg=0, lw=600),
+    ],
+    "progressif": [
+        P("block", tag="elec.lens", block="minecraft:gray_concrete", c=(-0.09, 0.17, -0.2785), s=(0.035, 0.035, 0.004)),
+        P("block", tag="elec.lens2", block="minecraft:gray_concrete", c=(0, 0.17, -0.2785), s=(0.035, 0.035, 0.004)),
+        P("block", tag="elec.lens3", block="minecraft:gray_concrete", c=(0.09, 0.17, -0.2785), s=(0.035, 0.035, 0.004)),
+        P("text", tag="elec.mark", c=(0, -0.17, -0.2795), scale=0.1, text='{text:""}', bg=0, lw=260),
+        P("text", tag="elec.lbl", c=(0, -0.408, -0.4495), scale=0.1, text='{text:""}', bg=0, lw=340),
+    ],
+    "variateur": [
+        P("text", tag="elec.stat", c=(0, 0.215, -0.2695), scale=0.16, text='{text:""}', bg=0, lw=150),
+        P("block", tag="elec.lens", block="minecraft:gray_concrete", c=(-0.12, 0.13, -0.2685), s=(0.03, 0.03, 0.004)),
+        P("block", tag="elec.lens3", block="minecraft:gray_concrete", c=(0.12, 0.13, -0.2685), s=(0.03, 0.03, 0.004)),
+        P("text", tag="elec.lbl", c=(0, -0.43, -0.4695), scale=0.1, text='{text:""}', bg=0, lw=300),
+    ],
+    "armoire": [P("item", tag=("elec.handle" if i == 0 else f"elec.hd{i}"), model="elec:manette4_on",
+                  c=(x, _lever_y(y0, "on"), ARM_ZR + 0.085), interp=3) for i, (x, y0) in enumerate(ARM_MODS)] +
+               [P("text", tag=("elec.mark" if i == 0 else f"elec.fm{i}"), c=(x, y0 + 0.192, ARM_ZR + 0.1105), scale=0.13,
+                  text='{text:""}', bg=0, lw=100) for i, (x, y0) in enumerate(ARM_MODS)] +
+               [P("text", tag=f"elec.fl{i}", c=(x, y0 - 0.055, 0.0605), scale=0.09, text='{text:""}', bg=0, lw=300)
+                for i, (x, y0) in enumerate(ARM_MODS) if i > 0] +
+               [P("text", tag="elec.mark2", c=(ARM_MODS[0][0], ARM_MODS[0][1] - 0.055, 0.0605), scale=0.09, text='{text:""}', bg=0, lw=300),
+                P("text", tag="elec.stat", c=(0, -0.375, 0.031), scale=0.1, text='{text:"Q0"}', bg=-14671840, lw=300)],
+})
+# position of the parts that move with the variant of the direct starter (contactor flag, Ir marking)
+DMOT_POS = {"gv": dict(lens=(0, DMOT_GV["km"] + 0.07, -0.2485), mark=(0, DMOT_GV["gv"] - 0.11, -0.2795)),
+            "rt": dict(lens=(0, DMOT_RT["km"] + 0.07, -0.2485), mark=(0, DMOT_RT["rt"] - 0.045, -0.2795))}
+# click zones of the cabinet levers (in front of the cabinet, slightly out of the block so that they win against the main one)
+ARM_HIT = [(x, _lever_y(y0, "on") - 0.07, 0.36) for x, y0 in ARM_MODS]

@@ -30,12 +30,14 @@ FONT = {
     "m": ["000", "000", "110", "111", "101"], "k": ["100", "101", "110", "110", "101"], "~": ["000", "000", "011", "110", "000"],
     "-": ["000", "000", "111", "000", "000"], ",": ["000", "000", "000", "010", "100"], ".": ["000", "000", "000", "000", "010"],
     " ": ["000", "000", "000", "000", "000"], "%": ["101", "001", "010", "100", "101"], "/": ["001", "001", "010", "100", "100"],
+    "D~": ["00100", "01010", "01010", "10001", "11111"], "7": ["111", "001", "010", "010", "010"], "9": ["111", "101", "111", "001", "110"],
 }
 
 
 def txt(img, x, y, s, col):
     px = img.load()
-    for ch in s:
+    for ch in s.replace("Δ", "\0"):
+        ch = "D~" if ch == "\0" else ch
         g = FONT.get(ch, FONT[" "])
         for j, row in enumerate(g):
             for i, b in enumerate(row):
@@ -87,6 +89,12 @@ def screw(d, cx, cy, r=2, col=(170, 172, 176), slot=(60, 60, 64)):
 
 
 def save(img, name, item=False):
+    if not item:
+        # Every texture of the block atlas must have sizes in multiples of 16, otherwise the game lowers the
+        # mipmap levels of the whole atlas (distant blocks shimmer): pixel-art upscale by an integer factor.
+        k = 16 // min(16, img.width & -img.width, img.height & -img.height)
+        if k > 1:
+            img = img.resize((img.width * k, img.height * k), Image.NEAREST)
     path = os.path.join(TEX_I if item else TEX_B, name + ".png")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)
@@ -162,13 +170,6 @@ d.line([0, 0, 63, 0], fill=(70, 170, 96))
 d.line([0, 7, 63, 7], fill=(26, 90, 44))
 save(img, "bornier")
 
-img, d = new(16, 16, (190, 192, 190, 255))
-for i in range(4):
-    x = 2 + i * 4
-    d.rectangle([x - 1, 1, x + 2, 14], fill=(150, 152, 150))
-    screw(d, x + 1, 4, 1)
-    screw(d, x + 1, 11, 1)
-save(img, "bornier_gris")
 
 img, d = new(32, 32, (10, 12, 16, 255))
 d.rectangle([0, 0, 31, 31], outline=(70, 74, 80))
@@ -261,33 +262,105 @@ def fine_print(d, x0, y0, rows, w):
                 d.point([x, y0 + r * 2], fill=(150, 152, 156))
 
 
-# 2P breaker: toggle window, contact position indicator window (the coloured block is a display entity)
-img, d = mod_base(32, 52)
-fine_print(d, 3, 9, 2, 18)
-d.rectangle([24, 5, 31, 9], fill=(40, 42, 46))
-d.rectangle([4, 13, 27, 37], fill=MOD_D)
-d.rectangle([5, 14, 26, 36], fill=(150, 152, 150))                  # toggle recess, light so the toggle shows
-for y in range(16, 36, 3):
-    d.line([6, y, 25, y], fill=(136, 138, 136))
-txt(img, 28, 15, "I", (40, 40, 44, 255))
-txt(img, 28, 31, "O", (40, 40, 44, 255))
-save(noise(img, 2, 61), "mod_disj")
-# 2P residual current device: same body, test button T
-img, d = mod_base(32, 52)
-fine_print(d, 3, 9, 2, 22)
-d.rectangle([4, 13, 27, 37], fill=MOD_D)
-d.rectangle([5, 14, 26, 36], fill=(150, 152, 150))                  # toggle recess, light so the toggle shows
-for y in range(16, 36, 3):
-    d.line([6, y, 25, y], fill=(136, 138, 136))
-d.rectangle([24, 39, 30, 44], fill=(150, 152, 156), outline=(90, 92, 96))
-txt(img, 26, 39, "T", (30, 30, 34, 255))
-save(noise(img, 2, 62), "mod_ddr")
-# blank cover plate in place of the RCD
-img, d = new(32, 52, MOD_W + (255,))
-d.rectangle([0, 0, 31, 51], outline=(196, 197, 194))
-for x in (8, 16, 24):
-    d.line([x, 3, x, 48], fill=(226, 226, 222))
-save(noise(img, 2, 63), "obturateur")
+# 4P devices (breaker, RCD): one 64x80 front face, 16 px per pole, split by UV between the parts of the model
+# (rows 0-21 terminals, 22-39 label panel, 40-61 lever housings, 62-79 terminals; see geom.MOD4_ROWS)
+POLE = 16
+
+
+def mod_screw(d, cx, cy, r):
+    d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(210, 212, 210), outline=(166, 168, 168))     # collar
+    d.ellipse([cx - r + 2, cy - r + 2, cx + r - 2, cy + r - 2], fill=(70, 72, 76))                 # hole
+    if r >= 5:
+        d.ellipse([cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3], fill=(150, 153, 158))          # screw head
+    d.line([cx - (r - 3), cy + (r - 3), cx + (r - 3), cy - (r - 3)], fill=(60, 62, 66))            # slot
+
+
+def mod4_face(test):
+    img, d = new(64, 80, MOD_W + (255,))
+    for i in range(1, 4):                                                                           # pole joints
+        d.line([POLE * i, 0, POLE * i, 21], fill=(224, 224, 220))
+        d.line([POLE * i, 40, POLE * i, 79], fill=(224, 224, 220))
+    # top terminals
+    d.rectangle([0, 0, 63, 3], fill=MOD_G)
+    for i in range(4):
+        x = POLE * i
+        d.rectangle([x + 4, 1, x + 11, 2], fill=(84, 86, 90))                                       # cable entries
+        mod_screw(d, x + 8, 12, 6)
+    d.rectangle([0, 0, 63, 21], outline=(186, 188, 186))
+    # label panel (the markings are text displays)
+    d.line([0, 22, 63, 22], fill=(248, 248, 246))
+    d.rectangle([0, 38, 63, 39], fill=(214, 215, 212))
+    d.rectangle([4, 34, 11, 36], fill=(204, 206, 208), outline=(172, 174, 176))                    # label holder
+    if test:
+        d.rectangle([52, 25, 59, 32], fill=(150, 152, 156), outline=(90, 92, 96))                  # test button
+        txt(img, 54, 27, "T", (30, 30, 34, 255))
+    # lever housings
+    for i in range(4):
+        x = POLE * i
+        d.ellipse([x + 1, 41, x + 14, 60], fill=(222, 223, 220), outline=(194, 196, 194))
+        d.ellipse([x + 3, 43, x + 12, 57], fill=(240, 240, 238))
+        d.arc([x + 1, 41, x + 14, 60], 20, 160, fill=(176, 178, 178))                               # shadow below
+    # bottom terminals
+    d.rectangle([0, 62, 63, 63], fill=(214, 215, 212))
+    for i in range(4):
+        x = POLE * i
+        d.rectangle([x + 4, 64, x + 11, 65], fill=(112, 114, 118))                                  # wire slots
+        mod_screw(d, x + 8, 72, 5)
+    d.rectangle([0, 62, 63, 79], outline=(186, 188, 186))
+    return noise(img, 2, 61 + test)
+
+
+save(mod4_face(False), "mod4_disj")
+save(mod4_face(True), "mod4_ddr")
+
+img, d = new(64, 16, MOD_G + (255,))
+for i in range(4):
+    d.rectangle([POLE * i + 4, 4, POLE * i + 11, 11], fill=(64, 66, 70))
+    d.rectangle([POLE * i + 5, 5, POLE * i + 10, 10], fill=(40, 42, 46))
+d.rectangle([0, 0, 63, 15], outline=(186, 188, 186))
+save(noise(img, 2, 65), "mod4_dessus")
+
+# levers: white paddle, coloured band (green = open, red = closed); the anthracite bar covers the other end
+for name, band, grip in (("manette_off", (3, (52, 150, 72), (98, 186, 108)), (8, 10)),
+                         ("manette_on", (9, (196, 40, 36), (226, 92, 84)), (5, 7))):
+    img, d = new(16, 16, (244, 244, 240, 255))
+    d.line([0, 0, 0, 15], fill=(222, 222, 218))
+    d.line([15, 0, 15, 15], fill=(222, 222, 218))
+    y, col, hi = band
+    d.rectangle([1, y, 14, y + 3], fill=col)
+    d.line([1, y, 14, y], fill=hi)
+    for gy in grip:
+        d.line([3, gy, 12, gy], fill=(218, 218, 214))
+    save(img, name)
+flat("manette_cote", (226, 226, 222), 2, 16)
+flat("anthracite", (58, 60, 64), 3, 16)
+
+# blank cover plate (4 modules) in place of the RCD
+img, d = new(64, 80, MOD_W + (255,))
+for i in range(1, 4):
+    d.line([POLE * i, 0, POLE * i, 79], fill=(224, 224, 220))
+d.rectangle([0, 0, 63, 79], outline=(196, 197, 194))
+save(noise(img, 2, 63), "obturateur4")
+
+# terminal strip L1 L2 L3 N PE (grey phases, blue neutral, green-and-yellow earth), 16 px per terminal
+img, d = new(80, 32, (150, 154, 158, 255))
+for i, (lbl, col) in enumerate((("L1", (150, 154, 158)), ("L2", (150, 154, 158)), ("L3", (150, 154, 158)),
+                                 ("N", (44, 92, 172)), ("PE", (44, 150, 64)))):
+    x = 16 * i
+    d.rectangle([x, 0, x + 15, 31], fill=col)
+    if lbl == "PE":
+        pe, pd = new(16, 32, col + (255,))
+        for k in range(-32, 16, 8):
+            pd.polygon([(k, 31), (k + 4, 31), (k + 36, 0), (k + 32, 0)], fill=(230, 200, 30))
+        img.paste(pe, (x, 0))
+    for cy in (6, 25):
+        d.ellipse([x + 4, cy - 4, x + 11, cy + 3], fill=(52, 54, 58))
+        d.point([x + 7, cy - 1], fill=(170, 172, 176))
+    d.rectangle([x + 2, 12, x + 13, 19], fill=(236, 236, 232))
+    txt(img, x + 8 - (txt_w(lbl) + 1) // 2, 13, lbl, (20, 20, 24, 255))
+    d.line([x, 0, x, 31], fill=(70, 72, 76))
+d.line([79, 0, 79, 31], fill=(70, 72, 76))
+save(noise(img, 2, 70), "bornier_5")
 img, d = new(16, 16, (222, 223, 220, 255))
 for y in range(2, 15, 3):
     d.line([1, y, 14, y], fill=(206, 207, 204))
@@ -558,6 +631,134 @@ d.point([8, 13], fill=(30, 30, 30))
 save(img, "pince", item=True)
 
 
+# ------------------------------------------------------------------ industrial devices (1.2): starters, cabinet
+KM_G, KM_L, KM_D = (204, 206, 204), (228, 229, 226), (92, 94, 98)
+flat("km_cote", KM_G, 3, 16)
+flat("gv_cote", (70, 73, 78), 3, 16)
+flat("ss_cote", (150, 158, 168), 3, 16)
+img, d = new(16, 16, (44, 46, 50, 255))
+for y in range(1, 16, 3):
+    d.line([0, y, 15, y], fill=(30, 31, 34))
+save(noise(img, 2, 71), "vfd_cote")
+img, d = new(16, 16, (172, 175, 178, 255))
+for x in range(2, 16, 4):
+    d.rectangle([x, 3, x + 1, 12], fill=(120, 122, 126))
+d.rectangle([0, 0, 15, 15], outline=(150, 152, 156))
+save(noise(img, 2, 72), "goulotte")
+img, d = new(16, 16, (24, 24, 27, 255))
+d.rectangle([7, 1, 8, 12], fill=(236, 236, 232))
+d.polygon([(5, 4), (7, 1), (8, 1), (10, 4)], fill=(236, 236, 232))
+save(img, "gv_repere")
+
+
+def term_row(d, img, y, labels, w, col=(150, 153, 158)):
+    """Row of terminal screws with their markings (tiny font) under or above them."""
+    n = len(labels)
+    for i, lab in enumerate(labels):
+        cx = round((i + 0.5) * w / n)
+        d.rectangle([cx - 3, y - 3, cx + 3, y + 3], fill=(84, 86, 90))
+        d.ellipse([cx - 2, y - 2, cx + 2, y + 2], fill=col)
+        d.line([cx - 1, y + 1, cx + 1, y - 1], fill=(60, 62, 66))
+
+
+def km_face(label):
+    img, d = new(32, 48, KM_L + (255,))
+    d.rectangle([0, 0, 31, 9], fill=KM_G)
+    term_row(d, img, 5, ["1", "3", "5"], 26)
+    d.rectangle([27, 2, 31, 7], fill=(84, 86, 90))                                  # A1
+    d.point([29, 4], fill=(200, 60, 50))
+    txt(img, 2, 10, "1 3 5", (90, 92, 96, 255))
+    d.rectangle([9, 13, 22, 19], fill=(60, 62, 66), outline=KM_D)                  # window of the indicator
+    d.rectangle([3, 24, 28, 31], fill=(250, 250, 248), outline=(180, 182, 184))      # label
+    txt(img, 16 - txt_w(label) // 2, 26, label, (30, 30, 34, 255))
+    for x in range(3, 29, 3):                                                       # vents
+        d.line([x, 34, x, 35], fill=(196, 198, 196))
+    txt(img, 2, 33, "2 4 6", (90, 92, 96, 255))
+    d.rectangle([0, 38, 31, 47], fill=KM_G)
+    term_row(d, img, 43, ["2", "4", "6"], 26)
+    d.rectangle([27, 40, 31, 45], fill=(84, 86, 90))                                # A2
+    d.rectangle([0, 0, 31, 47], outline=(170, 172, 172))
+    return noise(img, 2, zlib.crc32(label.encode()) & 0xff)
+
+
+save(km_face("KM1"), "km_face")
+save(km_face("KM1 L"), "km1_face")
+save(km_face("KM2 Y"), "km2_face")
+save(km_face("KM3 Δ"), "km3_face")
+
+# thermal overload relay: setting dial, blue reset button, red test button, auxiliary contacts 95-96 / 97-98
+img, d = new(32, 32, KM_L + (255,))
+d.rectangle([0, 0, 31, 5], fill=KM_G)
+d.ellipse([3, 7, 13, 17], fill=(250, 250, 248), outline=(150, 152, 156))
+d.line([8, 12, 11, 9], fill=(40, 40, 44))
+d.ellipse([17, 7, 24, 14], fill=(40, 96, 200), outline=(20, 50, 120))           # reset
+d.ellipse([26, 8, 30, 12], fill=(200, 40, 30))                                    # test
+d.rectangle([3, 19, 28, 26], fill=(250, 250, 248), outline=(180, 182, 184))     # label (Ir setting)
+d.rectangle([0, 27, 31, 31], fill=KM_G)
+txt(img, 2, 27, "95  98", (60, 62, 66, 255))
+d.rectangle([0, 0, 31, 31], outline=(170, 172, 172))
+save(noise(img, 2, 73), "rt_face")
+
+# motor circuit breaker: rotary handle seat (I / O), setting dial, terminals 1 3 5 / 2 4 6
+img, d = new(32, 48, (78, 81, 86, 255))
+d.rectangle([0, 0, 31, 8], fill=(60, 62, 66))
+term_row(d, img, 4, ["1", "3", "5"], 32)
+d.ellipse([7, 11, 25, 29], fill=(104, 108, 114), outline=(48, 50, 54))
+txt(img, 15, 9, "I", (236, 236, 232, 255))
+txt(img, 1, 18, "O", (236, 236, 232, 255))
+d.rectangle([3, 32, 28, 39], fill=(236, 236, 232), outline=(150, 152, 156))     # label (Ir setting)
+d.rectangle([0, 41, 31, 47], fill=(60, 62, 66))
+term_row(d, img, 44, ["2", "4", "6"], 32)
+d.rectangle([0, 0, 31, 47], outline=(46, 48, 52))
+save(noise(img, 2, 74), "gv_face")
+
+# timer relay (star-delta changeover)
+img, d = new(16, 32, KM_L + (255,))
+d.rectangle([0, 0, 15, 4], fill=KM_G)
+txt(img, 2, 5, "KA1", (60, 62, 66, 255))
+d.ellipse([3, 11, 12, 20], fill=(250, 250, 248), outline=(150, 152, 156))
+d.line([7, 15, 10, 12], fill=(200, 40, 30))
+d.rectangle([1, 22, 14, 28], fill=(250, 250, 248), outline=(180, 182, 184))
+d.rectangle([0, 29, 15, 31], fill=KM_G)
+d.rectangle([0, 0, 15, 31], outline=(170, 172, 172))
+save(noise(img, 2, 75), "tempo_face")
+
+# soft starter: LEDs (ready, by-pass, fault), two potentiometers, power terminals
+SS = (176, 184, 194)
+img, d = new(32, 48, SS + (255,))
+d.rectangle([0, 0, 31, 7], fill=(120, 126, 134))
+term_row(d, img, 4, ["1", "3", "5"], 32)
+for x in (7, 16, 25):
+    d.ellipse([x - 2, 10, x + 2, 14], fill=(70, 72, 76))
+for cx in (9, 22):
+    d.ellipse([cx - 5, 17, cx + 5, 27], fill=(240, 240, 238), outline=(110, 112, 116))
+    d.line([cx, 22, cx + 3, 19], fill=(40, 40, 44))
+txt(img, 7, 28, "T", (40, 40, 44, 255))
+txt(img, 20, 28, "I", (40, 40, 44, 255))
+d.rectangle([3, 33, 28, 40], fill=(244, 244, 242), outline=(150, 152, 156))
+d.rectangle([0, 42, 31, 47], fill=(120, 126, 134))
+term_row(d, img, 45, ["2", "4", "6"], 32)
+d.rectangle([0, 0, 31, 47], outline=(110, 116, 124))
+save(noise(img, 2, 76), "ss_face")
+
+# variable speed drive: display window, LEDs, keypad (RUN / STOP / arrows / jog dial), vents
+img, d = new(32, 64, (54, 57, 62, 255))
+d.rectangle([2, 3, 29, 16], fill=(20, 22, 24), outline=(90, 94, 100))           # display
+d.rectangle([4, 5, 27, 14], fill=(12, 30, 22))
+for x in (6, 25):
+    d.ellipse([x - 1, 21, x + 1, 23], fill=(30, 30, 32))
+d.ellipse([11, 23, 20, 32], fill=(36, 38, 42), outline=(120, 124, 130))           # jog dial
+d.point([15, 24], fill=(220, 220, 220))
+d.rectangle([3, 34, 10, 39], fill=(40, 150, 70), outline=(20, 90, 40))          # RUN
+d.rectangle([21, 34, 28, 39], fill=(200, 40, 30), outline=(120, 20, 16))        # STOP
+d.polygon([(14, 39), (17, 39), (15, 35)], fill=(200, 200, 204))
+d.polygon([(14, 41), (17, 41), (15, 45)], fill=(200, 200, 204))
+for y in range(48, 61, 3):                                                       # vents
+    d.line([4, y, 27, y], fill=(28, 29, 32))
+d.rectangle([0, 0, 31, 63], outline=(36, 38, 42))
+save(noise(img, 2, 77), "vfd_face")
+
+
 # ------------------------------------------------------------------ models
 LOCAL2MODEL = {"front": "north", "back": "south", "px": "west", "nx": "east", "up": "up", "down": "down"}
 
@@ -617,13 +818,13 @@ def model_json(name, elements):
             tx = spec.get(lf, spec.get("all"))
             if tx is None:
                 continue
-            full = isinstance(tx, tuple)
+            full = isinstance(tx, tuple)          # ("tex", "full") or ("tex", (u0, v0, u1, v1)) in 0..16 units
             tname = tx[0] if full else tx
             textures[tname] = f"elec:block/{tname}"
-            faces[mf] = {"uv": [0, 0, 16, 16] if full else auto_uv(mf, f, t), "texture": "#" + tname}
+            uv = (list(tx[1]) if isinstance(tx[1], (list, tuple)) else [0, 0, 16, 16]) if full else auto_uv(mf, f, t)
+            faces[mf] = {"uv": uv, "texture": "#" + tname}
         els.append({"from": f, "to": t, "faces": faces})
-    first = next(iter(textures))
-    textures["particle"] = textures[first]
+    textures["particle"] = textures[next(iter(textures))] if textures else "elec:block/blanc"
     out = {"parent": "minecraft:block/block", "ambientocclusion": False, "textures": textures, "elements": els}
     if name in DISPLAY:
         out["display"] = DISPLAY[name]
@@ -662,7 +863,21 @@ for name, mdl in ITEM_MODELS.items():
                  f"components.minecraft\\:item_model=elec:{name}\n"
                  f"model=item/elec/{name}\n")
 
-put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– 3D models · EN/FR", "color": "gray"}],
+# sound effects (src/sounds, made by gen_sounds.py) and their subtitles
+from sfx import EVENTS
+SND_SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "sounds")
+os.makedirs(os.path.join(ROOT, "assets/elec/sounds"), exist_ok=True)
+sounds_json, sub_fr, sub_en = {}, {}, {}
+for ev, (files, fr, en, opt) in EVENTS.items():
+    for f in files:
+        shutil.copy(os.path.join(SND_SRC, f + ".ogg"), os.path.join(ROOT, "assets/elec/sounds", f + ".ogg"))
+    sounds_json[ev] = {"sounds": [dict({"name": "elec:" + f}, **opt) for f in files], "subtitle": "subtitles.elec." + ev}
+    sub_fr["subtitles.elec." + ev], sub_en["subtitles.elec." + ev] = fr, en
+put_json("assets/elec/sounds.json", sounds_json)
+put_json("assets/elec/lang/fr_fr.json", sub_fr)
+put_json("assets/elec/lang/en_us.json", sub_en)
+
+put_json("pack.mcmeta", {"pack": {"description": [{"text": "Électricien Réaliste ", "color": "gold"}, {"text": "– 3D models · sounds · EN/FR", "color": "gray"}],
                                   "pack_format": 104, "min_format": [97, 1], "max_format": [104, 0]}})
 
 # pack icon (pack.png 64x64): stylised PLC

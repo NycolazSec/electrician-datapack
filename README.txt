@@ -47,12 +47,29 @@ HV / MV / LV GRID
    Overload -> thermal trip within a few seconds; short circuit or water on a live
    device -> instant magnetic trip; overloaded transformer -> main LV breaker
    (everything downstream is cut). Shift + right-click a board = RCD test.
-   Clamp meter: current, rating, transformer load.
-   Loads: 2 kW heater (Q output), 7.4 kW EV charger (right-click).
+   Three-phase 400 V (L1 L2 L3 N PE): motors, conveyor, EV charger on 3 phases; lights, heaters,
+   PLCs on one phase each. The breaker sees the most loaded phase.
+   Clamp meter: I1 I2 I3 and IN, rating, transformer load.
+   Loads: 2 kW heater (Q output), 22 kW EV charger (right-click).
+
+MOTOR STARTERS AND CABINET (400 V)
+   Wire a starter to a PLC output Q, and the motor to the same output: the starter drives it.
+   Direct-on-line (motor CB or contactor + overload relay): 6 x In for 1 s.
+   Star-delta: about 2 x In in star, then delta (2 to 8 s). Soft starter: 3 x In ramp (2 to 10 s).
+   Variable speed drive: 10 to 60 Hz, ramps 1 to 10 s, no inrush.
+   Screwdriver: Ir = motor nameplate current (3.3 A; belt 1.9 A), run / fault contacts -> PLC inputs.
+   Locked rotor (block against the motor shaft): 6 x In; the overload relay must trip before
+   the winding burns (15 s).
+   Distribution cabinet: main breaker Q0 + feeders D1 to D4 (2 to 63 A, curve B/C/D, label).
+   Screwdriver on a device: choose its feeder. An overload only cuts its feeder (selectivity).
+   Right-click a handle: I / O of that breaker.
+
+SOUND EFFECTS
+   Every device and tool has its own subtitled sounds (resource pack).
 
 SAFETY (like in real life)
 - 24 V⎓ (buttons, sensors, pilot lights): harmless.
-- 230 / 400 V (PLC, light fitting, motor, conveyor, closed board): removing a device while live = electric shock
+- 230 / 400 V (PLC, light fitting, motor, conveyor, starters, closed board or cabinet): removing a device while live = electric shock
   + the 30 mA RCD trips.
 - Lockout: breaker on O, padlock on the board, voltage tester, then removal.
 - MV / HV: LV gloves do not protect you. Open the device, padlock, HV voltage tester, then work.

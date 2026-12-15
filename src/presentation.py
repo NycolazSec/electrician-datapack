@@ -99,6 +99,33 @@ def rot_z(p, c, deg):
     return (c[0] + x * math.cos(a) - y * math.sin(a), c[1] + x * math.sin(a) + y * math.cos(a), p[2])
 
 
+def lever_quads(name, p):
+    """Levers of a modular device (item display): in-service position and tilt, in the model coordinates of the device."""
+    if name in ANIM:
+        y, z = ANIM[name]["on"]
+    else:                                   # distribution cabinet: one lever per module, at its in-service position
+        y, z = p["c"][1], p["c"][2]
+    th = math.radians(ANIM["coffret"]["tilt_on"])
+    sub = json.load(open(os.path.join(RP, "models/item", p["model"].split(":")[1] + ".json")))
+
+    def turn(v):  # rotation around the X axis of the entity (the model has X and Z mirrored)
+        ex, ey, ez = -v[0], v[1], -v[2]
+        ey, ez = ey * math.cos(th) - ez * math.sin(th), ey * math.sin(th) + ez * math.cos(th)
+        return (-ex, ey, -ez)
+
+    def place(q):
+        r = turn((q[0] - 8, q[1] - 8, q[2] - 8))
+        return (r[0] + 8 - 16 * p["c"][0], r[1] + 8 + 16 * y, r[2] + 8 - 16 * z)
+
+    out = []
+    for el in sub["elements"]:
+        faces = box_faces(el["from"], el["to"])
+        for fn, fd in el["faces"].items():
+            out.append(dict(pts=[place(q) for q in faces[fn]], n=turn(NORMALS[fn]), shade=SHADE[fn],
+                            tex=model_tex(sub["textures"][fd["texture"][1:]]), uv=fd["uv"]))
+    return out
+
+
 def quads(name):
     """Faces of the model + animated parts (in model coordinates, 0..16)."""
     out = []
@@ -108,6 +135,8 @@ def quads(name):
         for fn, fd in el["faces"].items():
             out.append(dict(pts=faces[fn], n=NORMALS[fn], shade=SHADE[fn], tex=model_tex(m["textures"][fd["texture"][1:]]), uv=fd["uv"]))
     for p in PARTS.get(name, []):
+        if p["kind"] == "item" and p["tag"] in ("elec.handle", "elec.handle2", "elec.hd1", "elec.hd2", "elec.hd3", "elec.hd4"):
+            out += lever_quads(name, p)
         if p["kind"] != "block":
             continue
         c, s = p["c"], p["s"]
@@ -155,15 +184,16 @@ def render(name, box, cam=CAM, ss=3):
             continue
         P = [np.array(p, float) - 8 for p in f["pts"]]
         xy = [(p.dot(right), -p.dot(upv)) for p in P]
-        vis.append((float(np.mean([p.dot(cam) for p in P])), xy, f))
-    xs = [x for _, xy, _ in vis for x, _ in xy]; ys = [y for _, xy, _ in vis for _, y in xy]
+        vis.append((float(np.mean([p.dot(cam) for p in P])), xy, f, [p.dot(cam) for p in P]))
+    xs = [x for _, xy, _, _ in vis for x, _ in xy]; ys = [y for _, xy, _, _ in vis for _, y in xy]
     w0, h0 = max(xs) - min(xs), max(ys) - min(ys)
     k = min(box[0] / w0, box[1] / h0) * ss
     W, H = int(math.ceil(w0 * k)) + 4, int(math.ceil(h0 * k)) + 4
     ox, oy = -min(xs) * k + 2, -min(ys) * k + 2
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    zbuf = np.full((H, W), -np.inf)   # depth buffer (orthographic view: depth is linear on each face)
     vis.sort(key=lambda v: v[0])
-    for _, xy, f in vis:
+    for _, xy, f, dep in vis:
         pts = [(x * k + ox, y * k + oy) for x, y in xy]
         bx0, by0 = int(min(p[0] for p in pts)), int(min(p[1] for p in pts))
         bx1, by1 = int(math.ceil(max(p[0] for p in pts))) + 1, int(math.ceil(max(p[1] for p in pts))) + 1
@@ -183,8 +213,21 @@ def render(name, box, cam=CAM, ss=3):
         warped = Image.fromarray(a.clip(0, 255).astype(np.uint8))
         mask = Image.new("L", warped.size, 0)
         ImageDraw.Draw(mask).polygon(loc, fill=255)
-        alpha = Image.fromarray(np.minimum(np.asarray(mask), np.asarray(warped)[..., 3]))
-        img.paste(warped, (bx0, by0), alpha)
+        alpha = np.minimum(np.asarray(mask), np.asarray(warped)[..., 3])
+        A3 = np.array([[pts[i][0], pts[i][1], 1.0] for i in range(3)])
+        try:
+            a_, b_, c_ = np.linalg.solve(A3, np.array(dep[:3], float))
+        except np.linalg.LinAlgError:
+            continue
+        hh, ww = alpha.shape
+        gy, gx = np.mgrid[by0:by0 + hh, bx0:bx0 + ww]
+        z = a_ * (gx + 0.5) + b_ * (gy + 0.5) + c_
+        zb = zbuf[by0:by0 + hh, bx0:bx0 + ww]
+        z = z[:zb.shape[0], :zb.shape[1]]; alpha = alpha[:zb.shape[0], :zb.shape[1]]
+        keep = (alpha > 0) & (z >= zb - 1e-3)
+        zb[keep] = z[keep]
+        alpha = np.where(keep, alpha, 0).astype(np.uint8)
+        img.paste(warped.crop((0, 0, alpha.shape[1], alpha.shape[0])), (bx0, by0), Image.fromarray(alpha))
     img = img.resize((max(1, W // ss), max(1, H // ss)), Image.LANCZOS)
     return img.crop(img.getbbox())
 
@@ -265,7 +308,7 @@ def banner():
     d.text((x0, 352), T("Automates programmés en ladder, réseau HTB / HTA / BT,", "PLCs programmed in ladder logic, an HV / MV / LV grid,"), font=F_REG(25), fill=MUTED)
     d.text((x0, 384), T("protections et consignation, comme sur un vrai chantier.", "protection and lockout, just like on a real job site."), font=F_REG(25), fill=MUTED)
     x = x0
-    for s in T(("Automates ladder", "HTB · HTA · BT", "Court-circuit", "Consignation"), ("Ladder PLCs", "HV · MV · LV", "Short circuits", "Lockout")):
+    for s in T(("Automates ladder", "HTB · HTA · BT", "Triphasé 400 V", "Départs moteurs", "Consignation"), ("Ladder PLCs", "HV · MV · LV", "Three-phase 400 V", "Motor starters", "Lockout")):
         x = pill(d, x, 446, s, F_SEMI(18), TEXT, (44, 52, 66)) + 10
     # model composition (back to front)
     scene = [("transfo", (300, 300), 1215, 40), ("coffret", (170, 170), 1018, 70),
@@ -297,14 +340,20 @@ def gal_data():
            ("vr", T("Voyant rouge", "Red light"), "24 V"), ("vo", T("Voyant orange", "Orange light"), "24 V"),
            ("lampe", T("Luminaire LED", "LED light"), "230 V · 80 W"), ("moteur", T("Moteur asynchrone", "Induction motor"), T("400 V · 1,5 kW", "400 V · 1.5 kW")),
            ("conv", T("Tapis convoyeur", "Belt conveyor"), "400 V · 750 W"), ("radiateur", T("Radiateur", "Heater"), "230 V · 2 kW"),
-           ("borne", T("Borne de recharge", "EV charger"), T("230 V · 7,4 kW", "230 V · 7.4 kW"))])
+           ("borne", T("Borne de recharge", "EV charger"), T("400 V · 22 kW", "400 V · 22 kW"))])
+    IND = (T("Électricité industrielle · 400 V", "Industrial power · 400 V"), [
+           ("dmot", T("Départ-moteur direct", "Direct-on-line starter"), T("disj.-moteur + contacteur", "motor CB + contactor")),
+           ("etoile", T("Étoile-triangle", "Star-delta starter"), T("KM1 · KM2 Y · KM3 Δ", "KM1 · KM2 Y · KM3 Δ")),
+           ("progressif", T("Démarreur progressif", "Soft starter"), T("rampe · 3 × In", "ramp · 3 × In")),
+           ("variateur", T("Variateur de vitesse", "Variable speed drive"), "10 – 60 Hz"),
+           ("armoire", T("Armoire de distribution", "Distribution cabinet"), T("Q0 + 4 départs", "Q0 + 4 feeders"))])
     OUT = (T("Outils", "Tools"), [("@tournevis", T("Tournevis isolé", "Insulated screwdriver"), T("câblage et réglages", "wiring and settings")),
            ("@vat", T("VAT", "Voltage tester"), T("absence de tension", "absence of voltage")),
            ("@multimetre", T("Multimètre", "Multimeter"), T("tension et état", "voltage and state")),
            ("@pince", T("Pince ampèremétrique", "Clamp meter"), T("courant et charge", "current and load")),
            ("@gants", T("Gants isolants", "Insulating gloves"), T("classe 0 · BT", "class 0 · LV")),
            ("@cadenas", T("Cadenas", "Padlock"), T("consignation", "lockout"))])
-    return [[AUTO], [RES], [CMD], [REC], [OUT]]
+    return [[AUTO], [RES], [CMD], [REC], [IND], [OUT]]
 
 
 
@@ -386,7 +435,7 @@ def grid():
         place(c, im, cx - im.width // 2, by - im.height, blur=8, off=(0, 9), alpha=160)
     d.text((rx, base - 128), T("Récepteurs", "Loads"), font=F_BOLD(27), fill=TEXT)
     pill(d, rx, base - 86, VLAB["BT"], F_BOLD(15), (20, 22, 28), VCOL["BT"], pad=(10, 5))
-    d.text((rx + 52, base - 84), T("charges réelles en W", "real loads in watts"), font=F_REG(17), fill=MUTED)
+    d.text((rx + 52, base - 84), T("triphasé · L1 L2 L3 N", "three-phase · L1 L2 L3 N"), font=F_REG(17), fill=MUTED)
     for i, s in enumerate(T(["Courant d'appel moteur 6 × In", "Eau sur un appareil : court-circuit", "Arc électrique en HTA / HTB"], ["Motor inrush current 6 × In", "Water on a device: short circuit", "Arc flash at MV / HV"])):
         d.ellipse((rx + 2, base - 37 + i * 28, rx + 10, base - 29 + i * 28), fill=ACCENT)
         d.text((rx + 20, base - 45 + i * 28), s, font=F_REG(18), fill=TEXT)

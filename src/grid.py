@@ -8,8 +8,16 @@ def patch(path, old, new, count=1):
     F[key] = s.replace(old, new, count)
 
 
-WATT = {"lampe": 80, "moteur": 1500, "conv": 750, "radiateur": 2000, "mse": 3}
-GRID_OBJ = ["elec.load", "elec.heat", "elec.cal", "elec.kva", "elec.src", "elec.tr", "elec.cause", "elec.amp", "elec.pct", "elec.hpos"]
+# Industrial installation, 400 V three-phase + N. Loads in apparent power (VA) = P / (efficiency x cos phi):
+#   motor 1.5 kW (eff. 0.81, cos phi 0.80) -> 2315 VA = 3.3 A per phase; geared conveyor motor 0.75 kW -> 1333 VA = 1.9 A;
+#   LED luminaire 80 W (PF 0.95), 2 kW heater, PLC 55 VA, relay module 3 VA: single phase 230 V on L1, L2 or L3.
+# Each network adds its loads phase by phase (n<N> elec.l1/l2/l3, VA); line current = S of the phase / 230 V.
+WATT = {"lampe": 84, "moteur": 2315, "conv": 1333, "radiateur": 2000, "mse": 3}
+TRI = ("moteur", "conv", "borne")          # three-phase loads (the others: single phase)
+VA_INRUSH = {"moteur": 13890, "conv": 8000}  # direct-on-line start: 6 x In for 1 s
+VA_BORNE, VA_API = 22170, 55               # 22 kW three-phase charger (32 A), PLC supply
+GRID_OBJ = ["elec.load", "elec.heat", "elec.cal", "elec.kva", "elec.src", "elec.tr", "elec.cause", "elec.amp", "elec.pct", "elec.hpos",
+            "elec.l1", "elec.l2", "elec.l3", "elec.ph", "elec.i1", "elec.i2", "elec.i3"]
 SNEAK = "elec:sneak"
 
 js("data/elec/predicate/sneak.json", {"type": "minecraft:entity_properties", "entity": "this",
@@ -20,6 +28,7 @@ fn("grid/init",
    [f"scoreboard objectives add {o} dummy" for o in GRID_OBJ],
    "scoreboard players set #230 elec 230",
    "scoreboard players set #1000 elec 1000",
+   "scoreboard players set #3 elec 3",
    "execute as @e[type=minecraft:marker,tag=elec.coffret] run function elec:grid/migrate")
 F["data/elec/function/load.mcfunction"] += "function elec:grid/init\n"
 
@@ -30,8 +39,7 @@ fn("bus/reset",
    [f"scoreboard players set t{N} elec.pw 0" for N in range(1, 9)],
    "scoreboard players set s0 elec.pw 1",
    "scoreboard players set t0 elec.pw 1",
-   [f"scoreboard players set n{N} elec.load 0" for N in range(1, 9)],
-   [f"scoreboard players set t{N} elec.load 0" for N in range(1, 9)],
+   [f"scoreboard players set {k}{N} elec.{o} 0" for k in "nt" for N in range(1, 9) for o in ("load", "l1", "l2", "l3")],
    [f"scoreboard players set n{N}i{c} elec.in 0" for N in range(1, 9) for c in range(8)],
    [f"scoreboard players set n{N}q{c} elec.out 0" for N in range(1, 9) for c in range(8)])
 
@@ -61,24 +69,50 @@ fn("tick",
    "execute as @e[type=minecraft:marker,tag=elec.cof] at @s run function elec:grid/cof_prot",
    "execute as @e[type=minecraft:marker,tag=elec.transfo] at @s run function elec:grid/tr_prot",
    # 4. displays, faults
+   "execute if score #m40 elec matches 10 as @e[type=minecraft:marker,tag=elec.transfo] at @s if entity @a[distance=..12] run function elec:grid/tr_hum with entity @s data",
+   "execute if score #m40 elec matches 10 as @e[type=minecraft:marker,tag=elec.source,scores={elec.st=1}] at @s if entity @a[distance=..16] run " + snd("poste", 1, 1, "@a[distance=..16]"),
    "execute if score #m10 elec matches 0 as @e[type=minecraft:marker,tag=elec.pc] at @s if entity @a[distance=..16] run function elec:pc/screen",
    "execute if score #m10 elec matches 5 run function elec:grid/slow")
 # ---- voltage publication
 fn("grid/src_pub", "$scoreboard players set s$(net) elec.pw 1")
 fn("grid/tr_pub2", "$execute if score s$(src) elec.pw matches 1 run scoreboard players set t$(net) elec.pw 1")
 fn("grid/cof_pub",
-   "execute unless data entity @s data.v run function elec:grid/migrate",
+   "execute unless data entity @s data{v:3} run function elec:grid/migrate",
    "execute unless score @s elec.st matches 1 run return 0",
    "function elec:cof/pub with entity @s data")
 
 # ---- loads (power drawn, in W, on the LV network of each board)
-fn("grid/addload", "$scoreboard players operation n$(net) elec.load += #w elec")
+# load of a device (as the device): #w = apparent power in VA; three-phase devices share it between the
+# three phases, single-phase devices load their own phase (elec.ph 1..3, given at the first use)
+fn("grid/addload",
+   "execute unless score @s elec.ph matches 0..3 run function elec:grid/ph_init",
+   "scoreboard players set #w1 elec 0",
+   "scoreboard players set #w2 elec 0",
+   "scoreboard players set #w3 elec 0",
+   "execute if score @s elec.ph matches 0 run function elec:grid/split3",
+   "execute if score @s elec.ph matches 1 run scoreboard players operation #w1 elec = #w elec",
+   "execute if score @s elec.ph matches 2 run scoreboard players operation #w2 elec = #w elec",
+   "execute if score @s elec.ph matches 3 run scoreboard players operation #w3 elec = #w elec",
+   "$scoreboard players operation n$(net) elec.l1 += #w1 elec",
+   "$scoreboard players operation n$(net) elec.l2 += #w2 elec",
+   "$scoreboard players operation n$(net) elec.l3 += #w3 elec",
+   "$scoreboard players operation n$(net) elec.load += #w elec")
+fn("grid/split3",
+   "scoreboard players operation #w1 elec = #w elec",
+   "scoreboard players operation #w1 elec /= #3 elec",
+   "scoreboard players operation #w2 elec = #w1 elec",
+   "scoreboard players operation #w3 elec = #w1 elec")
+# single-phase devices are spread over L1, L2, L3 in the order they are placed
+fn("grid/ph_init",
+   "scoreboard players operation @s elec.ph = @s elec.uid",
+   "scoreboard players operation @s elec.ph %= #3 elec",
+   "scoreboard players add @s elec.ph 1",
+   [f"execute if entity @s[tag=elec.{t}] run scoreboard players set @s elec.ph 0" for t in TRI])
 load_lines = ["execute unless score @s elec.sig matches 1 run return 0", "scoreboard players set #w elec 0"]
 for t, w in WATT.items():
     load_lines.append(f"execute if entity @s[tag=elec.{t}] run scoreboard players set #w elec {w}")
-load_lines += ["execute if entity @s[tag=elec.moteur] if score @s elec.tmr matches 1.. run scoreboard players set #w elec 9000",
-               "execute if entity @s[tag=elec.moteur] if score @s elec.tmr matches 1.. run scoreboard players remove @s elec.tmr 1",
-               "execute if entity @s[tag=elec.conv] if score @s elec.tmr matches 1.. run scoreboard players set #w elec 4500",
+load_lines += [f"execute if entity @s[tag=elec.{t}] if score @s elec.tmr matches 1.. run scoreboard players set #w elec {VA_INRUSH[t]}" for t in ("moteur", "conv")]
+load_lines += ["execute if entity @s[tag=elec.moteur] if score @s elec.tmr matches 1.. run scoreboard players remove @s elec.tmr 1",
                "execute if entity @s[tag=elec.conv] if score @s elec.tmr matches 1.. run scoreboard players remove @s elec.tmr 1",
                "function elec:grid/addload with entity @s data"]
 fn("grid/outload", load_lines)
@@ -92,19 +126,21 @@ patch("dev/out_chg", "scoreboard players operation #uid elec = @s elec.uid",
       'execute if entity @s[tag=elec.radiateur] if score @s elec.sig matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}\n'
       'execute if entity @s[tag=elec.radiateur] if score @s elec.sig matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:gray_concrete"},brightness:{sky:0,block:0}}')
 patch("plc/tick", "scoreboard players set @s elec.last 1",
-      "scoreboard players set @s elec.last 1\nscoreboard players set #w elec 50\nfunction elec:grid/addload with entity @s data")
+      f"scoreboard players set @s elec.last 1\nscoreboard players set #w elec {VA_API}\nfunction elec:grid/addload with entity @s data")
 
 # ---- EV charger
 fn("grid/borne",
+   "execute if entity @s[tag=elec.v230] run function elec:grid/borne_400",
    "function elec:dev/pwr with entity @s data",
-   "scoreboard players set #w elec 7360",
+   f"scoreboard players set #w elec {VA_BORNE}",
    "execute if score @s elec.st matches 1 if score @s elec.pwr matches 1 run function elec:grid/addload with entity @s data",
    "execute if score #m10 elec matches 3 run function elec:grid/borne_vis")
+fn("grid/borne_400", "tag @s remove elec.v230", "tag @s add elec.v400")   # chargers placed before 1.2 (7 kW single phase)
 fn("grid/borne_vis",
    "scoreboard players operation #uid elec = @s elec.uid",
    'data modify storage elec:scr st set value {text:"HORS TENSION",color:"red"}',
    'execute if score @s elec.pwr matches 1 if score @s elec.st matches 0 run data modify storage elec:scr st set value {text:"PRÊTE\\nbranchez le véhicule",color:"green"}',
-   'execute if score @s elec.pwr matches 1 if score @s elec.st matches 1 run data modify storage elec:scr st set value {text:"EN CHARGE\\n7,4 kW · 32 A",color:"aqua"}',
+   'execute if score @s elec.pwr matches 1 if score @s elec.st matches 1 run data modify storage elec:scr st set value {text:"EN CHARGE\\n22 kW · 3 × 32 A",color:"aqua"}',
    "execute as @e[type=minecraft:text_display,tag=elec.stat,distance=..1] if score @s elec.uid = #uid elec run data modify entity @s text set from storage elec:scr st",
    'execute if score @s elec.pwr matches 1 if score @s elec.st matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:cyan_concrete"},brightness:{sky:15,block:15}}',
    'execute if score @s elec.pwr matches 1 if score @s elec.st matches 0 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:lime_concrete"},brightness:{sky:15,block:15}}',
@@ -113,13 +149,18 @@ fn("use/borne",
    "function elec:dev/pwr with entity @s data",
    "execute if score @s elec.pwr matches 0 run return run " + bar("@a[tag=elec.actor]", "Borne hors tension : vérifiez le coffret et le transformateur.", "red"),
    "execute store success score @s elec.st if score @s elec.st matches 0",
-   "playsound minecraft:block.note_block.pling block @a ~ ~ ~ 0.5 1.6",
-   "execute if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Recharge démarrée : 7,4 kW (32 A) sur le réseau", "aqua"),
+   "execute if score @s elec.st matches 1 run " + snd("borne.debut", 0.8),
+   "execute if score @s elec.st matches 0 run " + snd("borne.fin", 0.8),
+   "execute if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Recharge démarrée : 22 kW triphasé (32 A par phase) sur le réseau", "aqua"),
    "execute if score @s elec.st matches 0 run " + bar("@a[tag=elec.actor]", "Recharge arrêtée", "gray"),
    "function elec:grid/borne_vis")
 
 # ---- board protection: thermal (overload) + magnetic (short circuit)
-fn("grid/tr_addload", "$scoreboard players operation t$(tr) elec.load += #w elec")
+fn("grid/tr_addload",
+   "$scoreboard players operation t$(tr) elec.l1 += #w1 elec",
+   "$scoreboard players operation t$(tr) elec.l2 += #w2 elec",
+   "$scoreboard players operation t$(tr) elec.l3 += #w3 elec",
+   "$scoreboard players operation t$(tr) elec.load += #w elec")
 fn("grid/cool",
    "scoreboard players remove @s elec.heat 25",
    "execute if score @s elec.heat matches ..-1 run scoreboard players set @s elec.heat 0")
@@ -130,7 +171,7 @@ fn("grid/tr_prot",
    "scoreboard players operation #den elec = @s elec.kva",
    "scoreboard players operation #den elec *= #10 elec",
    "execute if score #den elec matches ..0 run scoreboard players set #den elec 500",
-   "scoreboard players operation #pct elec = #w elec",
+   "scoreboard players operation #pct elec = #wm elec",
    "scoreboard players operation #pct elec /= #den elec",
    "scoreboard players operation @s elec.pct = #pct elec",
    "execute if score #pct elec matches 500.. run return run function elec:grid/tr_trip_cc",
@@ -139,13 +180,22 @@ fn("grid/tr_prot",
    "execute if score #pct elec matches ..105 run function elec:grid/cool",
    "execute if score #pct elec matches 111.. if score #m10 elec matches 0 run particle minecraft:large_smoke ~ ~0.6 ~ 0.25 0.1 0.25 0.01 4",
    "execute if score @s elec.heat matches 40000.. run function elec:grid/tr_trip_th")
-fn("grid/tr_load", "$scoreboard players operation #w elec = t$(net) elec.load")
+# #w = total apparent power (VA); #wm = 3 x the most loaded phase (what heats the transformer)
+fn("grid/tr_load",
+   "$scoreboard players operation #w elec = t$(net) elec.load",
+   "$scoreboard players operation #wm elec = t$(net) elec.l1",
+   "$scoreboard players operation #wm elec > t$(net) elec.l2",
+   "$scoreboard players operation #wm elec > t$(net) elec.l3",
+   "scoreboard players operation #wm elec *= #3 elec",
+   "$scoreboard players operation #w1 elec = t$(net) elec.l1",
+   "$scoreboard players operation #w2 elec = t$(net) elec.l2",
+   "$scoreboard players operation #w3 elec = t$(net) elec.l3")
 fn("grid/tr_trip_th",
    "scoreboard players set @s elec.st 2",
    "scoreboard players set @s elec.cause 2",
    "scoreboard players set @s elec.heat 0",
    "function elec:grid/tr_vis",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.5",
+   snd("tgbt.trip", 1.2, 0.85),
    tell("@a[distance=..48]", tc("⚡ Transformateur n°", "gold"), sc("@s", "elec.net"),
         tc(" en surcharge : déclenchement du disjoncteur BT général. Tous les coffrets reliés sont hors tension.", "yellow")))
 fn("grid/tr_trip_cc",
@@ -159,15 +209,13 @@ fn("grid/tr_trip_cc",
 fn("grid/cc_fx_small",
    "particle minecraft:electric_spark ~ ~0.3 ~ 0.3 0.3 0.3 0.8 60",
    "particle minecraft:large_smoke ~ ~0.3 ~ 0.2 0.2 0.2 0.02 12",
-   "playsound minecraft:block.redstone_torch.burnout block @a ~ ~ ~ 1 0.8",
-   "playsound minecraft:entity.generic.explode block @a ~ ~ ~ 0.4 1.8")
+   snd("arc.petit", 1.2))
 fn("grid/cc_fx_big",
    "particle minecraft:explosion ~ ~0.5 ~ 0.4 0.4 0.4 0 6",
    "particle minecraft:electric_spark ~ ~0.5 ~ 0.6 0.6 0.6 1.2 160",
    "particle minecraft:lava ~ ~0.5 ~ 0.3 0.3 0.3 0 12",
    "particle minecraft:large_smoke ~ ~0.8 ~ 0.4 0.4 0.4 0.03 40",
-   "playsound minecraft:entity.lightning_bolt.impact block @a ~ ~ ~ 1.2 1.2",
-   "playsound minecraft:entity.generic.explode block @a ~ ~ ~ 1 1",
+   snd("arc.fort", 2),
    "execute as @a[distance=..2.5,gamemode=!creative,gamemode=!spectator] run damage @s 8 minecraft:lightning_bolt",
    "execute as @a[distance=..2.5] run " + f'title @s actionbar {tc("⚡ ARC ÉLECTRIQUE – brûlure !", "red", bold=True)}')
 
@@ -211,21 +259,26 @@ fn("grid/src_vis",
    "execute as @e[type=minecraft:text_display,tag=elec.stat,distance=..1.5] if score @s elec.uid = #uid elec run data modify entity @s text set from storage elec:scr st")
 fn("grid/src_hdr", '$data modify storage elec:scr st set value [{text:"POSTE SOURCE n°$(net) · 63 kV / 20 kV\\n",color:"white"}]')
 
+def dec(src, a, b):
+    """score in tenths (src = 'holder objective') -> storage elec:scr v.<a> (units), v.<b> (tenths)"""
+    return [f"scoreboard players operation #x elec = {src}", "scoreboard players operation #x elec /= #10 elec",
+            f"execute store result storage elec:scr v.{a} int 1 run scoreboard players get #x elec",
+            f"scoreboard players operation #x elec = {src}", "scoreboard players operation #x elec %= #10 elec",
+            f"execute store result storage elec:scr v.{b} int 1 run scoreboard players get #x elec"]
+
+
+PH3 = [dec(f"@s elec.i{k}", "i" + c, "j" + c) for k, c in ((1, "a"), (2, "b"), (3, "c"))]
+
 # ---- board: full display (rating, current, trip cause)
 fn("grid/cof_up",
    "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw",
    "execute if score #up elec matches 0 run " + S_("\n⚠ Pas de tension amont (transfo)", "gold"),
    "execute if score #up elec matches 1 run function elec:grid/cof_amp")
 fn("grid/cof_amp",
-   "scoreboard players operation #x elec = @s elec.amp",
-   "scoreboard players operation #x elec /= #10 elec",
-   "execute store result storage elec:scr v.ax int 1 run scoreboard players get #x elec",
-   "scoreboard players operation #x elec = @s elec.amp",
-   "scoreboard players operation #x elec %= #10 elec",
-   "execute store result storage elec:scr v.ay int 1 run scoreboard players get #x elec",
+   PH3,
    "execute store result storage elec:scr v.p int 1 run scoreboard players get @s elec.pct",
    "function elec:grid/cof_amp2 with storage elec:scr v")
-fn("grid/cof_amp2", '$data modify storage elec:scr st append value {text:"\\nI = $(ax),$(ay) A · $(p) %",color:"aqua"}')
+fn("grid/cof_amp2", '$data modify storage elec:scr st append value {text:"\\nL1 $(ia),$(ja) · L2 $(ib),$(jb) · L3 $(ic),$(jc) A · $(p) %",color:"aqua"}')
 
 # ---- voltage present on each device (tester, multimeter, shock)
 fn("comp/volt",
@@ -233,7 +286,7 @@ fn("comp/volt",
    "execute if entity @s[tag=elec.source] if score @s elec.st matches 1 run return run scoreboard players set #volt elec 63000",
    "execute if entity @s[tag=elec.transfo] run return run function elec:grid/tr_volt with entity @s data",
    "function elec:dev/pwr with entity @s data",
-   "execute if entity @s[tag=elec.cof] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 230",
+   "execute if entity @s[tag=elec.cof] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 400",
    "execute if entity @s[tag=elec.v24] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 24",
    "execute if entity @s[tag=elec.v230] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 230",
    "execute if entity @s[tag=elec.v400] if score @s elec.pwr matches 1 run scoreboard players set #volt elec 400")
@@ -268,7 +321,7 @@ fn("p/shock",
    "effect give @s minecraft:nausea 7 0 true",
    "effect give @s minecraft:darkness 3 0 true",
    "particle minecraft:electric_spark ~ ~1 ~ 0.3 0.6 0.3 0.8 80",
-   "playsound minecraft:block.beacon.deactivate player @a ~ ~ ~ 1 2",
+   snd("choc", 1, 1, cat="player"),
    "playsound minecraft:entity.player.hurt_on_fire player @a ~ ~ ~ 1 0.8",
    "execute if score #volt elec matches 1000.. run " + f'title @s title {tc("⚡ ARC ÉLECTRIQUE HT", "red", bold=True)}',
    "execute if score #volt elec matches ..999 run " + f'title @s title {tc("⚡ ÉLECTRISATION", "red", bold=True)}',
@@ -291,17 +344,19 @@ TOGGLE_HT = lambda what, okmsg, offmsg: [
     "execute if score #st elec matches 0 run scoreboard players set @s elec.st 1",
     "execute if score #st elec matches 0 run scoreboard players set @s elec.cause 0",
     "execute if score #st elec matches 0 run " + bar("@a[tag=elec.actor]", okmsg, "red"),
-    "playsound minecraft:block.iron_door.close block @a ~ ~ ~ 1 0.7",
-    "playsound minecraft:block.beacon.power_select block @a ~ ~ ~ 0.5 1.4"]
+    snd("hta", 1.5),
+    "execute if score @s elec.st matches 1 run " + snd("mise_sous_tension", 1.2)]
 fn("use/transfo",
    "execute if score @s elec.st matches 3 if score @s elec.lock matches 1.. run return run function elec:grid/tr_fuses",
    "execute if score @s elec.st matches 3 run return run " + tell("@a[tag=elec.actor]", tc("✖ Fusibles HTA fondus. ", "red"),
         tc("Consignez le transformateur (cadenas) puis clic droit pour remplacer les fusibles.", "gray")),
    TOGGLE_HT("Interrupteur HTA", "Interrupteur HTA fermé – transformateur en service", "Interrupteur HTA ouvert – BT hors tension"),
    "function elec:grid/tr_vis")
+# transformer hum, only when energised (every 2 s, the sound lasts 2.1 s)
+fn("grid/tr_hum", "$execute if score t$(net) elec.pw matches 1 run " + snd("transfo", 0.8, 1, "@a[distance=..12]"))
 fn("grid/tr_fuses",
    "scoreboard players set @s elec.st 0",
-   "playsound minecraft:block.chain.place block @a ~ ~ ~ 1 1",
+   snd("tournevis"),
    tell("@a[tag=elec.actor]", tc("✔ Fusibles HTA remplacés. ", "green"), tc("Retirez le cadenas puis refermez l'interrupteur.", "gray")),
    "function elec:grid/tr_vis")
 fn("use/source",
@@ -319,15 +374,21 @@ fn("tool/pince_as", "execute as @e[type=minecraft:marker,tag=elec.comp,distance=
 
 # ---- tools
 fn("tool/pince",
+   snd("pince", 0.7),
    "execute if entity @s[tag=elec.cof] run return run function elec:tool/pince_cof",
    "execute if entity @s[tag=elec.transfo] run return run function elec:tool/pince_tr",
    "function elec:dev/pwr with entity @s data",
    "scoreboard players set #w elec 0",
    [f"execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 1 run scoreboard players set #w elec {w}" for t, w in WATT.items()],
-   "execute if entity @s[tag=elec.borne] if score @s elec.st matches 1 if score @s elec.pwr matches 1 run scoreboard players set #w elec 7360",
-   "execute if entity @s[tag=elec.api] if score @s elec.pwr matches 1 run scoreboard players set #w elec 50",
+   f"execute if entity @s[tag=elec.borne] if score @s elec.st matches 1 if score @s elec.pwr matches 1 run scoreboard players set #w elec {VA_BORNE}",
+   f"execute if entity @s[tag=elec.api] if score @s elec.pwr matches 1 run scoreboard players set #w elec {VA_API}",
+   "execute unless score @s elec.ph matches 0..3 run function elec:grid/ph_init",
    "scoreboard players operation #w elec *= #10 elec",
-   "scoreboard players operation #w elec /= #230 elec",
+   # rounded to the nearest 0.1 A
+   "execute if score @s elec.ph matches 0 run scoreboard players add #w elec 346",
+   "execute if score @s elec.ph matches 0 run scoreboard players operation #w elec /= #692 elec",
+   "execute unless score @s elec.ph matches 0 run scoreboard players add #w elec 115",
+   "execute unless score @s elec.ph matches 0 run scoreboard players operation #w elec /= #230 elec",
    "function elec:tool/pince_show")
 fn("tool/pince_show",
    "scoreboard players operation #x elec = #w elec",
@@ -336,48 +397,50 @@ fn("tool/pince_show",
    "scoreboard players operation #x elec = #w elec",
    "scoreboard players operation #x elec %= #10 elec",
    "execute store result storage elec:scr v.ay int 1 run scoreboard players get #x elec",
-   "function elec:tool/pince_msg with storage elec:scr v")
-fn("tool/pince_msg", '$title @a[tag=elec.actor] actionbar [{text:"Pince ampèremétrique : ",color:"yellow"},{text:"I = $(ax),$(ay) A",color:"aqua"}]')
+   "execute store result storage elec:scr v.ph int 1 run scoreboard players get @s elec.ph",
+   "execute if score @s elec.ph matches 0 run function elec:tool/pince_msg3 with storage elec:scr v",
+   "execute unless score @s elec.ph matches 0 run function elec:tool/pince_msg with storage elec:scr v")
+fn("tool/pince_msg", '$title @a[tag=elec.actor] actionbar [{text:"Pince ampèremétrique : ",color:"yellow"},{text:"I = $(ax),$(ay) A",color:"aqua"},{text:" sur la phase L$(ph) (monophasé 230 V)",color:"gray"}]')
+fn("tool/pince_msg3", '$title @a[tag=elec.actor] actionbar [{text:"Pince ampèremétrique : ",color:"yellow"},{text:"I = $(ax),$(ay) A",color:"aqua"},{text:" par phase (triphasé 400 V)",color:"gray"}]')
 fn("tool/pince_cof",
    "execute unless score @s elec.st matches 1 run return run " + bar("@a[tag=elec.actor]", "Pince ampèremétrique : I = 0 A (disjoncteur ouvert)", "yellow"),
    "execute store result storage elec:scr v.c int 1 run scoreboard players get @s elec.cal",
    "execute store result storage elec:scr v.p int 1 run scoreboard players get @s elec.pct",
-   "scoreboard players operation #x elec = @s elec.amp",
-   "scoreboard players operation #x elec /= #10 elec",
-   "execute store result storage elec:scr v.ax int 1 run scoreboard players get #x elec",
-   "scoreboard players operation #x elec = @s elec.amp",
-   "scoreboard players operation #x elec %= #10 elec",
-   "execute store result storage elec:scr v.ay int 1 run scoreboard players get #x elec",
+   PH3,
+   "function elec:grid/neutral",
+   dec("#in elec", "na", "nb"),
    "function elec:tool/pince_cof2 with storage elec:scr v")
-fn("tool/pince_cof2", '$title @a[tag=elec.actor] actionbar [{text:"Pince : ",color:"yellow"},{text:"I = $(ax),$(ay) A",color:"aqua"},{text:" · calibre $(c) A · charge $(p) %",color:"gray"}]')
+fn("tool/pince_cof2", '$title @a[tag=elec.actor] actionbar [{text:"Pince : ",color:"yellow"},{text:"L1 $(ia),$(ja) · L2 $(ib),$(jb) · L3 $(ic),$(jc) · N $(na),$(nb) A",color:"aqua"},{text:" · calibre $(c) A · charge $(p) %",color:"gray"}]')
 fn("tool/pince_tr",
    "function elec:grid/tr_load with entity @s data",
    "scoreboard players operation #x elec = #w elec",
    "scoreboard players operation #x elec /= #1000 elec",
    "execute store result storage elec:scr v.kw int 1 run scoreboard players get #x elec",
+   [[f"scoreboard players operation #x elec = #w{k} elec", "scoreboard players operation #x elec /= #230 elec",
+     f"execute store result storage elec:scr v.i{c} int 1 run scoreboard players get #x elec",
+     f"execute unless score @s elec.st matches 1 run data modify storage elec:scr v.i{c} set value 0"] for k, c in ((1, "a"), (2, "b"), (3, "c"))],
    "execute store result storage elec:scr v.kva int 1 run scoreboard players get @s elec.kva",
    "execute store result storage elec:scr v.p int 1 run scoreboard players get @s elec.pct",
    "execute unless score @s elec.st matches 1 run data modify storage elec:scr v.p set value 0",
    "execute unless score @s elec.st matches 1 run data modify storage elec:scr v.kw set value 0",
    "function elec:tool/pince_tr2 with storage elec:scr v")
-fn("tool/pince_tr2", '$title @a[tag=elec.actor] actionbar [{text:"Pince (côté BT) : ",color:"yellow"},{text:"$(kw) kW",color:"aqua"},{text:" sur $(kva) kVA · charge $(p) %",color:"gray"}]')
+fn("tool/pince_tr2", '$title @a[tag=elec.actor] actionbar [{text:"Pince (côté BT) : ",color:"yellow"},{text:"L1 $(ia) · L2 $(ib) · L3 $(ic) A · $(kw) kVA",color:"aqua"},{text:" sur $(kva) kVA · charge $(p) %",color:"gray"}]')
 
 fn("tool/vat",
    "function elec:comp/volt",
    "execute if score #volt elec matches 60000.. run return run function elec:grid/vat_ht {txt:\"HTB 63 kV\"}",
    "execute if score #volt elec matches 1000.. run return run function elec:grid/vat_ht {txt:\"HTA 20 kV\"}",
    "execute if score #volt elec matches 1.. run title @a[tag=elec.actor] actionbar [" + tc("VAT : ⚠ PRÉSENCE DE TENSION ", "red", bold=True) + ',{score:{name:"#volt",objective:"elec"},color:"red"},' + tc(" V", "red") + "]",
-   "execute if score #volt elec matches 1.. run playsound minecraft:block.note_block.pling block @a ~ ~ ~ 0.7 2",
+   "execute if score #volt elec matches 1.. run " + snd("vat.presence", 0.8),
    "execute if score #volt elec matches 0 run " + bar("@a[tag=elec.actor]", "VAT : ✔ ABSENCE DE TENSION (testez la VAT avant/après sur une source connue)", "green"),
-   "execute if score #volt elec matches 0 run playsound minecraft:block.note_block.bit block @a ~ ~ ~ 0.5 0.7")
+   "execute if score #volt elec matches 0 run " + snd("vat.absence", 0.7))
 fn("grid/vat_ht",
    '$title @a[tag=elec.actor] actionbar [{text:"VAT HT : ⚠ PRÉSENCE DE TENSION $(txt) – DANGER DE MORT",color:"red",bold:true}]',
-   "playsound minecraft:block.note_block.pling block @a ~ ~ ~ 1 2",
-   "playsound minecraft:block.note_block.pling block @a ~ ~ ~ 1 1.5")
+   snd("vat.ht"))
 patch("tool/multi", 'execute if entity @s[tag=elec.pc] run',
       'execute if entity @s[tag=elec.transfo] run ' + bar("@a[tag=elec.actor]", "Multimètre : côté BT 400 V entre phases / 230 V phase-neutre (si en service). Côté HTA : interdit !", "yellow") + "\n"
       'execute if entity @s[tag=elec.source] run ' + bar("@a[tag=elec.actor]", "Multimètre : interdit en HTB ! Utilisez la VAT HT et la perche.", "red") + "\n"
-      'execute if entity @s[tag=elec.borne] run ' + bar("@a[tag=elec.actor]", "Multimètre : 230 V~ si le coffret est fermé · pince pour le courant", "yellow") + "\n"
+      'execute if entity @s[tag=elec.borne] run ' + bar("@a[tag=elec.actor]", "Multimètre : 400 V~ triphasé si le coffret est fermé · pince pour le courant", "yellow") + "\n"
       'execute if entity @s[tag=elec.pc] run')
 fn("tool/cadenas",
    "execute unless entity @s[tag=elec.cof] unless entity @s[tag=elec.transfo] unless entity @s[tag=elec.source] run return run " + bar("@a[tag=elec.actor]", "Le cadenas se pose sur un tableau, un transformateur ou un poste source.", "gray"),
@@ -386,7 +449,7 @@ fn("tool/cadenas",
    "execute if score @s elec.lock matches 1.. unless score @s elec.lock = #pid elec run return run " + tell("@a[tag=elec.actor]", tc("Ce cadenas appartient à un autre intervenant !", "red")),
    "execute if score @s elec.lock matches 1.. run return run function elec:tool/cadenas_off",
    "scoreboard players operation @s elec.lock = #pid elec",
-   "playsound minecraft:block.chain.place block @a ~ ~ ~ 1 1.2",
+   snd("cadenas.pose"),
    tell("@a[tag=elec.actor]", tc("⚠ Appareil condamné (cadenas posé). ", "yellow"), tc("Identifiez le circuit puis vérifiez l'absence de tension avec la VAT.", "gray")),
    "function elec:grid/vis_any")
 patch("tool/cadenas_off", "function elec:cof/vis", "function elec:grid/vis_any")
@@ -410,8 +473,8 @@ patch("place/setup", "execute store result entity @s data.net int 1 run scoreboa
       "execute if entity @s[tag=elec.coffret] run function elec:place/def_coffret\n"
       "execute if entity @s[tag=elec.tgbt] run function elec:place/def_tgbt\n"
       "execute if entity @s[tag=elec.transfo] run function elec:place/link_src")
-patch("place/setup", "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.6 1.6",
-      "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.6 1.6\n"
+patch("place/setup", snd("pose", 0.8),
+      snd("pose", 0.8) + "\n"
       'execute if entity @s[tag=elec.source] run interaction_height_placeholder\n'
       'execute if entity @s[tag=elec.tgbt] run interaction_height_placeholder\n'
       "execute if entity @s[tag=elec.tgbt] as @a[tag=elec.placer] run " + tell("@s", tc("TGBT posé : il alimente le réseau n°", "yellow"), sc("#n"), tc(" (250 A, Icu 36 kA). Tournevis : calibre, Ir, pouvoir de coupure, Vigi.", "gray")) + "\n"
