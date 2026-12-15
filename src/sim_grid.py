@@ -48,7 +48,7 @@ def transfo(kva=400, slt=3, net=1, pos=(0, 64, 0)):
 
 def board(net=1, tr=1, cal=16, crb=2, icu=6000, ddr=30, pos=(17, 64, 0), tgbt=False, ir=100):
     tags = ["elec.cof", "elec.tgbt" if tgbt else "elec.coffret"]
-    d = {"net": net, "tr": tr, "cal": cal, "crb": crb, "icu": icu, "ddr": ddr, "ir": ir, "v": 2}
+    d = {"net": net, "tr": tr, "cal": cal, "crb": crb, "icu": icu, "ddr": ddr, "ir": ir, "v": 3}
     b = mk(tags, d, pos, net=net, tr=tr, cal=cal, crb=crb, icu=icu, ddr=ddr, ir=ir)
     vm.run_function("elec:grid/migrate", b)
     return b
@@ -72,9 +72,12 @@ def tick(loads=None):
         vm.run_function("elec:grid/tr_pub", t)
     for c in ents("elec.cof"):
         vm.run_function("elec:grid/cof_pub", c)
-    for N, w in loads.items():
+    for N, w in loads.items():          # apparent power in VA: int = balanced three-phase, (L1, L2, L3) = per phase
         if vm.gs(f"n{N}", "elec.pw", None) == 1:
-            vm.ss(f"n{N}", "elec.load", w, None)
+            ph = w if isinstance(w, tuple) else (w // 3,) * 3
+            vm.ss(f"n{N}", "elec.load", sum(ph), None)
+            for k, v in enumerate(ph, 1):
+                vm.ss(f"n{N}", f"elec.l{k}", v, None)
     for c in ents("elec.cof"):
         vm.run_function("elec:grid/cof_prot", c)
     for t in ents("elec.transfo"):
@@ -132,20 +135,29 @@ vm.ss("@s", "elec.st", 0, src)
 tick()
 check(vm.gs("n1", "elec.pw", None) == 0, "MV feeder open -> board without voltage")
 vm.ss("@s", "elec.st", 1, src)
-print("16 A board overload (2 kW heater + 7.4 kW charger)")
+print("16 A 4P board: 4.6 kVA spread over the three phases, then all on L1 (two 2 kW heaters + lights)")
+run(400, {1: (1540, 1530, 1530)})
+check(S(cof, "st") == 1, f"balanced: {S(cof, 'i1') / 10} A per phase, no trip")
 n = 0
-while S(cof, "st") == 1 and n < 400:
-    tick({1: 9360}); n += 1
-check(S(cof, "st") == 2 and S(cof, "cause") == 2, f"thermal trip after {n} ticks ({n / 20:.1f} s), I = {S(cof, 'amp') / 10} A")
-print("Overcurrent above the magnetic threshold (C curve: 10 In)")
+while S(cof, "st") == 1 and n < 1200:
+    tick({1: (4600, 0, 0)}); n += 1
+check(S(cof, "st") == 2 and S(cof, "cause") == 2, f"unbalanced: thermal trip after {n} ticks ({n / 20:.1f} s), I L1 = {S(cof, 'amp') / 10} A")
+vm.run_function("elec:grid/neutral", cof)
+check(vm.gs("#in", "elec", None) == S(cof, "i1"), f"neutral current = L1 current ({vm.gs('#in', 'elec', None) / 10} A) when only L1 is loaded")
+for (i1, i2, i3), want in (((200, 100, 0), 173), ((150, 150, 150), 0), ((6300, 0, 3150), 5455)):
+    for k, v in zip((1, 2, 3), (i1, i2, i3)):
+        vm.ss("@s", f"elec.i{k}", v, cof)
+    vm.run_function("elec:grid/neutral", cof)
+    check(vm.gs("#in", "elec", None) == want, f"I1 {i1 / 10} A, I2 {i2 / 10} A, I3 {i3 / 10} A -> IN = {vm.gs('#in', 'elec', None) / 10} A (expected {want / 10})")
+print("Overcurrent above the magnetic threshold (C curve: 10 In = 160 A per phase)")
 vm.ss("@s", "elec.st", 1, cof); vm.ss("@s", "elec.heat", 0, cof)
-tick({1: 40000})
+tick({1: 120000})
 check(S(cof, "st") == 2 and S(cof, "cause") == 3, f"instant magnetic trip (Im = {S(cof, 'im')} A)")
 print("Normal load 1.5 kW on 16 A")
 vm.ss("@s", "elec.st", 1, cof)
 run(400, {1: 1500})
 check(S(cof, "st") == 1, f"no trip ({S(cof, 'pct')} %)")
-print("25 kVA transformer overload (4 boards of 40 A loaded at 7.4 kW)")
+print("25 kVA transformer overload (4 boards of 40 A loaded at 7.4 kVA)")
 reset()
 src = source(); tr = transfo(kva=25)
 cofs = [board(net=i, cal=40, pos=(5 + i, 64, 0)) for i in range(1, 5)]
@@ -156,15 +168,15 @@ check(S(tr, "st") == 2 and S(tr, "cause") == 2, f"main LV trip after {n / 20:.0f
 tick({i: 7360 for i in range(1, 5)})
 check(all(vm.gs(f"n{i}", "elec.pw", None) == 0 for i in range(1, 5)), "every downstream board de-energised")
 
-print("Curves: motor inrush (9 kW for 1 s) on a 10 A breaker")
+print("Curves: direct-on-line start of a motor (inrush 39 A then 52 A per phase) on a 10 A breaker")
 for c, letter in ((1, "B"), (2, "C")):
     reset(); source(); transfo(kva=100)
     b = board(cal=10, crb=c)
-    tick({1: 9000})
+    tick({1: 27000})
     check(S(b, "st") == 1, f"curve {letter}: Im = {S(b, 'im')} A > 39 A, no magnetic trip")
 reset(); source(); transfo(kva=100)
 b = board(cal=10, crb=1)
-tick({1: 12000})
+tick({1: 36000})
 check(S(b, "st") == 2 and S(b, "cause") == 3, f"curve B: 52 A >= Im = {S(b, 'im')} A, magnetic trip (C would hold: Im 100 A)")
 
 # ------------------------------------------------------------------ short-circuit current and breaking capacity
@@ -303,11 +315,11 @@ print("TGBT 250 A, Ir = 0.8 In (200 A), three-phase load")
 reset(); source(); transfo(kva=400, slt=2)
 g = board(cal=250, icu=36000, ddr=0, ir=80, tgbt=True, pos=(4, 64, 0))
 run(400, {1: 135000})
-check(S(g, "st") == 1, f"135 kW = {S(g, 'amp') / 10} A ({S(g, 'pct')} % of Ir): no trip")
+check(S(g, "st") == 1, f"135 kVA = {S(g, 'amp') / 10} A ({S(g, 'pct')} % of Ir): no trip")
 n = 0
 while S(g, "st") == 1 and n < 2000:
     run(1, {1: 160000}); n += 1
-check(S(g, "st") == 2 and S(g, "cause") == 2, f"160 kW ({S(g, 'pct')} % of Ir): thermal trip after {n / 20:.1f} s")
+check(S(g, "st") == 2 and S(g, "cause") == 2, f"160 kVA ({S(g, 'pct')} % of Ir): thermal trip after {n / 20:.1f} s")
 reset(); source(); tr = transfo(kva=2500)
 g = board(cal=630, icu=36000, ddr=0, tgbt=True, pos=(1, 64, 0))
 vm.ss("@s", "elec.flt", 1, g)
@@ -347,4 +359,176 @@ vm.ss("@s", "elec.st", 1, lev); vm.run_function("elec:cof/vis", lev)
 vm.ss("@s", "elec.st", 2, lev); vm.ss("@s", "elec.cause", 1, lev); vm.run_function("elec:cof/vis", lev)
 check(anims == [1, 0, 1], "RCD trip: the breaker toggle stays up (only the RCD toggle drops)")
 vm.run_function = _rf
+
+# ------------------------------------------------------------------ motor starters
+for c in (3, 5, 12, 13, 20, 84, 200):
+    vm.ss(f"#{c}", "elec", c, None)
+vm.ss("#m4", "elec", 1, None)
+vm.ss("#m40", "elec", 1, None)
+vm.ss("#m10", "elec", 1, None)
+
+
+def starter(kind, irm=33, prt=1, ys=3, rp=5, hz=50, rv=3, net=1, ch=0):
+    return mk(["elec.drv", f"elec.{kind}", "elec.v400"], {"net": net, "ch": ch, "c1": ch + 1}, (20, 64, 0),
+              net=net, ch=ch, sig=0, tmr=0, ltm=0, irm=irm, prt=prt, ys=ys, rp=rp, hz=hz, rv=rv, rst=50 // rv, spd=0, spx=0,
+              amp=0, amn=0, pct=0, dep=0, fbm=0, fbd=0, last=-1, pwr=0)
+
+
+def motor(kind="moteur", net=1, ch=0, lk=0):
+    return mk(["elec.out", "elec.v400", f"elec.{kind}"], {"net": net, "ch": ch, "c1": ch + 1}, (22, 64, 0),
+              net=net, ch=ch, sig=0, lk=lk, dtk=0, dsig=0, dfn=0, spd=0, dep=0)
+
+
+def drive(d, cmd, n=1):
+    """n ticks of the starter d with the PLC output n1q<ch> at cmd; returns the motor current (0.1 A) of each tick."""
+    out = []
+    for _ in range(n):
+        vm.ss(f"n{d.nbt['data']['net']}", "elec.pw", 1, None)
+        vm.ss(f"n{d.nbt['data']['net']}q{d.nbt['data']['ch']}", "elec.out", cmd, None)
+        vm.ss(f"n{d.nbt['data']['net']}", "elec.fa", 0, None)
+        vm.run_function("elec:drv/tick", d)
+        out.append(S(d, "amp"))
+        if S(d, "st") != 1:
+            break
+    return out
+
+
+print("Motor starters: starting current and protection of a 1.5 kW motor (In = 3.3 A)")
+reset(); d = starter("dmot"); m = motor()
+a = drive(d, 1, 60)
+check(max(a) == 198 and a[-1] == 33 and S(m, "dsig") == 1 and S(m, "spd") == 100,
+      f"direct start: {max(a) / 10} A (6 × In) for {sum(x > 33 for x in a)} ticks, then {a[-1] / 10} A, motor at full speed")
+check(S(d, "st") == 1, f"motor circuit breaker set to Ir = In: no trip (heat {S(d, 'heat')})")
+check(S(m, "dfn") == 100, "network side: 100 % of the rated VA once started")
+drive(d, 0)
+check(S(d, "sig") == 0 and S(m, "dsig") == 0 and S(m, "spd") == 0, "output Q at 0: contactor open, motor stopped")
+reset(); d = starter("dmot", irm=10); m = motor()
+a = drive(d, 1, 10)
+check(S(d, "st") == 2 and S(d, "cause") == 3, f"Ir = 1 A: {a[-1] / 10} A ≥ 13 × Ir at start-up → magnetic trip on the first tick")
+reset(); d = starter("dmot", irm=19); m = motor()
+a = drive(d, 1, 2000)
+check(S(d, "st") == 2 and S(d, "cause") == 1, f"Ir = 1.9 A (conveyor setting) on a 3.3 A motor: thermal trip after {len(a) / 20:.0f} s")
+reset(); d = starter("dmot"); m = motor()
+drive(d, 1, 60)
+vm.ss("@s", "elec.lk", 1, m)
+a = drive(d, 1, 400)
+check(S(d, "st") == 2 and S(d, "cause") == 2 and len(a) / 20 < 15,
+      f"locked rotor (6 × In): the thermal relay trips after {len(a) / 20:.1f} s, before the winding burns (15 s)")
+reset(); d = starter("dmot", irm=100); m = motor()
+drive(d, 1, 60)
+vm.ss("@s", "elec.lk", 1, m)
+a = drive(d, 1, 400)
+check(S(d, "st") == 1 and S(d, "pct") < 200, f"Ir = 10 A on a 3.3 A motor: locked rotor at {S(d, 'pct')} % of Ir, still running after 20 s → the motor burns")
+vm.ss("@s", "elec.sig", 1, m); vm.ss("@s", "elec.st", 1, m); vm.ss("@s", "elec.mth", 0, m)
+n = 0
+while S(m, "st") != 3 and n < 1000:
+    vm.run_function("elec:dev/mot_heat", m); n += 1
+check(S(m, "st") == 3 and S(m, "sig") == 0, f"jammed and energised: the winding burns after {n / 20:.0f} s")
+vm.ss("@s", "elec.dfn", 600, m); vm.ss("@s", "elec.dtk", 2, m)
+vm.ss("#w", "elec", 0, None); vm.run_function("elec:drv/va", m)
+check(vm.gs("#w", "elec", None) == 13890, f"power drawn by a driven motor follows its starter: 600 % → {vm.gs('#w', 'elec', None)} VA")
+reset(); d = starter("dmot", prt=2); m = motor()
+vm.ss("@s", "elec.st", 1, d)
+vm.ss("@s", "elec.irm", 10, d)
+drive(d, 1, 5)
+check(S(d, "st") == 1, "contactor + thermal relay: no magnetic release, even with a very low Ir")
+
+print("Star-delta starter (3 s in star)")
+reset(); d = starter("etoile", ys=3); m = motor()
+a = drive(d, 1, 120)
+star, peak = a[5], max(a[61:70])
+check(star == 66 and peak == 99 and a[-1] == 33,
+      f"star {star / 10} A (2 × In), delta peak {peak / 10} A (3 × In), then {a[-1] / 10} A; direct start would be 19.8 A")
+check(S(d, "st") == 1 and S(m, "spd") == 100, "no trip, full speed in delta")
+
+print("Soft starter (5 s ramp)")
+reset(); d = starter("progressif", rp=5); m = motor()
+a = drive(d, 1, 50)
+check(max(a) == 99 and 40 <= S(m, "spd") <= 55, f"current limited to {max(a) / 10} A (3 × In), speed {S(m, 'spd')} % halfway")
+a = drive(d, 1, 80)
+check(a[-1] == 33 and S(m, "spd") == 100, f"bypass contactor closed at the end of the ramp: {a[-1] / 10} A, full speed")
+reset(); d = starter("progressif", rp=2); m = motor(lk=1)
+a = drive(d, 1, 100)
+check(S(d, "st") == 2 and S(d, "cause") == 5, f"locked rotor: start too long, soft starter fault after {len(a) / 20:.1f} s")
+
+print("Variable speed drive")
+reset(); d = starter("variateur", hz=50, rv=3); m = motor()
+drive(d, 1, 30)
+mid = S(m, "spd"); fn_mid = S(m, "dfn"); a_mid = S(d, "amp")
+drive(d, 1, 60)
+check(20 <= mid <= 60 and a_mid == 39, f"acceleration ramp: speed {mid} % after 1.5 s, motor current {a_mid / 10} A (1.2 × In), no inrush")
+check(S(m, "spd") == 100 and S(m, "dfn") == 84, f"50 Hz: full speed, network side {S(m, 'dfn')} % of the motor VA (cos φ 0.95)")
+reset(); d = starter("variateur", hz=30, rv=1); m = motor()
+drive(d, 1, 40)
+check(S(m, "spd") == 60 and S(m, "dfn") < 84, f"30 Hz: speed {S(m, 'spd')} %, network side {S(m, 'dfn')} %")
+drive(d, 0, 5)
+check(0 < S(m, "spd") < 60, f"run command removed: deceleration ramp ({S(m, 'spd')} % after 0.25 s)")
+drive(d, 0, 30)
+check(S(m, "spd") == 0 and S(m, "dsig") == 0, "then stopped")
+reset(); d = starter("variateur"); m = motor(lk=1)
+a = drive(d, 1, 100)
+check(S(d, "st") == 2 and S(d, "cause") == 4 and max(a) <= 50, f"locked rotor: current limited to {max(a) / 10} A, OLF fault after {len(a) / 20:.0f} s")
+
+# ------------------------------------------------------------------ distribution cabinet
+print("Distribution cabinet: one breaker per feeder (selectivity)")
+FDEF = ((10, 2, 0), (16, 2, 1), (16, 3, 2), (20, 2, 3))
+
+
+def cabinet(net=1, cal=63):
+    tags = ["elec.cof", "elec.armoire"]
+    data = {"net": net, "tr": 1, "cal": cal, "crb": 2, "icu": 10000, "ddr": 30, "ir": 100, "v": 3}
+    b = mk(tags, data, (18, 64, 0), net=net, tr=1, cal=cal, crb=2, icu=10000, ddr=30, ir=100)
+    for k, (c, v, u) in enumerate(FDEF, 1):
+        for o, x in (("fc", c), ("fv", v), ("fu", u), ("fs", 1), ("fh", 0), ("fi", 0), ("fp", 0), ("fq", 0), ("fx", -1)):
+            vm.ss("@s", f"elec.{o}{k}", x, b)
+    vm.run_function("elec:grid/migrate", b)
+    return b
+
+
+def ftick(b, feeders, n=1):
+    """n ticks; feeders = {d: VA balanced}; the network load is the sum of the feeders."""
+    for _ in range(n):
+        vm.run_function("elec:bus/reset", None)
+        for s_ in ents("elec.source"):
+            vm.run_function("elec:grid/src_pub", s_, s_.nbt["data"])
+        for t_ in ents("elec.transfo"):
+            vm.run_function("elec:grid/tr_pub", t_)
+        vm.run_function("elec:grid/cof_pub", b)
+        tot = 0
+        for k, w in feeders.items():
+            if vm.gs(f"n1f{k}", "elec.pw", None) == 1:
+                for ph in (1, 2, 3):
+                    vm.ss(f"n1f{k}", f"elec.l{ph}", w // 3, None)
+                tot += w
+        vm.ss("n1", "elec.load", tot, None)
+        for ph in (1, 2, 3):
+            vm.ss("n1", f"elec.l{ph}", tot // 3, None)
+        vm.run_function("elec:grid/cof_prot", b)
+        vm.run_function("elec:arm/prot", b)
+
+
+reset(); source(); transfo(kva=100)
+b = cabinet()
+ftick(b, {1: 2000, 2: 3000, 3: 4000, 4: 6000}, 200)
+check(S(b, "st") == 1 and all(S(b, f"fs{k}") == 1 for k in range(1, 5)) and all(vm.gs(f"n1f{k}", "elec.pw", None) == 1 for k in range(1, 5)),
+      f"normal loads: Q0 and D1..D4 closed, D4 at {S(b, 'fp4')} % of 20 A")
+n = 0
+while S(b, "fs2") == 1 and n < 2000:
+    ftick(b, {1: 2000, 2: 16000, 3: 4000, 4: 6000}); n += 1
+check(S(b, "fs2") == 2 and S(b, "fq2") == 2 and S(b, "st") == 1 and S(b, "fs1") == 1 and S(b, "fs3") == 1 and S(b, "fs4") == 1,
+      f"16 kVA on the 16 A socket feeder: D2 alone trips (thermal, {n / 20:.1f} s), Q0 and the other feeders stay closed")
+ftick(b, {1: 2000, 2: 16000, 3: 4000, 4: 6000})
+check(vm.gs("n1f2", "elec.pw", None) == 0 and vm.gs("n1f1", "elec.pw", None) == 1, "feeder D2 de-energised, D1 still powered")
+reset(); source(); transfo(kva=100)
+b = cabinet()
+ftick(b, {1: 0, 2: 0, 3: 60000, 4: 0})
+check(S(b, "fs3") == 1, "curve D 16 A: an 87 A starting peak (Im = 320 A) does not trip D3")
+vm.ss("@s", "elec.fv3", 1, b)
+ftick(b, {1: 0, 2: 0, 3: 60000, 4: 0})
+check(S(b, "fs3") == 2 and S(b, "fq3") == 3 and S(b, "st") == 1, "same peak on curve B (Im = 80 A): magnetic trip of D3 only")
+reset(); source(); transfo(kva=100)
+b = cabinet()
+vm.ss("@s", "elec.st", 0, b)
+ftick(b, {1: 2000})
+check(all(vm.gs(f"n1f{k}", "elec.pw", None) == 0 for k in range(1, 5)), "Q0 open: every feeder de-energised")
 print("failures:", fails)

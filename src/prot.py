@@ -20,7 +20,7 @@ PROT_OBJ = ["elec.crb", "elec.icu", "elec.ics", "elec.ddr", "elec.slt", "elec.zt
 F["data/elec/function/grid/init.mcfunction"] = F["data/elec/function/grid/init.mcfunction"].replace(
     "execute as @e[type=minecraft:marker,tag=elec.coffret] run function elec:grid/migrate\n", "\n".join(
         [f"scoreboard objectives add {o} dummy" for o in PROT_OBJ] +
-        ["scoreboard players set #5 elec 5", "scoreboard players set #692 elec 692", "scoreboard players set #neg elec -1",
+        ["scoreboard players set #5 elec 5", "scoreboard players set #2 elec 2", "scoreboard players set #692 elec 692", "scoreboard players set #neg elec -1",
          "scoreboard players set #k230 elec 230000000", "scoreboard players set #k184 elec 184000000",
          "scoreboard players set #k159 elec 159000000", "scoreboard players set #zf elec 18000",
          "scoreboard players set t0 elec.slt 3", f"scoreboard players set t0 elec.ztr {Z_PUBLIC}"] +
@@ -55,9 +55,11 @@ fn("grid/migrate",
    "execute unless score @s elec.amp matches 0.. run scoreboard players set @s elec.amp 0",
    "execute unless score @s elec.pct matches 0.. run scoreboard players set @s elec.pct 0",
    "execute unless score @s elec.heat matches 0.. run scoreboard players set @s elec.heat 0",
-   # boards placed with 1.0.x: rebuild the moving parts for the new layout of the modules
-   "execute if entity @s[tag=elec.coffret] unless data entity @s data.v run function elec:cof/rebuild",
-   "data modify entity @s data.v set value 2",
+   [f"execute unless score @s elec.i{k} matches 0.. run scoreboard players set @s elec.i{k} 0" for k in (1, 2, 3)],
+   # boards placed with an older version: rebuild the moving parts for the new layout of the modules
+   # (v2: 1.1 module layout, v3: 1.2 four-pole modules with lever item displays)
+   "execute if entity @s[tag=elec.coffret] unless data entity @s data{v:3} run function elec:cof/rebuild",
+   "data modify entity @s data.v set value 3",
    "function elec:cof/marks",
    "function elec:cof/calc")
 fn("cof/rebuild",
@@ -179,11 +181,12 @@ fn("grid/cof_prot",
    "execute unless score @s elec.irx matches 1.. run function elec:cof/calc",
    "function elec:grid/cof_load with entity @s data",
    "execute if score #up elec matches 0 run return run function elec:grid/cool",
-   # load current (0.1 A): single phase 230 V for the modular board, balanced three phase 400 V for the TGBT
-   "scoreboard players operation #ia elec = #w elec",
-   "scoreboard players operation #ia elec *= #10 elec",
-   "execute unless entity @s[tag=elec.tgbt] run scoreboard players operation #ia elec /= #230 elec",
-   "execute if entity @s[tag=elec.tgbt] run scoreboard players operation #ia elec /= #692 elec",
+   # line currents (0.1 A) of the three phases = S of the phase / 230 V; the breaker sees the most loaded one
+   [[f"scoreboard players operation @s elec.i{k} = #w{k} elec", f"scoreboard players operation @s elec.i{k} *= #10 elec",
+     f"scoreboard players operation @s elec.i{k} /= #230 elec"] for k in (1, 2, 3)],
+   "scoreboard players operation #ia elec = @s elec.i1",
+   "scoreboard players operation #ia elec > @s elec.i2",
+   "scoreboard players operation #ia elec > @s elec.i3",
    # + fault current found by the last insulation scan
    "scoreboard players operation #x elec = @s elec.ifl",
    "scoreboard players operation #x elec *= #10 elec",
@@ -201,13 +204,36 @@ fn("grid/cof_prot",
    "execute if score #pct elec matches 114.. run scoreboard players remove @s elec.heat 100",
    "execute if score #pct elec matches ..113 run function elec:grid/cool",
    "execute if score @s elec.heat matches 12000.. run return run function elec:grid/cof_trip_th",
+   # upstream transformer: loads of the network + insulation fault current (counted on L1)
    "scoreboard players operation #x elec = @s elec.ifl",
    "scoreboard players operation #x elec *= #230 elec",
    "scoreboard players operation #w elec += #x elec",
+   "scoreboard players operation #w1 elec += #x elec",
    "execute if score @s elec.tr matches 1.. run function elec:grid/tr_addload with entity @s data")
 fn("grid/cof_load",
    "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw",
-   "$scoreboard players operation #w elec = n$(net) elec.load")
+   "$scoreboard players operation #w elec = n$(net) elec.load",
+   "$scoreboard players operation #w1 elec = n$(net) elec.l1",
+   "$scoreboard players operation #w2 elec = n$(net) elec.l2",
+   "$scoreboard players operation #w3 elec = n$(net) elec.l3")
+# neutral current of a board (0.1 A), unbalanced phases (same power factor): IN² = I1² + I2² + I3² - I1·I2 - I2·I3 - I3·I1
+fn("grid/neutral",
+   "scoreboard players set #nq elec 0",
+   [[f"scoreboard players operation #nt elec = @s elec.i{a}", f"scoreboard players operation #nt elec *= @s elec.i{b}",
+     f"scoreboard players operation #nq elec {'+=' if a == b else '-='} #nt elec"] for a, b in ((1, 1), (2, 2), (3, 3), (1, 2), (2, 3), (3, 1))],
+   "scoreboard players operation #sq elec = #nq elec",
+   "function elec:math/isqrt",
+   "scoreboard players operation #in elec = #sr elec")
+# integer square root of #sq (Newton, starting just above the root)
+fn("math/isqrt",
+   "scoreboard players set #sr elec 0",
+   "execute if score #sq elec matches ..0 run return 0",
+   [f"execute if score #sq elec matches {4 ** k}..{min(4 ** (k + 1) - 1, 2 ** 31 - 1)} run scoreboard players set #sr elec {2 ** (k + 1)}" for k in range(16)],
+   ["scoreboard players operation #sx elec = #sq elec", "scoreboard players operation #sx elec /= #sr elec",
+    "scoreboard players operation #sr elec += #sx elec", "scoreboard players operation #sr elec /= #2 elec"] * 5,
+   "scoreboard players operation #sx elec = #sr elec",
+   "scoreboard players operation #sx elec *= #sr elec",
+   "execute if score #sx elec > #sq elec run scoreboard players remove #sr elec 1")
 fn("cof/clear",
    "scoreboard players set @s elec.heat 0",
    "scoreboard players set @s elec.ifl 0",
@@ -274,7 +300,8 @@ fn("grid/cof_trip_ddr",
        tc(" a déclenché (Id = ", "yellow"), sc("@s", "elec.ib"), tc(" A, sous le seuil magnétique Im = ", "yellow"), sc("@s", "elec.im"),
        tc(" A).", "yellow")),
    "function elec:cof/clear",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.7",
+   "execute if entity @s[tag=elec.coffret] run " + snd("disj.trip"),
+   "execute if entity @s[tag=elec.tgbt] run " + snd("tgbt.trip", 1.2),
    "particle minecraft:electric_spark ~ ~ ~ 0.2 0.2 0.2 0.4 20",
    "function elec:cof/vis")
 fn("grid/cof_trip_th",
@@ -284,7 +311,8 @@ fn("grid/cof_trip_th",
    "scoreboard players operation @s elec.ib = @s elec.idf",
    "function elec:cof/clear",
    "function elec:cof/vis",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.8",
+   "execute if entity @s[tag=elec.coffret] run " + snd("disj.trip"),
+   "execute if entity @s[tag=elec.tgbt] run " + snd("tgbt.trip", 1.2),
    "execute if score @s elec.cause matches 2 run " + tell(
        "@a[distance=..24]", tc("⚡ Surcharge : ", "gold"), tc("le disjoncteur du réseau n°", "yellow"), NET,
        tc(" a déclenché (relais thermique). Réduisez la charge ou augmentez le calibre.", "yellow")),
@@ -308,8 +336,7 @@ fn("cof/trip",
    "scoreboard players set @s elec.cause 1",
    "function elec:cof/clear",
    "function elec:cof/vis",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.7",
-   "playsound minecraft:block.redstone_torch.burnout block @a ~ ~ ~ 1 1",
+   snd("disj.trip"),
    tell("@a[distance=..24]", tc("⚡ Le différentiel 30 mA a déclenché ", "gold"),
         tc("(courant de fuite à la terre à travers le corps). Clic droit sur le tableau pour réarmer.", "gray")))
 
@@ -402,7 +429,7 @@ fn("flt/acc_it1",
 fn("flt/fx",
    "particle minecraft:electric_spark ~ ~ ~ 0.3 0.3 0.3 0.8 40",
    "particle minecraft:large_smoke ~ ~0.2 ~ 0.1 0.1 0.1 0.01 6",
-   "playsound minecraft:block.redstone_torch.burnout block @a ~ ~ ~ 1 0.8")
+   snd("etincelle"))
 fn("flt/board",
    "execute unless score @s elec.st matches 1 run return 0",
    "function elec:grid/cof_load with entity @s data",
@@ -441,7 +468,7 @@ fn("p/shock_ind",
    "effect give @s minecraft:slowness 3 2 true",
    "effect give @s minecraft:nausea 5 0 true",
    "particle minecraft:electric_spark ~ ~1 ~ 0.3 0.6 0.3 0.8 60",
-   "playsound minecraft:block.beacon.deactivate player @a ~ ~ ~ 1 2",
+   snd("choc", 1, 1, cat="player"),
    f'title @s title {tc("⚡ CONTACT INDIRECT", "red", bold=True)}',
    f'title @s subtitle {tc("La masse de l’appareil est sous tension", "gold")}',
    tell("@s", tc("⚡ Contact indirect ! ", "red", bold=True),
@@ -466,21 +493,32 @@ fn("cof/vis",
    "execute if entity @s[tag=elec.coffret] unless score @s elec.hpos2 = #hs2 elec run function elec:cof/handle2",
    "function elec:cof/stat with entity @s data")
 HSEL = "as @e[type=minecraft:block_display,tag=elec.{tag},distance=..2] if score @s elec.uid = #uid elec run data merge entity @s"
+ISEL = "as @e[type=minecraft:item_display,tag=elec.{tag},distance=..2] if score @s elec.uid = #uid elec run data merge entity @s"
 A_C, A_T = ANIM["coffret"], ANIM["tgbt"]
-H_SIZE = {"coffret": (0.10, 0.045, 0.035), "tgbt": (0.07, 0.1, 0.05)}
+H_SIZE = {"tgbt": (0.07, 0.1, 0.05)}
+
+
+def lever(tag, x, state):
+    """Modular board: the four levers of a 4P device tilt and slide together, the model shows the band of the state."""
+    y, z = A_C[state]
+    t = tf((x, y, z), (1, 1, 1), quat_axis((1, 0, 0), A_C["tilt_" + state]))
+    return (f'{ISEL.format(tag=tag)} {{start_interpolation:0,transformation:{t},'
+            f'item:{{id:"minecraft:item_frame",count:1,components:{{"minecraft:item_model":"elec:manette4_{state}"}}}}}}')
+
+
+# The lever is animated only when its position changes: sending start_interpolation again with the same
+# transformation makes the client replay its last animation (the lever drops and comes back up).
 fn("cof/handle",
    "scoreboard players operation @s elec.hpos = #hs elec",
-   f"execute if entity @s[tag=elec.coffret] if score #hs elec matches 1 {HSEL.format(tag='handle')} {{start_interpolation:0,transformation:{block_tf(A_C['on'], H_SIZE['coffret'])}}}",
-   f"execute if entity @s[tag=elec.coffret] if score #hs elec matches 0 {HSEL.format(tag='handle')} {{start_interpolation:0,transformation:{block_tf(A_C['off'], H_SIZE['coffret'])}}}",
-   f"execute if entity @s[tag=elec.coffret] if score #hs elec matches 1 {HSEL.format(tag='ind')} {{block_state:{{id:\"minecraft:red_concrete\"}}}}",
-   f"execute if entity @s[tag=elec.coffret] if score #hs elec matches 0 {HSEL.format(tag='ind')} {{block_state:{{id:\"minecraft:lime_concrete\"}}}}",
+   f"execute if entity @s[tag=elec.coffret] if score #hs elec matches 1 {lever('handle', COF_X[0], 'on')}",
+   f"execute if entity @s[tag=elec.coffret] if score #hs elec matches 0 {lever('handle', COF_X[0], 'off')}",
    [f"execute if entity @s[tag=elec.tgbt] if score #hs elec matches {v} {HSEL.format(tag='handle')} {{start_interpolation:0,transformation:{block_tf(A_T[k], H_SIZE['tgbt'])}}}"
     for v, k in ((1, "on"), (2, "trip"), (0, "off"))])
-A_C2 = {k: (0.0, v[1], v[2]) for k, v in A_C.items()}
 fn("cof/handle2",
    "scoreboard players operation @s elec.hpos2 = #hs2 elec",
-   f"execute if score #hs2 elec matches 1 {HSEL.format(tag='handle2')} {{start_interpolation:0,transformation:{block_tf(A_C2['on'], H_SIZE['coffret'])}}}",
-   f"execute if score #hs2 elec matches 0 {HSEL.format(tag='handle2')} {{start_interpolation:0,transformation:{block_tf(A_C2['off'], H_SIZE['coffret'])}}}")
+   f'execute if score @s elec.ddr matches 0 {ISEL.format(tag="handle2")} {{item:{{id:"minecraft:item_frame",count:1,components:{{"minecraft:item_model":"elec:vide"}}}}}}',
+   f"execute if score @s elec.ddr matches 1.. if score #hs2 elec matches 1 {lever('handle2', COF_X[1], 'on')}",
+   f"execute if score @s elec.ddr matches 1.. if score #hs2 elec matches 0 {lever('handle2', COF_X[1], 'off')}")
 
 # markings on the modules (rating, curve, breaking capacity, RCD) and model with / without RCD; after a setting change
 TSEL = "as @e[type=minecraft:text_display,tag=elec.{tag},distance=..2] if score @s elec.uid = #uid elec run data modify entity @s text set value"
@@ -504,8 +542,8 @@ fn("cof/marks",
    f'execute if entity @s[tag=elec.coffret] if score @s elec.ddr matches 0 {BODY} "elec:coffret_sd"',
    f'execute if entity @s[tag=elec.tgbt] if score @s elec.ddr matches 1.. {BODY} "elec:tgbt_vigi"',
    f'execute if entity @s[tag=elec.tgbt] if score @s elec.ddr matches 0 {BODY} "elec:tgbt"',
-   f'execute if score @s elec.ddr matches 0 {HSEL.format(tag="handle2")} {{block_state:{{id:"minecraft:air"}}}}',
-   f'execute if score @s elec.ddr matches 1.. {HSEL.format(tag="handle2")} {{block_state:{{id:"minecraft:gray_concrete"}}}}',
+   # RCD levers shown or hidden at the next refresh of the displays
+   "execute if entity @s[tag=elec.coffret] run scoreboard players set @s elec.hpos2 -1",
    f'execute if score @s elec.ddr matches 0 {TSEL.format(tag="mark2")} {{text:""}}')
 fn("cof/marks_mod",
    '$execute ' + TSEL.format(tag="mark") + ' [{text:"$(c)$(cal)",color:"black",bold:true},{text:"\\n$(icu)",color:"#303030",bold:false}]',
@@ -581,19 +619,21 @@ fn("use/coffret",
    "execute if score #st elec matches 1 run " + bar(ACTOR, "Disjoncteur ouvert (O) – aval hors tension", "green"),
    "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run " + tell(
        ACTOR, tc("⚠ COFFRET CONSIGNÉ ", "red", bold=True), tc("– le cadenas interdit la fermeture du disjoncteur.", "red")),
-   "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run return run playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.5 0.6",
+   "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run return run " + snd("verrou", 0.8),
    "execute if score #st elec matches 0 run scoreboard players set @s elec.st 1",
    "execute if score #st elec matches 0 run scoreboard players set @s elec.cause 0",
    "execute if score #st elec matches 0 run " + bar(ACTOR, "Disjoncteur fermé (I) – aval sous tension (si le transfo est en service)", "red"),
-   "execute if entity @s[tag=elec.coffret] run playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.8 1.3",
-   "execute if entity @s[tag=elec.tgbt] run playsound minecraft:block.iron_door.close block @a ~ ~ ~ 1 0.8",
+   "execute if entity @s[tag=elec.coffret] if score @s elec.st matches 1 run " + snd("disj.on"),
+   "execute if entity @s[tag=elec.coffret] if score @s elec.st matches 0 run " + snd("disj.off"),
+   "execute if entity @s[tag=elec.tgbt] if score @s elec.st matches 1 run " + snd("tgbt.on", 1.2),
+   "execute if entity @s[tag=elec.tgbt] if score @s elec.st matches 0 run " + snd("tgbt.off", 1.2),
    "function elec:cof/vis")
 fn("grid/cof_hs",
    "execute unless score @s elec.lock matches 1.. run return run " + tell(
        ACTOR, tc("✖ Disjoncteur hors service. ", "red"), tc("Consignez le tableau (cadenas) puis clic droit pour remplacer le disjoncteur.", "gray")),
    "scoreboard players set @s elec.st 0",
    "scoreboard players set @s elec.cause 0",
-   "playsound minecraft:block.chain.place block @a ~ ~ ~ 1 1",
+   snd("pose"),
    tell(ACTOR, tc("✔ Disjoncteur remplacé. ", "green"),
         tc("Avant de remettre sous tension, choisissez un pouvoir de coupure supérieur à l'Icc affiché (tournevis).", "gray")),
    "function elec:cof/vis")
@@ -602,7 +642,7 @@ fn("grid/cof_test",
    "scoreboard players set @s elec.st 2",
    "scoreboard players set @s elec.cause 4",
    "execute if score @s elec.ddr matches 0 run scoreboard players set @s elec.cause 10",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.9",
+   snd("ddr.test"),
    "execute if score @s elec.cause matches 4 run " + tell(ACTOR, tc("✔ Test du différentiel : déclenchement correct. ", "green"), tc("Clic droit pour réarmer.", "gray")),
    "execute if score @s elec.cause matches 10 run " + tell(ACTOR, tc("✔ Bouton test : le déclencheur a ouvert le disjoncteur. ", "green"), tc("Clic droit pour réarmer.", "gray")),
    "function elec:cof/vis")
@@ -654,20 +694,20 @@ fn("cpi/vis",
    f'execute if score #al elec matches 1 if score #m40 elec matches ..19 {LED} {{block_state:{{id:"minecraft:red_concrete"}},brightness:{{sky:15,block:15}}}}',
    f'execute if score #al elec matches 1 if score #m40 elec matches 20.. {LED} {{block_state:{{id:"minecraft:gray_concrete"}},brightness:{{sky:0,block:0}}}}',
    "execute if score #al elec matches 1 if score @s elec.sig matches 0 run function elec:cpi/alarm with entity @s data",
-   "execute if score #al elec matches 1 if score @s elec.st matches 0 if score #m40 elec matches 5 run playsound minecraft:block.note_block.bell block @a ~ ~ ~ 1.2 0.6",
+   "execute if score #al elec matches 1 if score @s elec.st matches 0 if score #m40 elec matches 5 run " + snd("cpi.alarme", 1.2),
    "execute if score #al elec matches 0 run scoreboard players set @s elec.st 0",
    "scoreboard players operation @s elec.sig = #al elec")
 fn("cpi/alarm",
-   "playsound minecraft:block.note_block.bell block @a ~ ~ ~ 1.5 0.6",
+   snd("cpi.alarme", 1.5),
    '$tellraw @a[distance=..48] [{text:"⚠ CPI du TR n°$(tr) : 1er défaut d\'isolement. ",color:"red",bold:true},'
    '{text:"En IT le réseau reste en service : trouvez et éliminez le défaut avant qu\'un 2e défaut ne fasse tout déclencher !",color:"gold",bold:false}]')
 fn("use/cpi",
    "execute if score @s elec.sig matches 1 if score @s elec.st matches 0 run return run function elec:cpi/ack",
-   "playsound minecraft:block.note_block.bell block @a ~ ~ ~ 1 1.2",
+   snd("cpi.test"),
    bar(ACTOR, "Test du CPI : voyant et alarme fonctionnent. Seuil d'alarme : 1 kΩ.", "aqua"))
 fn("cpi/ack",
    "scoreboard players set @s elec.st 1",
-   "playsound minecraft:block.stone_button.click_on block @a ~ ~ ~ 1 1",
+   snd("cpi.ack"),
    tell(ACTOR, tc("Alarme CPI acquittée. ", "yellow"), tc("Le défaut est toujours là : recherchez l'appareil en défaut (de l'eau ?).", "gray")),
    "function elec:cpi/vis")
 
@@ -802,7 +842,7 @@ fn("ui/t_cfg",
    "execute if score #val elec matches 101..199 run scoreboard players set #reopen elec 1",
    "execute if score #val elec matches 21..28 run scoreboard players remove #val elec 20",
    f"execute as {CFGC}] at @s run function elec:ui/cfg_apply2",
-   "playsound minecraft:item.spyglass.use master @s ~ ~ ~ 0.6 1.8",
+   snd("tournevis", 0.6, 1, "@s", "master"),
    "execute if score #dup elec matches 2.. run " + tell("@s", tc("⚠ Deux appareils de ce type portent ce numéro !", "gold")),
    "execute if score #reopen elec matches 1 run return run function elec:ui/cfg_open",
    "execute if score #val elec matches 11..18 run return run function elec:ui/cfg_msg",

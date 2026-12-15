@@ -71,3 +71,10 @@ def tc(text, color=None, **kw):
         d["color"] = color
     d.update(kw)
     return snbt(d)
+
+
+def snd(ev, vol=1, pitch=1, who="@a", cat="block"):
+    """Sound of the resource pack (events listed in sfx.EVENTS)."""
+    from sfx import EVENTS
+    assert ev in EVENTS, ev
+    return f"playsound elec:{ev} {cat} {who} ~ ~ ~ {num(vol)} {num(pitch)}"

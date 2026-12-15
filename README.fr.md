@@ -21,9 +21,9 @@
 
 **Électricien Réaliste** transforme Minecraft en simulateur d'électricien, sans aucun mod.
 Tu câbles des boutons et des voyants sur un automate, tu le programmes en ladder sur un vrai logiciel
-dessiné et cliquable, et tu alimentes le tout par un réseau HTB / HTA / BT avec ses transformateurs.
-Les protections réagissent comme en vrai : surcharge, court-circuit, défaut d'isolement. Pour intervenir
-en sécurité, il faut consigner.
+dessiné et cliquable, et tu alimentes le tout par un réseau HTB / HTA / BT triphasé avec ses transformateurs,
+ses armoires et ses départs moteurs. Les protections réagissent comme en vrai : surcharge, court-circuit,
+rotor bloqué, défaut d'isolement. Chaque appareil a ses bruitages. Pour intervenir en sécurité, il faut consigner.
 
 Tout le pack existe en **français et en anglais** : une commande change la langue de tous les messages,
 menus, objets et affichages des appareils.
@@ -54,8 +54,8 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
 - **Poste source** HTB / HTA 63 kV → 20 kV, avec interrupteur HTA.
 - **Transformateur** HTA / BT 20 kV → 400 V, de 25 à 2500 kVA, avec fusibles HTA et disjoncteur BT général.
   Trop chargé, il chauffe puis déclenche et coupe tout l'aval.
-- **Coffret BT modulaire** : module disjoncteur sur rail DIN de 10 à 125 A, courbe B, C ou D (magnétique à 5, 10
-  ou 20 In), pouvoir de coupure de 3 à 25 kA, et module différentiel 30 mA, 300 mA ou sans
+- **Coffret BT modulaire** : disjoncteur 4 pôles sur rail DIN de 10 à 125 A, courbe B, C ou D (magnétique à 5, 10
+  ou 20 In), pouvoir de coupure de 3 à 25 kA, et bloc différentiel 30 mA, 300 mA ou sans
   (Maj + clic droit pour le tester). Déclenchement thermique en cas de surcharge, magnétique et instantané en
   cas de court-circuit.
 - **TGBT** : disjoncteur de puissance en boîtier moulé de 100 à 630 A, réglage long retard Ir de 0,7 à 1 In,
@@ -67,11 +67,40 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
   TT (seul le différentiel élimine un défaut d'isolement), TN-S (le défaut est un court-circuit éliminé par le
   magnétique si le câble n'est pas trop long), TN-C (PEN, différentiel inopérant, interdit sous 10 mm²) et IT
   (le **contrôleur permanent d'isolement** sonne au premier défaut, le second défaut déclenche).
-- **Vraies charges en watts** : luminaire 80 W, convoyeur 750 W, moteur 1,5 kW avec courant d'appel au démarrage,
-  radiateur 2 kW, borne de recharge VE 7,4 kW.
+- **Triphasé 400 V** (L1 L2 L3 N PE) : moteurs, convoyeur et borne sont triphasés ; luminaires, radiateurs et
+  automates sont répartis sur une phase. Le disjoncteur voit la phase la plus chargée et le neutre porte le
+  déséquilibre : la pince ampèremétrique donne I1, I2, I3 et IN.
+- **Vraies charges** : luminaire 80 W, convoyeur 750 W, moteur 1,5 kW (3,3 A) avec courant d'appel au démarrage,
+  radiateur 2 kW, borne de recharge VE 22 kW (3 × 32 A).
 - **Défauts** : de l'eau sur un appareil sous tension provoque un court-circuit ; démonter un appareil HTA / HTB
   sans consigner provoque un arc électrique.
 - La **pince ampèremétrique** affiche le courant, le calibre et la charge du transformateur.
+
+## Électricité industrielle
+
+- **Départs moteurs** : un démarreur se câble sur une sortie Q de l'automate, et le moteur sur la même sortie ;
+  le démarreur le commande et le protège.
+  - **Départ-moteur direct** : disjoncteur-moteur (thermique Ir réglable + magnétique 13 × Ir, manette
+    cadenassable) ou contacteur + relais thermique. 6 × In pendant 1 s au démarrage.
+  - **Étoile-triangle** : KM1 ligne, KM2 étoile, KM3 triangle et relais thermique. Environ 2 × In en étoile,
+    temporisation de 2 à 8 s avant le passage en triangle.
+  - **Démarreur progressif** : rampe de 2, 5 ou 10 s limitée à 3 × In, puis contacteur de by-pass.
+  - **Variateur de vitesse** : 10 à 60 Hz, rampes de 1 à 10 s, pas d'appel de courant, vitesse et courant
+    affichés sur son écran.
+  - Contacts de marche (13-14) et de défaut (97-98) à câbler sur des entrées de l'automate.
+- **Rotor bloqué** : un bloc devant l'arbre du moteur et il absorbe 6 × In. Un relais thermique réglé à In
+  le coupe en quelques secondes ; Ir réglé trop haut, le bobinage grille au bout de 15 s.
+- **Armoire de distribution** : disjoncteur de tête Q0 et quatre départs D1 à D4, chacun avec son calibre
+  (2 à 63 A), sa courbe (B, C ou D) et son étiquette (éclairage, prises, moteurs, chauffage…). Au tournevis,
+  chaque appareil choisit son départ. Une surcharge ne coupe que son départ : c'est la sélectivité.
+  L'écran de l'armoire et la pince donnent le courant de chaque départ.
+
+## Bruitages
+
+Tous les appareils et tous les outils ont leurs sons, synthétisés pour le pack et sous-titrés en français et
+en anglais : claquement des disjoncteurs et des contacteurs, ronflement des transformateurs, moteur qui
+démarre et tourne selon sa vitesse, moteur bloqué qui grogne, sifflement du variateur, buzz du démarreur
+progressif, alarme du contrôleur d'isolement, arc électrique, et bien d'autres.
 
 ## Le matériel
 
@@ -87,7 +116,7 @@ et lampes vanilla.
 | Tension | Appareils | Risque |
 |---|---|---|
 | **TBTS 24 V** | boutons, capteurs, voyants, modules | aucun |
-| **BT 230 / 400 V** | automate, luminaire, moteur, convoyeur, coffret | électrisation au démontage sous tension, le différentiel déclenche |
+| **BT 230 / 400 V** | automate, luminaire, moteur, convoyeur, coffret, armoire, démarreurs | électrisation au démontage sous tension, le différentiel déclenche |
 | **HTA 20 kV / HTB 63 kV** | transformateur, poste source | arc électrique, les gants BT ne protègent pas |
 
 **Consigner avant d'intervenir**, comme sur un chantier : mettre le disjoncteur sur O, poser le cadenas,
@@ -125,7 +154,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=384313fd7de9ca3429c5d53b07c3a3e79237c03e
+resource-pack-sha1=0ba1ba1c67d41ac3dc4994c4e124329ffecfbdb8
 require-resource-pack=true
 ```
 
@@ -140,7 +169,9 @@ Les joueurs sans droits d'opérateur peuvent tout utiliser : les fenêtres passe
 3. Clic droit sur le coffret pour mettre le disjoncteur sur I : l'automate s'allume.
 4. Pose le **PC** et fais un clic droit dessus : le logiciel AutoLadder s'ouvre. Charge un exemple ou dessine
    ton programme, transfère-le dans l'API, puis passe en RUN.
-5. Pour le réseau complet, pose dans l'ordre le poste source, le transformateur, puis les coffrets :
+5. Pour un moteur : pose un démarreur, câble-le sur une sortie Q, câble le moteur sur la même sortie, et règle
+   Ir sur 3,3 A au tournevis (le départ-moteur direct se ferme ensuite d'un clic droit).
+6. Pour le réseau complet, pose dans l'ordre le poste source, le transformateur, puis les coffrets :
    chaque appareil se relie à l'appareil amont le plus proche. Au tournevis, tu peux changer ce lien,
    le calibre du coffret et la puissance du transformateur. Un coffret sans transformateur à moins
    de 64 blocs est alimenté en direct.
@@ -164,7 +195,9 @@ pip install pillow numpy
 | `src/geom.py` | types d'appareils, modèles 3D, pièces animées |
 | `src/gen_dp.py` | générateur du datapack : moteur ladder, appareils, outils |
 | `src/ui_zelio.py`, `src/ui_canvas.py` | logiciel AutoLadder : palettes, schéma dessiné |
-| `src/grid.py` | réseau HTB / HTA / BT, protections, court-circuits |
+| `src/grid.py`, `src/prot.py` | réseau HTB / HTA / BT triphasé, protections, court-circuits, régimes de neutre |
+| `src/indus.py` | départs moteurs, variateur, démarreurs, armoire de distribution |
+| `src/sfx.py`, `src/gen_sounds.py` | bruitages : liste des sons, synthèse des fichiers OGG |
 | `src/lang.py`, `src/i18n.py`, `src/lang_en.py` | choix de la langue, version anglaise du datapack, traductions |
 | `src/glyphs.py` | police graphique du logiciel (symboles ladder, icônes) |
 | `src/gen_rp.py` | resource pack : modèles et textures |

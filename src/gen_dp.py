@@ -8,8 +8,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from geom import TYPES, ORDER, TOOLS, PARTS, ANIM, VOYANT
-from util import snbt, tc, fl, tf, block_tf, quat_axis, argb, num
+from geom import TYPES, ORDER, TOOLS, PARTS, ANIM, VOYANT, COF_X
+from util import snbt, tc, fl, tf, block_tf, quat_axis, argb, num, snd
 
 F = {}
 
@@ -299,6 +299,7 @@ NOTICE = [
     "§l4. Ladder§r\nClic droit sur le PC : grille façon Zelio.\nCliquez une case pour choisir le contact, à droite la bobine.\nLigne ↳ = parallèle (OU), reliée automatiquement.\n⇩ API pour transférer.",
     "§lNotation§r\nI1 contact NO\ni1 contact NF\n[Q1 bobine\nSQ1 / RQ1 set / reset\nTQ1 télérupteur\nTT1 tempo, contact T1\nCC1 compteur, contact C1\nRT1 / RC1 remise à 0\nM1 bit interne",
     "§lRéseau HTB/HTA/BT§r\nPoste source 63/20 kV\n→ transfo HTA/BT 20 kV/400 V\n→ TGBT, coffrets BT\n→ automates, charges.\n\nTournevis sur chaque appareil : numéro et appareil amont (PS, TR).",
+    "§lTriphasé 400 V§r\nL1 L2 L3 N PE : 400 V entre phases, 230 V phase-neutre.\nMoteurs, tapis, borne : triphasés.\nLampes, radiateurs, API : sur une phase.\nLe disjoncteur voit la phase la plus chargée : équilibrez !\nPince : I1 I2 I3 et IN.",
     "§lProtections§r\nCoffret 10 à 125 A, courbe B, C ou D (magnétique 5, 10 ou 20 In), diff. 30 ou 300 mA.\nTGBT 100 à 630 A, Ir = 0,7 à 1 In.\nSurcharge : thermique.\nCourt-circuit : magnétique.\nMaj + clic droit coffret : test diff.",
     "§lPouvoir de coupure§r\nIcc : courant de court-circuit au tableau, fort près d'un gros transfo (affiché sur l'écran).\nIcu : courant max que le disjoncteur sait couper.\nIcc > Icu : il explose, l'amont coupe.\nIcc > Ics : il coupe mais il est à remplacer.",
     "§lRégimes de neutre§r\nRéglage : tournevis sur le transfo. Réseau public = TT.\n\nTT : défaut ≈ 6 A vers la terre, seul le différentiel coupe.\nTN-S : défaut = court-circuit phase-PE, coupé par le magnétique si le câble n'est pas trop long.",
@@ -390,7 +391,7 @@ fn("place/setup",
    "execute as @e[tag=elec.part,tag=elec.new,distance=..1.2] run function elec:place/adopt",
    "function elec:lbl/upd",
    "tag @s remove elec.new",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.6 1.6",
+   snd("pose", 0.8),
    "execute if entity @s[tag=elec.in] run function elec:place/open_cfg",
    "execute if entity @s[tag=elec.out] run function elec:place/open_cfg",
    "execute if entity @s[tag=elec.api] as @a[tag=elec.placer] run " + tell(
@@ -547,7 +548,7 @@ fn("p/shock",
    "effect give @s minecraft:nausea 7 0 true",
    "effect give @s minecraft:darkness 3 0 true",
    "particle minecraft:electric_spark ~ ~1 ~ 0.3 0.6 0.3 0.8 80",
-   "playsound minecraft:block.beacon.deactivate player @a ~ ~ ~ 1 2",
+   snd("choc", 1, 1, cat="player"),
    "playsound minecraft:entity.player.hurt_on_fire player @a ~ ~ ~ 1 0.8",
    f'title @s title {tc("⚡ ÉLECTRISATION", "red", bold=True)}',
    f'title @s subtitle {tc("Partie active sous tension touchée", "gold")}',
@@ -562,7 +563,7 @@ fn("comp/dismantle",
    "execute as @e[tag=elec.part,distance=..2] if score @s elec.uid = #uid elec run kill @s",
    "execute if entity @s[tag=elec.solid] run setblock ~ ~ ~ minecraft:air",
    "execute if block ~ ~ ~ minecraft:light run setblock ~ ~ ~ minecraft:air",
-   "playsound minecraft:block.iron_trapdoor.open block @a ~ ~ ~ 0.6 1.4",
+   snd("demontage", 0.8),
    "kill @s")
 
 # =====================================================================  ACTIONS (right-click without a tool)
@@ -570,7 +571,7 @@ fn("use/api",
    "function elec:dev/pwr with entity @s data",
    "execute if score @s elec.pwr matches 0 run return run " + f"title @a[tag=elec.actor] actionbar {tc('API hors tension : fermez le disjoncteur du coffret de même numéro.', 'red')}",
    "execute store success score @s elec.run if score @s elec.run matches 0",
-   "playsound minecraft:block.lever.click block @a ~ ~ ~ 0.6 1.4",
+   snd("api.runstop", 0.7),
    "execute if score @s elec.run matches 1 run " + bar("@a[tag=elec.actor]", "API → RUN", "green"),
    "execute if score @s elec.run matches 0 run " + bar("@a[tag=elec.actor]", "API → STOP (sorties forcées à 0)", "gold"))
 
@@ -587,34 +588,21 @@ fn("use/coffret",
    "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run " + tell(
        "@a[tag=elec.actor]", tc("⚠ COFFRET CONSIGNÉ ", "red", bold=True),
        tc("– le cadenas interdit la fermeture du disjoncteur.", "red")),
-   "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run return run playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.5 0.6",
+   "execute if score #st elec matches 0 if score @s elec.lock matches 1.. run return run " + snd("verrou", 0.8),
    "execute if score #st elec matches 0 run scoreboard players set @s elec.st 1",
    "execute if score #st elec matches 0 run " + bar("@a[tag=elec.actor]", "Disjoncteur fermé (I) – réseau sous tension", "red"),
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.8 1.3",
+   "execute if score @s elec.st matches 1 run " + snd("disj.on"),
+   "execute if score @s elec.st matches 0 run " + snd("disj.off"),
    "function elec:cof/vis")
 
 fn("cof/trip",
    "scoreboard players set @s elec.st 2",
    "function elec:cof/vis",
-   "playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 1 0.7",
-   "playsound minecraft:block.redstone_torch.burnout block @a ~ ~ ~ 1 1",
+   snd("disj.trip"),
    tell("@a[distance=..24]", tc("⚡ Le différentiel 30 mA a déclenché ", "gold"),
         tc("(défaut d'isolement – courant de fuite vers la terre). Clic droit sur le coffret pour réarmer.", "gray")))
 
-handle_on = block_tf(ANIM["coffret"]["on"], (0.05, 0.07, 0.04))
-handle_off = block_tf(ANIM["coffret"]["off"], (0.05, 0.07, 0.04))
-# The lever is animated only when its position changes: sending start_interpolation again with the same
-# transformation makes the client replay its last animation (the lever drops and comes back up).
-fn("cof/vis",
-   "scoreboard players operation #uid elec = @s elec.uid",
-   "scoreboard players set #hs elec 0",
-   "execute if score @s elec.st matches 1 run scoreboard players set #hs elec 1",
-   "execute unless score @s elec.hpos = #hs elec run function elec:cof/handle",
-   "function elec:cof/stat with entity @s data")
-fn("cof/handle",
-   "scoreboard players operation @s elec.hpos = #hs elec",
-   f"execute if score #hs elec matches 1 as @e[type=minecraft:block_display,tag=elec.handle,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {{start_interpolation:0,transformation:{handle_on}}}",
-   f"execute if score #hs elec matches 0 as @e[type=minecraft:block_display,tag=elec.handle,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {{start_interpolation:0,transformation:{handle_off}}}")
+# cof/vis and cof/handle: see prot.py
 fn("cof/stat",
    "$data modify storage elec:scr st set value [{text:\"Q1 · réseau n°$(net)\\n\",color:\"white\"}]",
    "execute if score @s elec.st matches 1 run " + app("● I  EN SERVICE", "red", store="st"),
@@ -631,20 +619,20 @@ fn("use/btn",
    "scoreboard players operation #uid elec = @s elec.uid",
    f"execute if entity @s[tag=elec.bpv] {CAPSEL} {{start_interpolation:0,transformation:{cap['bpv'][1]}}}",
    f"execute if entity @s[tag=elec.bpr] {CAPSEL} {{start_interpolation:0,transformation:{cap['bpr'][1]}}}",
-   "playsound minecraft:block.stone_button.click_on block @a ~ ~ ~ 0.6 1.6")
+   snd("bouton.on", 0.8))
 fn("dev/btn_release",
    "scoreboard players set @s elec.last 0",
    "scoreboard players operation #uid elec = @s elec.uid",
    f"execute if entity @s[tag=elec.bpv] {CAPSEL} {{start_interpolation:0,transformation:{cap['bpv'][0]}}}",
    f"execute if entity @s[tag=elec.bpr] {CAPSEL} {{start_interpolation:0,transformation:{cap['bpr'][0]}}}",
-   "playsound minecraft:block.stone_button.click_off block @a ~ ~ ~ 0.6 1.6")
+   snd("bouton.off", 0.8))
 fn("use/au",
    "scoreboard players operation #uid elec = @s elec.uid",
    "execute store success score @s elec.st if score @s elec.st matches 0",
    f"execute if score @s elec.st matches 1 {CAPSEL} {{start_interpolation:0,transformation:{cap['au'][1]}}}",
    f"execute if score @s elec.st matches 0 {CAPSEL} {{start_interpolation:0,transformation:{cap['au'][0]}}}",
-   "execute if score @s elec.st matches 1 run playsound minecraft:block.iron_trapdoor.close block @a ~ ~ ~ 0.8 0.8",
-   "execute if score @s elec.st matches 0 run playsound minecraft:block.lever.click block @a ~ ~ ~ 0.6 0.9",
+   "execute if score @s elec.st matches 1 run " + snd("au.frappe"),
+   "execute if score @s elec.st matches 0 run " + snd("au.rearm"),
    "execute if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "ARRÊT D'URGENCE ENCLENCHÉ (contact NF ouvert)", "red"),
    "execute if score @s elec.st matches 0 run " + bar("@a[tag=elec.actor]", "Arrêt d'urgence déverrouillé (¼ de tour)", "green"))
 com_s = PARTS["com"][1]["s"]
@@ -656,7 +644,7 @@ fn("use/com",
    "execute store success score @s elec.st if score @s elec.st matches 0",
    f"execute if score @s elec.st matches 1 {CAPSEL} {{start_interpolation:0,transformation:{com1}}}",
    f"execute if score @s elec.st matches 0 {CAPSEL} {{start_interpolation:0,transformation:{com0}}}",
-   "playsound minecraft:block.lever.click block @a ~ ~ ~ 0.6 1.2",
+   snd("commutateur", 0.8),
    "execute if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Commutateur → position 1", "green"),
    "execute if score @s elec.st matches 0 run " + bar("@a[tag=elec.actor]", "Commutateur → position 0", "gray"))
 
@@ -672,6 +660,7 @@ fn("use/module",
 
 # =====================================================================  TOOLS
 fn("tool/tournevis",
+   snd("tournevis", 0.7),
    "scoreboard players operation #uid elec = @s elec.uid",
    "execute as @a[tag=elec.actor,limit=1] run scoreboard players operation @s elec.sel = #uid elec",
    "execute as @a[tag=elec.actor,limit=1] at @s run function elec:ui/cfg_open")
@@ -680,9 +669,9 @@ VAT_ON = tc("VAT : ⚠ PRÉSENCE DE TENSION ", "red", bold=True)
 fn("tool/vat",
    "function elec:comp/volt",
    "execute if score #volt elec matches 1.. run title @a[tag=elec.actor] actionbar [" + VAT_ON + ',{score:{name:"#volt",objective:"elec"},color:"red"},' + tc(" V", "red") + "]",
-   "execute if score #volt elec matches 1.. run playsound minecraft:block.note_block.pling block @a ~ ~ ~ 0.7 2",
+   "execute if score #volt elec matches 1.. run " + snd("vat.presence", 0.8),
    "execute if score #volt elec matches 0 run " + bar("@a[tag=elec.actor]", "VAT : ✔ ABSENCE DE TENSION (testez la VAT avant/après sur une source connue)", "green"),
-   "execute if score #volt elec matches 0 run playsound minecraft:block.note_block.bit block @a ~ ~ ~ 0.5 0.7")
+   "execute if score #volt elec matches 0 run " + snd("vat.absence", 0.7))
 
 
 def sc(name, obj="elec"):
@@ -691,13 +680,15 @@ def sc(name, obj="elec"):
 
 SELF_CH = '{score:{name:"#ch1",objective:"elec"}}'
 fn("tool/multi",
+   snd("multimetre", 0.7),
+   "execute unless score @s elec.ph matches 0..3 run function elec:grid/ph_init",
    "function elec:comp/volt",
    "scoreboard players operation #ch1 elec = @s elec.ch",
    "scoreboard players add #ch1 elec 1",
    "execute if entity @s[tag=elec.in] run function elec:tool/multi_in",
    "execute if entity @s[tag=elec.out] run function elec:tool/multi_out",
    "execute if entity @s[tag=elec.api] run function elec:tool/multi_api",
-   "execute if entity @s[tag=elec.cof] if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 230 V~ 50 Hz en aval du disjoncteur · Ph-N", "yellow"),
+   "execute if entity @s[tag=elec.cof] if score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 400 V~ entre phases · 230 V~ phase-neutre · 50 Hz en aval du disjoncteur", "yellow"),
    "execute if entity @s[tag=elec.cof] unless score @s elec.st matches 1 run " + bar("@a[tag=elec.actor]", "Multimètre : 0 V en aval (disjoncteur ouvert) · amont toujours sous tension !", "yellow"),
    "execute if entity @s[tag=elec.pc] run " + bar("@a[tag=elec.actor]", "Multimètre : PC alimenté par prise 230 V~ (classe II)", "yellow"))
 fn("tool/multi_in",
@@ -707,8 +698,8 @@ fn("tool/multi_in",
    "execute if score #s elec matches 0 if score @s elec.pwr matches 1 run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : entrée I", "yellow") + "," + SELF_CH + "," + tc(" → 0,0 V (état 0, contact ouvert)", "gray") + "]",
    "execute if score @s elec.pwr matches 0 run " + bar("@a[tag=elec.actor]", "Multimètre : 0 V – pas d'alimentation 24 V⎓ (coffret ouvert ?)", "gray"))
 fn("tool/multi_out",
-   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.v400] run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : sortie Q", "yellow") + "," + SELF_CH + "," + tc(" → contacteur fermé · 400 V~ entre phases · I ≈ 3,2 A", "green") + "]",
-   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.v230] run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : sortie Q", "yellow") + "," + SELF_CH + "," + tc(" → 230 V~ aux bornes du luminaire", "green") + "]",
+   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.v400] run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : sortie Q", "yellow") + "," + SELF_CH + "," + tc(" → contacteur fermé · 400 V~ entre L1, L2 et L3", "green") + "]",
+   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.v230] run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : sortie Q", "yellow") + "," + SELF_CH + "," + tc(" → 230 V~ entre la phase L", "green") + ',{score:{name:"@s",objective:"elec.ph"},color:"green"},' + tc(" et le neutre", "green") + "]",
    "execute if score @s elec.sig matches 1 if entity @s[tag=elec.v24] run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : sortie Q", "yellow") + "," + SELF_CH + "," + tc(" → 24,0 V⎓ (état 1)", "green") + "]",
    "execute if score @s elec.sig matches 0 run title @a[tag=elec.actor] actionbar [" + tc("Multimètre : sortie Q", "yellow") + "," + SELF_CH + "," + tc(" → 0 V (état 0)", "gray") + "]")
 fn("tool/multi_api",
@@ -722,12 +713,12 @@ fn("tool/cadenas",
    "execute if score @s elec.lock matches 1.. unless score @s elec.lock = #pid elec run return run " + tell("@a[tag=elec.actor]", tc("Ce cadenas appartient à un autre intervenant !", "red")),
    "execute if score @s elec.lock matches 1.. run return run function elec:tool/cadenas_off",
    "scoreboard players operation @s elec.lock = #pid elec",
-   "playsound minecraft:block.chain.place block @a ~ ~ ~ 1 1.2",
+   snd("cadenas.pose"),
    tell("@a[tag=elec.actor]", tc("⚠ Coffret condamné (cadenas posé). ", "yellow"), tc("Identifiez le circuit puis vérifiez l'absence de tension avec la VAT.", "gray")),
    "function elec:cof/vis")
 fn("tool/cadenas_off",
    "scoreboard players set @s elec.lock 0",
-   "playsound minecraft:block.chain.break block @a ~ ~ ~ 1 1.2",
+   snd("cadenas.retrait"),
    tell("@a[tag=elec.actor]", tc("Cadenas retiré – déconsignation. ", "green"), tc("Prévenez les intervenants avant la remise sous tension.", "gray")),
    "function elec:cof/vis")
 
@@ -754,7 +745,7 @@ fn("dev/mee_led",
    "scoreboard players operation #uid elec = @s elec.uid",
    'execute if score #s elec matches 1 as @e[type=minecraft:item_display,tag=elec.mod,distance=..1.2] if score @s elec.uid = #uid elec run data modify entity @s item.components.\"minecraft:item_model\" set value "elec:mee_on"',
    'execute if score #s elec matches 0 as @e[type=minecraft:item_display,tag=elec.mod,distance=..1.2] if score @s elec.uid = #uid elec run data modify entity @s item.components.\"minecraft:item_model\" set value "elec:mee"',
-   "playsound minecraft:block.comparator.click block @a[distance=..8] ~ ~ ~ 0.3 2")
+   snd("relais", 0.35, 1, "@a[distance=..8]"))
 fn("dev/cap_led",
    "scoreboard players operation #uid elec = @s elec.uid",
    'execute if score #s elec matches 1 as @e[type=minecraft:block_display,tag=elec.lens,distance=..1] if score @s elec.uid = #uid elec run data merge entity @s {block_state:{id:"minecraft:orange_concrete"},brightness:{sky:15,block:15}}',
@@ -765,7 +756,13 @@ fn("dev/out",
    "execute unless score @s elec.sig = @s elec.last run function elec:dev/out_chg",
    "scoreboard players operation @s elec.last = @s elec.sig",
    "execute if score @s elec.sig matches 1 if entity @s[tag=elec.conv] run function elec:dev/conv_move",
-   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.moteur] run function elec:dev/mot_run")
+   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.moteur] run function elec:dev/mot_run",
+   "execute if score @s elec.sig matches 1 if entity @s[tag=elec.conv] if score #m40 elec matches 0 run function elec:dev/conv_snd")
+fn("dev/conv_snd",
+   "scoreboard players operation #cu elec = @s elec.uid",
+   "scoreboard players set #cv elec 0",
+   "execute as @e[type=minecraft:marker,tag=elec.conv,distance=0.5..4,scores={elec.sig=1}] if score @s elec.uid < #cu elec run scoreboard players add #cv elec 1",
+   "execute if score #cv elec matches 0 run " + snd("convoyeur", 0.7, 1, "@a[distance=..16]"))
 fn("dev/rdout",
    "$scoreboard players operation @s elec.sig = n$(net)q$(ch) elec.out",
    "$scoreboard players operation @s elec.pwr = n$(net) elec.pw")
@@ -788,15 +785,18 @@ fn("dev/out_chg",
    'execute if entity @s[tag=elec.mse] if score @s elec.sig matches 1 as @e[type=minecraft:item_display,tag=elec.mod,distance=..1.2] if score @s elec.uid = #uid elec run data modify entity @s item.components.\"minecraft:item_model\" set value "elec:mse_on"',
    'execute if entity @s[tag=elec.mse] if score @s elec.sig matches 0 as @e[type=minecraft:item_display,tag=elec.mod,distance=..1.2] if score @s elec.uid = #uid elec run data modify entity @s item.components.\"minecraft:item_model\" set value "elec:mse"',
    "execute if entity @s[tag=elec.mse] if score @s elec.sig matches 0 run setblock ~ ~ ~ minecraft:polished_blackstone",
-   "execute if entity @s[tag=elec.mse] run playsound minecraft:block.comparator.click block @a ~ ~ ~ 0.5 1.8",
-   "execute if entity @s[tag=elec.v400] run playsound minecraft:block.iron_trapdoor.close block @a[distance=..16] ~ ~ ~ 0.35 1.9",
-   "execute if entity @s[tag=elec.moteur] if score @s elec.sig matches 1 run playsound minecraft:block.beacon.activate block @a[distance=..16] ~ ~ ~ 0.4 2",
-   "execute if entity @s[tag=elec.moteur] if score @s elec.sig matches 0 run playsound minecraft:block.beacon.deactivate block @a[distance=..16] ~ ~ ~ 0.4 2")
+   "execute if entity @s[tag=elec.mse] run " + snd("relais", 0.6),
+   "execute if entity @s[tag=elec.v230] run " + snd("relais", 0.5),
+   # 400 V loads are switched by a contactor
+   "execute if entity @s[tag=elec.v400] if score @s elec.sig matches 1 run " + snd("contacteur.on", 0.8, 1, "@a[distance=..16]"),
+   "execute if entity @s[tag=elec.v400] if score @s elec.sig matches 0 run " + snd("contacteur.off", 0.8, 1, "@a[distance=..16]"),
+   "execute if entity @s[tag=elec.moteur] if score @s elec.sig matches 1 run " + snd("moteur.demarrage", 0.8, 1, "@a[distance=..16]"),
+   "execute if entity @s[tag=elec.moteur] if score @s elec.sig matches 0 run " + snd("moteur.arret", 0.8, 1, "@a[distance=..16]"))
 fn("dev/conv_move",
    "execute positioned ~-0.5 ~ ~-0.5 as @e[type=!#elec:ignore,dx=0,dy=0,dz=0] positioned as @s run tp @s ^ ^ ^0.08")
 fn("dev/mot_run",
    "execute if score #m2 elec matches 0 run function elec:dev/mot_step",
-   "execute if score #m40 elec matches 0 run playsound minecraft:block.beacon.ambient block @a[distance=..16] ~ ~ ~ 0.5 1.7")
+   "execute if score #m40 elec matches 0 run " + snd("moteur.marche", 0.7, 1, "@a[distance=..16]"))
 spin = []
 for i in range(8):
     q = quat_axis((0, 0, 1), i * 45)
@@ -834,7 +834,7 @@ fn("plc/tick",
    "execute if score @s elec.pwr matches 0 if score @s elec.last matches 1 run function elec:plc/leds",
    "execute if score @s elec.pwr matches 0 run scoreboard players set @s elec.last 0",
    "execute if score @s elec.pwr matches 0 run return 0",
-   "execute if score @s elec.last matches 0 run playsound minecraft:block.note_block.bit block @a[distance=..12] ~ ~ ~ 0.5 1.5",
+   "execute if score @s elec.last matches 0 run " + snd("api.demarrage", 0.6, 1, "@a[distance=..12]"),
    "scoreboard players set @s elec.last 1",
    "function elec:plc/read with entity @s data",
    "execute if score @s elec.run matches 1 run function elec:plc/scan",
@@ -1035,6 +1035,7 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_zelio.py"
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_canvas.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "grid.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prot.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indus.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 
 # =====================================================================  PACK FILES
