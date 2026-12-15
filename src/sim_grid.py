@@ -87,8 +87,9 @@ def slow():
     for c in ents("elec.cpi"):
         vm.run_function("elec:cpi/pub", c, c.nbt["data"])
     for d in vm.ents:
-        if S(d, "flt") == 1 and "elec.cof" not in d.nbt["Tags"]:
-            vm.run_function("elec:flt/it_cnt", d, d.nbt["data"])
+        if S(d, "flt") == 1:
+            fn_ = "elec:flt/it_cnt_b" if "elec.cof" in d.nbt["Tags"] else "elec:flt/it_cnt"
+            vm.run_function(fn_, d, d.nbt["data"])
     for d in vm.ents:
         if S(d, "flt") == 1:
             vm.run_function("elec:flt/dev", d)
@@ -167,6 +168,13 @@ tick({1: 12000})
 check(S(b, "st") == 2 and S(b, "cause") == 3, f"curve B: 52 A >= Im = {S(b, 'im')} A, magnetic trip (C would hold: Im 100 A)")
 
 # ------------------------------------------------------------------ short-circuit current and breaking capacity
+print("Transformer placed with 1.0.x, in a chunk that was not loaded when the pack was updated")
+reset(); source()
+old = mk(["elec.transfo"], {"net": 1, "src": 1, "kva": 400}, (0, 64, 0), net=1, src=1, kva=400)
+tick()
+check(old.nbt["data"].get("slt") == 3 and S(old, "slt") == 3 and S(old, "ztr") == P.ZTR[400] and vm.gs("t1", "elec.ztr", None) == P.ZTR[400],
+      f"migrated on its first tick: TT, Ztr = {S(old, 'ztr')} µΩ")
+
 print("Prospective short-circuit current")
 reset(); source()
 tr = transfo(kva=400)
@@ -266,6 +274,19 @@ vm.ss("@s", "elec.flt", 1, lamp2)
 run(12)
 check(S(b1, "st") == 2 and S(b1, "cause") == 9 and S(b2, "st") == 2,
       f"second fault on another network: double fault Id = {S(b1, 'ib')} A, both breakers trip")
+
+print("IT: water in a board")
+reset(); source(); tr = transfo(kva=400, slt=4)
+b1 = board(net=1, cal=16, ddr=30, pos=(17, 64, 0))
+cpi = mk(["elec.cpi"], {"net": 1, "tr": 1}, (2, 64, 0), tr=1, sig=0)
+vm.ss("@s", "elec.flt", 1, b1)
+run(200)
+check(S(b1, "st") == 1 and S(cpi, "sig") == 1 and vm.gs("t1", "elec.nflt", None) == 1,
+      "1st fault: no trip, the insulation monitor raises its alarm")
+lamp = device(net=1, pos=(17, 64, 6))
+vm.ss("@s", "elec.flt", 1, lamp)
+run(12)
+check(S(b1, "st") == 2 and S(b1, "cause") == 9, f"2nd fault on a device: double fault Id = {S(b1, 'ib')} A, the board trips")
 
 print("Direct contact (removing a live device by hand)")
 for slt, ddr, trips, what in ((3, 30, True, "TT + 30 mA"), (3, 300, False, "TT + 300 mA"), (1, 30, False, "TN-C + 30 mA")):
