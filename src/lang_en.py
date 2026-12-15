@@ -814,3 +814,256 @@ EN = {
     '§lArmoire§r\nQ# en tête + départs D# à D#.\nTournevis sur un appareil : choisissez son départ.\nUne surcharge ne coupe que son départ : sélectivité.\nClic droit sur une manette : I / O.':
         '§lCabinet§r\nQ# at the head + feeders D# to D#.\nScrewdriver on a device: choose its feeder.\nAn overload only cuts its own feeder: selectivity.\nRight-click a handle: I / O.',
 }
+
+# ====================================================================== 1.3: direct wiring, MV switchgear, remote control
+EN.update({
+    # direct wiring (no PLC)
+    '⚡ Direct': '⚡ Direct',
+    "Sans automate : l'appareil fonctionne dès que le disjoncteur du coffret de son réseau (ligne #) est fermé":
+        "No PLC: the device runs as soon as the breaker of its network's board (row #) is closed",
+    '✔ Câblé en direct sur le réseau n°': '✔ Wired direct on network No. ',
+    " (sans automate) : l'appareil fonctionne dès que le disjoncteur du coffret est fermé.": ' (no PLC): the device runs as soon as the board breaker is closed.',
+    'Réseau $(net) · direct': 'Network $(net) · direct',
+    'Réseau $(net) · direct · D$(dep)': 'Network $(net) · direct · D$(dep)',
+    'Réseau $(net) · direct$(d)': 'Network $(net) · direct$(d)',
+    "Pas d'automate à proximité : appareil câblé en direct sur le réseau n°": 'No PLC nearby: device wired direct on network No. ',
+    " (il fonctionne dès que le disjoncteur du coffret est fermé). Tournevis : choisir une sortie d'automate.":
+        ' (it runs as soon as the board breaker is closed). Screwdriver: choose a PLC output instead.',
+    "§lSans automate§r\nTournevis sur une lampe, un radiateur, un moteur… : bouton ⚡ Direct.\nL'appareil fonctionne dès que le disjoncteur du coffret de son réseau est fermé : pas besoin d'API.":
+        "§lWithout a PLC§r\nScrewdriver on a lamp, a heater, a motor…: button ⚡ Direct.\nThe device runs as soon as the breaker of its network's board is closed: no PLC needed.",
+    "Ligne # : l'automate · ligne # : la sortie Q# à Q# · violet : départ de l'armoire qui alimente l'appareil · ⚡ Direct : sans automate (ligne # = réseau du coffret).":
+        "Row #: the PLC · row #: output Q# to Q# · purple: the cabinet feeder that supplies the device · ⚡ Direct: no PLC (row # = the board's network).",
+
+    # items
+    'Cellule HTA interrupteur (arrivée / départ)': 'MV switch cell (incoming / outgoing)',
+    'Interrupteur-sectionneur # A + sectionneur de terre': 'Switch-disconnector # A + earthing switch',
+    'Relie le jeu de barres du poste à un départ HTA': "Links the substation's busbar to an MV feeder",
+    'du poste source ou à un autre poste (boucle)': 'of the primary substation or to another substation (loop)',
+    'Télécommandable depuis le pupitre ACR': 'Remote controlled from the control desk',
+    'Clic droit : I / O · Maj + clic droit : mise à la terre': 'Right-click: I / O · Shift + right-click: earthing',
+    'Cellule HTA protection transformateur (interrupteur-fusibles)': 'MV transformer protection cell (switch-fuse)',
+    'Interrupteur + fusibles HTA + sectionneur de terre': 'Switch + MV fuses + earthing switch',
+    'Alimente et protège un transformateur': 'Feeds and protects a transformer',
+    "Fusible fondu : le percuteur ouvre l'interrupteur": 'Blown fuse: the striker opens the switch',
+    'Cellule HTA disjoncteur (protection générale)': 'MV circuit-breaker cell (main protection)',
+    'Disjoncteur HTA + relais de protection I>': 'MV circuit breaker + I> protection relay',
+    'Alimente un transformateur · seuil et temporisation réglables': 'Feeds a transformer · adjustable threshold and delay',
+    'Clic droit : I / O · réarmement après déclenchement': 'Right-click: I / O · reset after a trip',
+    'Maj + clic droit : mise à la terre': 'Shift + right-click: earthing',
+    'Cellule HTA mesure de tension': 'MV voltage metering cell',
+    'Transformateurs de tension protégés par fusibles': 'Voltage transformers protected by fuses',
+    'Affiche la tension du jeu de barres et': 'Shows the busbar voltage and',
+    'la puissance appelée par le poste': 'the power drawn by the substation',
+    'Pupitre de téléconduite HTA (ACR)': 'MV remote control desk (control room)',
+    'Agence de conduite : postes sources et': 'Control room: primary substations and',
+    'interrupteurs télécommandés de tout le réseau': 'remote-controlled switches of the whole grid',
+    'Ouvrir / fermer à distance · alarmes · journal': 'Remote open / close · alarms · log',
+    'Clic droit : ouvrir la téléconduite': 'Right-click: open the remote control',
+
+    # settings
+    'Poste HTA n°# : les cellules de même numéro partagent le jeu de barres': 'MV substation No. #: cells with the same number share the busbar',
+    'Câble vers le départ HTA du poste source n°#': 'Cable to the MV feeder of primary substation No. #',
+    'Câble vers le jeu de barres du poste HTA n°# (boucle)': 'Cable to the busbar of MV substation No. # (loop)',
+    'Interrupteur motorisé : manœuvrable à distance depuis le pupitre de téléconduite (ACR)': 'Motorised switch: can be operated from the remote control desk',
+    'Commande locale seulement': 'Local operation only',
+    '⇄ oui': '⇄ yes',
+    '⇄ non': '⇄ no',
+    'Alimente le transformateur n°#': 'Feeds transformer No. #',
+    'Seuil I> = # A côté # kV': 'Threshold I> = # A on the # kV side',
+    'Seuil I> = #,# A côté # kV': 'Threshold I> = #.# A on the # kV side',
+    'Temporisation : # s': 'Delay: # s',
+    'Temporisation : #,# s': 'Delay: #.# s',
+    'Cellule HTA interrupteur (IM)': 'MV switch cell (IM)',
+    'Cellule HTA protection transformateur (QM)': 'MV transformer protection cell (QM)',
+    'Cellule HTA disjoncteur (DM)': 'MV circuit-breaker cell (DM)',
+    'Cellule HTA mesure (CM)': 'MV metering cell (CM)',
+    "Blanc : poste HTA (jeu de barres commun) · Rouge : câble vers un départ de poste source · Or : câble vers un autre poste HTA · Bleu : télécommande depuis l'ACR":
+        'White: MV substation (shared busbar) · Red: cable to a primary substation feeder · Gold: cable to another MV substation · Blue: remote control from the desk',
+    'Blanc : poste HTA · Or : transformateur alimenté (fusibles HTA)': 'White: MV substation · Gold: transformer fed (MV fuses)',
+    'Blanc : poste HTA · Or : transformateur alimenté · Bleu : seuil I> (courant côté # kV : # kVA ≈ #,# A) · Jaune : temporisation':
+        'White: MV substation · Gold: transformer fed · Blue: threshold I> (current on the # kV side: # kVA ≈ #.# A) · Yellow: delay',
+    'Numéro du poste HTA mesuré.': 'Number of the MV substation metered.',
+    '⚠ Un interrupteur ne peut pas relier son propre poste : ': '⚠ A switch cannot link its own substation: ',
+    'liaison remise sur le poste source n°#.': 'link set back to primary substation No. #.',
+
+    # placement
+    'Cellule de mesure posée dans le poste HTA n°': 'Metering cell placed in MV substation No. ',
+    '. Clic droit : tension et puissance du poste.': '. Right-click: voltage and power of the substation.',
+    'Cellule interrupteur posée dans le poste HTA n°': 'Switch cell placed in MV substation No. ',
+    ', reliée au départ du poste source n°': ', linked to the feeder of primary substation No. ',
+    '. Ouverte, télécommandée. Tournevis : poste, liaison (poste source ou autre poste HTA), télécommande.':
+        '. Open, remote controlled. Screwdriver: substation, link (primary substation or another MV substation), remote control.',
+    'Cellule posée dans le poste HTA n°': 'Cell placed in MV substation No. ',
+    ' : elle alimente le transformateur n°': ': it feeds transformer No. ',
+    " (son réglage « poste source » est alors ignoré). Fermez une cellule IM d'arrivée pour mettre le jeu de barres sous tension.":
+        ' (its "primary substation" setting is then ignored). Close an incoming IM cell to energise the busbar.',
+
+    # labels and screens of the cells
+    'Poste $(net) · IM ↔ PS$(lk)': 'Substation $(net) · IM ↔ PS$(lk)',
+    'Poste $(net) · IM ↔ poste $(lp)': 'Substation $(net) · IM ↔ substation $(lp)',
+    'Poste $(net) · QM → TR$(tr)': 'Substation $(net) · QM → TR$(tr)',
+    'Poste $(net) · DM → TR$(tr)': 'Substation $(net) · DM → TR$(tr)',
+    'Poste $(net) · mesure': 'Substation $(net) · metering',
+    '\n⇄ télécommandée': '\n⇄ remote controlled',
+    '\nà la terre (MALT)': '\nearthed',
+    '\n⚠ CONSIGNÉE': '\n⚠ LOCKED OUT',
+    'U $(ua),$(ub) kV': 'U $(ua).$(ub) kV',
+    '\nS $(s) kVA': '\nS $(s) kVA',
+    'I $(ia),$(ib) A': 'I $(ia).$(ib) A',
+    '\nI> $(ra),$(rb) A': '\nI> $(ra).$(rb) A',
+    'DÉCL.': 'TRIP',
+    '\nrelais I>': '\nI> relay',
+    '⚠ Pas de tension HTA (cellule amont ouverte)': '⚠ No MV voltage (upstream cell open)',
+    '\n↻ réenclenchement automatique': '\n↻ automatic reclosing',
+    '\n✖ déclenchement définitif': '\n✖ final trip',
+
+    # operation
+    'Mesure du poste HTA n°$(p) : U = $(ua),$(ub) kV entre phases · S = $(s) kVA appelés': 'MV substation No. $(p) metering: U = $(ua).$(ub) kV phase to phase · S = $(s) kVA drawn',
+    '⚠ CELLULE CONSIGNÉE ': '⚠ CELL LOCKED OUT ',
+    '– le cadenas bloque les manœuvres (sur place et à distance).': '– the padlock blocks any operation (local and remote).',
+    'Disjoncteur HTA ouvert (O) – transformateur hors tension': 'MV breaker open (O) – transformer de-energised',
+    'Interrupteur HTA ouvert (O)': 'MV switch open (O)',
+    '⚠ Verrouillage : ': '⚠ Interlock: ',
+    "le sectionneur de terre est fermé. Ouvrez-le d'abord (Maj + clic droit).": 'the earthing switch is closed. Open it first (Shift + right-click).',
+    'Disjoncteur HTA fermé (I)': 'MV breaker closed (I)',
+    'Interrupteur HTA fermé (I)': 'MV switch closed (I)',
+    "l'appareil est fermé. Ouvrez-le avant de manœuvrer le sectionneur de terre.": 'the device is closed. Open it before operating the earthing switch.',
+    'Sectionneur de terre fermé : câble mis à la terre et en court-circuit (MALT-CC)': 'Earthing switch closed: cable earthed and short-circuited',
+    'Sectionneur de terre ouvert': 'Earthing switch open',
+    '✖ Fusible HTA fondu : ': '✖ MV fuse blown: ',
+    "le percuteur a ouvert l'interrupteur. Mettez la cellule à la terre (Maj + clic droit) avant d'ouvrir le compartiment des fusibles.":
+        'the striker opened the switch. Earth the cell (Shift + right-click) before opening the fuse compartment.',
+    '✔ Fusibles HTA remplacés ': '✔ MV fuses replaced ',
+    "(les trois, même si un seul a fondu). Ouvrez le sectionneur de terre puis refermez l'interrupteur.":
+        '(all three, even if only one blew). Open the earthing switch, then close the switch again.',
+    'Disjoncteur HTA réarmé (ouvert). ': 'MV breaker reset (open). ',
+    'Cherchez la cause du déclenchement avant de refermer !': 'Find the cause of the trip before closing it again!',
+    "le percuteur a ouvert l'interrupteur de la cellule QM du poste HTA n°$(p) (transformateur n°$(t)).":
+        'the striker opened the switch of the QM cell of MV substation No. $(p) (transformer No. $(t)).',
+    '⚡ Relais de protection I> : ': '⚡ I> protection relay: ',
+    'la cellule disjoncteur du poste HTA n°$(p) a déclenché (I = $(a),$(b) A > I> = $(r),$(q) A). Transformateur n°$(t) hors tension. ':
+        'the breaker cell of MV substation No. $(p) tripped (I = $(a).$(b) A > I> = $(r).$(q) A). Transformer No. $(t) de-energised. ',
+    'Seuil trop bas ? Réglez I> au-dessus du courant HTA du transformateur à pleine charge (tournevis).':
+        "Threshold too low? Set I> above the transformer's MV current at full load (screwdriver).",
+    '⚡ Court-circuit HTA : ': '⚡ MV short circuit: ',
+    'déclenchement instantané (I>>) de la cellule disjoncteur du poste HTA n°$(p). Transformateur n°$(t) hors tension.':
+        'instantaneous trip (I>>) of the breaker cell of MV substation No. $(p). Transformer No. $(t) de-energised.',
+    'Multimètre : interdit en HTA ! Lisez les voyants VPIS ou utilisez la VAT HT.': 'Multimeter: forbidden on MV! Read the VPIS lamps or use the HV tester.',
+    'Tores de la cellule : I = $(ia),$(ib) A par phase côté # kV · transformateur : $(s) kVA':
+        'Cell CTs: I = $(ia).$(ib) A per phase on the # kV side · transformer: $(s) kVA',
+    'Tores : I = $(ia),$(ib) A par phase côté # kV · poste HTA n°$(p) : $(s) kVA':
+        'CTs: I = $(ia).$(ib) A per phase on the # kV side · MV substation No. $(p): $(s) kVA',
+    '⚡ Défaut à la terre ! ': '⚡ Earth fault! ',
+    "Le sectionneur de terre d'une cellule du poste HTA n°$(p) a été fermé sur un câble sous tension : le départ du poste source n°$(s) déclenche. ":
+        'The earthing switch of a cell of MV substation No. $(p) was closed on a live cable: the feeder of primary substation No. $(s) trips. ',
+    "Vérifiez toujours l'absence de tension (voyants VPIS, VAT HT) avant de mettre à la terre.":
+        'Always check that the voltage is absent (VPIS lamps, HV tester) before earthing.',
+
+    # primary substations, remote orders
+    '⇄ Téléconduite : ': '⇄ Remote control: ',
+    'le départ HTA du poste source n°': 'the MV feeder of primary substation No. ',
+    " a été ouvert à distance par l'ACR. Réseau # kV hors tension.": ' was opened remotely by the control room. # kV network de-energised.',
+    " a été fermé à distance par l'ACR. Réseau # kV sous tension.": ' was closed remotely by the control room. # kV network energised.',
+    '⚡ Défaut sur le réseau HTA : ': '⚡ Fault on the MV network: ',
+    'le départ du poste source n°': 'the feeder of primary substation No. ',
+    ' a déclenché (protection de départ).': ' tripped (feeder protection).',
+    "l'interrupteur télécommandé du poste HTA n°": 'the remote-controlled switch of MV substation No. ',
+    " s'ouvre à distance (ordre de l'ACR).": ' opens remotely (control room order).',
+    " se ferme à distance (ordre de l'ACR).": ' closes remotely (control room order).',
+
+    # log
+    'PS$(s) : déclenchement sur défaut – réenclenchement dans # s': 'PS$(s): trip on fault – reclosing in # s',
+    'PS$(s) : déclenchement définitif (défaut permanent)': 'PS$(s): final trip (permanent fault)',
+    'PS$(s) : réenclenchement automatique': 'PS$(s): automatic reclosing',
+    'PS$(s) : déclenchement (défaut au poste source)': 'PS$(s): trip (fault at the substation)',
+    'PS$(s) : ouverture à distance': 'PS$(s): remote opening',
+    'PS$(s) : fermeture à distance': 'PS$(s): remote closing',
+    'Poste $(p) : IM ↔ $(n) ouvert à distance': 'Substation $(p): IM ↔ $(n) opened remotely',
+    'Poste $(p) : IM ↔ $(n) fermé à distance': 'Substation $(p): IM ↔ $(n) closed remotely',
+    'Poste $(p) : DM → TR$(t) déclenché (I>)': 'Substation $(p): DM → TR$(t) tripped (I>)',
+    'Poste $(p) : DM → TR$(t) déclenché (I>> court-circuit)': 'Substation $(p): DM → TR$(t) tripped (I>> short circuit)',
+    '⚠ ACR : alarme réseau HTA ': '⚠ Control room: MV network alarm ',
+    '– ouvrez la téléconduite (clic droit sur le pupitre) et lisez le journal.': '– open the remote control (right-click the desk) and read the log.',
+
+    # control desk
+    'Pupitre de téléconduite hors de portée (approchez-vous à moins de # blocs).': 'Remote control desk out of reach (come within # blocks).',
+    'Téléconduite HTA – ACR': 'MV remote control – control room',
+    'TÉLÉCONDUITE HTA · ACR': 'MV REMOTE CONTROL',
+    'Téléconduite – poste HTA n°$(p)': 'Remote control – MV substation No. $(p)',
+    'Téléconduite – confirmation': 'Remote control – confirmation',
+    '✔ Exécuter': '✔ Execute',
+    '✖ Annuler': '✖ Cancel',
+    '↻ Actualiser': '↻ Refresh',
+    '◀ Retour': '◀ Back',
+    'Journal': 'Log',
+    'Aucun poste source ni poste HTA vu par la téléconduite.': 'No primary or MV substation seen by the remote control.',
+    'Poste source n°# · départ HTA : ': 'Primary substation No. # · MV feeder: ',
+    '● FERMÉ – sous tension': '● CLOSED – energised',
+    '○ OUVERT': '○ OPEN',
+    '⚡ DÉCLENCHÉ': '⚡ TRIPPED',
+    '⚠ CONSIGNÉ sur place': '⚠ LOCKED OUT on site',
+    '    ↻ réenclenchement automatique en cours': '    ↻ automatic reclosing in progress',
+    'PS# : ouvrir': 'PS#: open',
+    'PS# : fermer': 'PS#: close',
+    'PS# : refermer': 'PS#: reclose',
+    'PS# : 🔒': 'PS#: 🔒',
+    'Ouvrir à distance le départ HTA du poste source n°#': 'Remotely open the MV feeder of primary substation No. #',
+    'Fermer à distance le départ HTA du poste source n°#': 'Remotely close the MV feeder of primary substation No. #',
+    'Refermer après déclenchement : le défaut est-il éliminé ?': 'Close again after a trip: has the fault been cleared?',
+    'Consigné sur place : manœuvre à distance interdite': 'Locked out on site: remote operation forbidden',
+    'Poste HTA n°# : ': 'MV substation No. #: ',
+    '● sous tension': '● energised',
+    '○ hors tension': '○ de-energised',
+    'Poste HTA # ▸': 'MV substation # ▸',
+    'Cellules du poste HTA n°#': 'Cells of MV substation No. #',
+    'Poste HTA n°# : ● jeu de barres sous tension': 'MV substation No. #: ● busbar energised',
+    'Poste HTA n°# : ○ jeu de barres hors tension': 'MV substation No. #: ○ busbar de-energised',
+    'Cellule IM ↔ $(n) : ': 'IM cell ↔ $(n): ',
+    'Cellule $(k) → TR$(t) : ': '$(k) cell → TR$(t): ',
+    '○ ouverte': '○ open',
+    '● fermée': '● closed',
+    'à la terre (MALT)': 'earthed',
+    '⚡ déclenchée': '⚡ tripped',
+    '✖ fusible fondu': '✖ fuse blown',
+    ' · ⚠ consignée': ' · ⚠ locked out',
+    ' · commande locale seulement': ' · local operation only',
+    'Ouvrir IM ↔ $(n)': 'Open IM ↔ $(n)',
+    'Fermer IM ↔ $(n)': 'Close IM ↔ $(n)',
+    'PS$(l)': 'PS$(l)',
+    'poste $(lp)': 'substation $(lp)',
+    "Ouvrir à distance le départ HTA du poste source n°$(s) ?\n\nTous les postes HTA et les transformateurs qu'il alimente seront mis hors tension.":
+        'Remotely open the MV feeder of primary substation No. $(s)?\n\nEvery MV substation and transformer it feeds will be de-energised.',
+    "Fermer à distance le départ HTA du poste source n°$(s) ?\n\nVérifiez qu'aucune équipe n'intervient sur le réseau : il sera remis sous tension.":
+        'Remotely close the MV feeder of primary substation No. $(s)?\n\nCheck that no crew is working on the network: it will be energised again.',
+    "Ouvrir à distance l'interrupteur IM ↔ $(n) du poste HTA n°$(p) ?": 'Remotely open the IM switch ↔ $(n) of MV substation No. $(p)?',
+    "Fermer à distance l'interrupteur IM ↔ $(n) du poste HTA n°$(p) ?\n\nVérifiez qu'aucune équipe n'intervient sur ce câble.":
+        'Remotely close the IM switch ↔ $(n) of MV substation No. $(p)?\n\nCheck that no crew is working on this cable.',
+    'Poste source n°$(s) inconnu de la téléconduite.': 'Primary substation No. $(s) is unknown to the remote control.',
+    'Le départ du poste source n°$(s) est déjà ouvert.': 'The feeder of primary substation No. $(s) is already open.',
+    'Le départ du poste source n°$(s) est déjà fermé.': 'The feeder of primary substation No. $(s) is already closed.',
+    "⇄ Ordre d'ouverture transmis au poste source n°$(s)": '⇄ Opening order sent to primary substation No. $(s)',
+    '⇄ Ordre de fermeture transmis au poste source n°$(s)': '⇄ Closing order sent to primary substation No. $(s)',
+    '⚠ Poste source n°$(s) consigné sur place (cadenas) : ': '⚠ Primary substation No. $(s) locked out on site (padlock): ',
+    "manœuvre à distance refusée. L'intervenant doit déconsigner.": 'remote operation refused. The worker must remove the lockout.',
+    'Cet interrupteur est déjà ouvert.': 'This switch is already open.',
+    'Cet interrupteur est déjà fermé.': 'This switch is already closed.',
+    '⚠ Sectionneur de terre fermé : ': '⚠ Earthing switch closed: ',
+    'fermeture refusée (verrouillage).': 'closing refused (interlock).',
+    'Interrupteur inconnu de la téléconduite.': 'Switch unknown to the remote control.',
+    "Cet interrupteur n'est pas télécommandé : manœuvre sur place uniquement.": 'This switch is not remote controlled: local operation only.',
+    '⚠ Cellule consignée sur place (cadenas) : ': '⚠ Cell locked out on site (padlock): ',
+    'manœuvre à distance refusée.': 'remote operation refused.',
+    'PS# ● ': 'PS# ● ', 'PS# ○ ': 'PS# ○ ', 'PS# ⚡ ': 'PS# ⚡ ', 'PS# 🔒 ': 'PS# 🔒 ',
+    'ACR': 'MV CONTROL', 'QM': 'QM', 'DM': 'DM',
+
+    # manual
+    '§lCellules HTA§r\nMême n° de poste = même jeu de barres.\nIM : câble vers un poste source ou un autre poste.\nQM : fusibles → transfo.\nDM : disjoncteur + relais I> → transfo.\nCM : mesure.\nMaj + clic droit : terre.':
+        '§lMV cells§r\nSame substation No. = same busbar.\nIM: cable to a primary substation or another substation.\nQM: fuses → transformer.\nDM: breaker + I> relay → transformer.\nCM: metering.\nShift + right-click: earth.',
+    '§lConsignation HTA§r\n#. Ouvrir (O).\n#. Voyants VPIS éteints, VAT HT : absence de tension.\n#. Fermer le sectionneur de terre.\n#. Cadenas.\nTerre fermée sur un câble sous tension = défaut : le poste source déclenche !':
+        '§lMV lockout§r\n#. Open (O).\n#. VPIS lamps off, HV tester: no voltage.\n#. Close the earthing switch.\n#. Padlock.\nEarth closed on a live cable = fault: the primary substation trips!',
+    '§lTéléconduite (ACR)§r\nLe pupitre ouvre et ferme à distance les postes sources et les IM télécommandées, avec confirmation.\nRéenclencheur : # essai après # s.\nCadenas = aucune manœuvre à distance.':
+        '§lRemote control§r\nThe desk opens and closes the primary substations and the remote-controlled IM cells from afar, with a confirmation.\nRecloser: # attempt after # s.\nPadlock = no remote operation.',
+})
+# the drives' wiring hints, with the direct wiring
+for _k in [k for k in EN if k.endswith("Violet : départ de l'armoire.")]:
+    EN[_k[:-1] + " · ⚡ Direct : sans automate (blanc = réseau du coffret)."] = EN[_k][:-1] + " · ⚡ Direct: no PLC (white = the board's network)."

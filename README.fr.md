@@ -76,6 +76,27 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
   sans consigner provoque un arc électrique.
 - La **pince ampèremétrique** affiche le courant, le calibre et la charge du transformateur.
 
+## Cellules HTA et téléconduite
+
+- **Cellules HTA modulaires** à isolement dans l'air (2 blocs de haut), avec synoptique, voyants de présence de
+  tension VPIS, indicateur de position et sectionneur de terre. Les cellules qui portent le même numéro de poste
+  partagent le jeu de barres.
+  - **IM interrupteur** : relie le jeu de barres au départ d'un poste source ou au jeu de barres d'un autre poste
+    HTA. Plusieurs postes reliés forment une **boucle** alimentable par l'un ou l'autre bout.
+  - **QM interrupteur-fusibles** : alimente un transformateur ; un défaut sur le transformateur fond les
+    fusibles HTA et le percuteur ouvre l'interrupteur.
+  - **DM disjoncteur** : alimente un transformateur, avec un relais I> réglable (seuil de 2 à 30 A, temporisation
+    de 0,2 à 2 s) et un déclenchement instantané sur court-circuit.
+  - **CM mesure** : tension du jeu de barres et puissance appelée par le poste.
+- **Verrouillages** : pas de mise à la terre sur un appareil fermé, pas de fermeture sur la terre, cadenas.
+  Fermer le sectionneur de terre sur un câble encore sous tension provoque un **défaut à la terre** : le départ
+  du poste source déclenche.
+- **Pupitre de téléconduite (ACR)** : comme une agence de conduite, il ouvre et ferme à distance les postes
+  sources et les interrupteurs IM télécommandés, avec confirmation, alarmes et journal horodaté. Un **réenclencheur**
+  tente une refermeture 15 s après un déclenchement sur défaut, puis déclenche définitivement si le défaut
+  persiste. Un appareil cadenassé sur place refuse toute manœuvre à distance. Un poste source situé dans un
+  chunk non chargé continue d'alimenter le réseau et reste manœuvrable à distance.
+
 ## Électricité industrielle
 
 - **Départs moteurs** : un démarreur se câble sur une sortie Q de l'automate, et le moteur sur la même sortie ;
@@ -88,6 +109,9 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
   - **Variateur de vitesse** : 10 à 60 Hz, rampes de 1 à 10 s, pas d'appel de courant, vitesse et courant
     affichés sur son écran.
   - Contacts de marche (13-14) et de défaut (97-98) à câbler sur des entrées de l'automate.
+- **Sans automate** : au tournevis, le bouton **⚡ Direct** câble une lampe, un radiateur, un moteur, un convoyeur
+  ou un démarreur directement sur le réseau d'un coffret : il fonctionne dès que le disjoncteur est fermé.
+  Posé loin de tout automate, un appareil est câblé en direct d'office.
 - **Rotor bloqué** : un bloc devant l'arbre du moteur et il absorbe 6 × In. Un relais thermique réglé à In
   le coupe en quelques secondes ; Ir réglé trop haut, le bobinage grille au bout de 15 s.
 - **Armoire de distribution** : disjoncteur de tête Q0 et quatre départs D1 à D4, chacun avec son calibre
@@ -154,7 +178,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=0ba1ba1c67d41ac3dc4994c4e124329ffecfbdb8
+resource-pack-sha1=3a15e24b1207578e4ba9064d83f00b66395071f5
 require-resource-pack=true
 ```
 

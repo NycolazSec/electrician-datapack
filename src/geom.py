@@ -560,3 +560,101 @@ DMOT_POS = {"gv": dict(lens=(0, DMOT_GV["km"] + 0.07, -0.2485), mark=(0, DMOT_GV
             "rt": dict(lens=(0, DMOT_RT["km"] + 0.07, -0.2485), mark=(0, DMOT_RT["rt"] - 0.045, -0.2795))}
 # click zones of the cabinet levers (in front of the cabinet, slightly out of the block so that they win against the main one)
 ARM_HIT = [(x, _lever_y(y0, "on") - 0.07, 0.36) for x, y0 in ARM_MODS]
+
+# ================================================================ MV switchgear (1.3): air-insulated modular cells, remote control desk
+import math as _m
+TYPES.update({
+    "im":  dict(name="Cellule HTA interrupteur (arrivée / départ)", color="red", cat="hta", mount="stand", solid="minecraft:barrier", volt="vhta",
+                lore=["Interrupteur-sectionneur 630 A + sectionneur de terre",
+                      "Relie le jeu de barres du poste à un départ HTA",
+                      "du poste source ou à un autre poste (boucle)",
+                      "Télécommandable depuis le pupitre ACR",
+                      "Clic droit : I / O · Maj + clic droit : mise à la terre"]),
+    "qm":  dict(name="Cellule HTA protection transformateur (interrupteur-fusibles)", color="red", cat="hta", mount="stand", solid="minecraft:barrier", volt="vhta",
+                lore=["Interrupteur + fusibles HTA + sectionneur de terre",
+                      "Alimente et protège un transformateur",
+                      "Fusible fondu : le percuteur ouvre l'interrupteur",
+                      "Clic droit : I / O · Maj + clic droit : mise à la terre"]),
+    "dm":  dict(name="Cellule HTA disjoncteur (protection générale)", color="red", cat="hta", mount="stand", solid="minecraft:barrier", volt="vhta",
+                lore=["Disjoncteur HTA + relais de protection I>",
+                      "Alimente un transformateur · seuil et temporisation réglables",
+                      "Clic droit : I / O · réarmement après déclenchement",
+                      "Maj + clic droit : mise à la terre"]),
+    "cm":  dict(name="Cellule HTA mesure de tension", color="red", cat="hta", mount="stand", solid="minecraft:barrier", volt="vhta",
+                lore=["Transformateurs de tension protégés par fusibles",
+                      "Affiche la tension du jeu de barres et",
+                      "la puissance appelée par le poste"]),
+    "acr": dict(name="Pupitre de téléconduite HTA (ACR)", color="aqua", cat="acr", mount="stand", solid="minecraft:barrier", volt=None,
+                lore=["Agence de conduite : postes sources et",
+                      "interrupteurs télécommandés de tout le réseau",
+                      "Ouvrir / fermer à distance · alarmes · journal",
+                      "Clic droit : ouvrir la téléconduite"]),
+})
+ORDER += ["im", "qm", "dm", "cm", "acr"]
+HTA_CELLS = ("im", "qm", "dm", "cm")
+
+# A cell: 1 block wide, 2 blocks high, in the style of the usual metal-enclosed MV ranges (no brand): low-voltage box
+# at the top, black operating panel with the mimic diagram, white cable compartment door. Front plane z = 0.42.
+# Mimic panel: x -0.48..0.48, y 0.62..1.10, texture 96 x 48 (1 px = 0.01 block); LV box: y 1.12..1.40, 96 x 28.
+HTA_Z = 0.4245                                       # centre of the moving parts in front of the panels
+HTA_PIV, HTA_L = (-0.14, 0.84), 0.14                 # main switch: pivot, length (fixed contact above)
+HTA_GPIV, HTA_GL = (0.08, 0.66), 0.06                # earthing switch blade
+HTA_OPEN, HTA_GOPEN = 40, -40                        # angles of the open blades (degrees, + = towards the left)
+HTA_VPIS = (0.24, 0.32, 0.40)                        # voltage presence lamps (x), at y 1.00
+HTA_FLAG = (0.01, 0.91)                              # position flag (red I / green O / orange tripped)
+
+
+def hta_bar(piv, length, a):
+    """centre of a blade of the given length, pivoting at piv, turned by a degrees"""
+    r = _m.radians(a)
+    return (piv[0] - _m.sin(r) * length / 2, piv[1] + _m.cos(r) * length / 2)
+
+
+def _cell(kind):
+    door = {"im": "hta_porte", "qm": "hta_porte_qm", "dm": "hta_porte_dm", "cm": "hta_porte_cm"}[kind]
+    bt = "hta_bt_relais" if kind in ("dm", "cm") else "hta_bt"
+    return [
+        E((0, -0.47, 0), (0.98, 0.06, 0.80), "noir"),                                 # plinth
+        E((0, 0.46, -0.01), (0.99, 1.80, 0.82), "hta_cote"),                          # enclosure
+        E((0, 0.08, 0.41), (0.96, 1.04, 0.02), {"all": "hta_cote", "front": (door, "full")}),
+        E((0, 0.86, 0.41), (0.96, 0.48, 0.02), {"all": "noir_mat", "front": (f"hta_syn_{kind}", "full")}),
+        E((0, 1.26, 0.41), (0.96, 0.28, 0.02), {"all": "hta_cote", "front": (bt, "full")}),
+        E((0, 1.375, 0.42), (0.99, 0.03, 0.02), "hta_bande"),                        # top band
+        E((0.42, 0.10, 0.435), (0.025, 0.16, 0.03), "noir"),                          # door handle
+    ]
+
+
+for _k in HTA_CELLS:
+    MODELS[_k] = _cell(_k)
+    DISPLAY[_k] = DISPLAY["tgbt"]
+MODELS["acr"] = [
+    E((0, 0.225, 0.04), (0.98, 0.04, 0.74), "gris_fonce"),                            # desk top
+    E((0.30, -0.14, 0.02), (0.34, 0.69, 0.62), {"all": "gris", "front": ("acr_caisson", "full")}),
+    E((-0.45, -0.14, 0.04), (0.04, 0.69, 0.66), "gris"),
+    E((0, -0.14, -0.30), (0.86, 0.60, 0.02), "gris"),
+    E((0, 0.255, -0.21), (0.22, 0.02, 0.13), "noir"),                                 # monitor foot and column
+    E((0, 0.31, -0.235), (0.05, 0.10, 0.03), "noir"),
+    E((0, 0.62, -0.215), (0.94, 0.52, 0.04), {"all": "noir", "front": ("acr_ecran", "full")}),
+    E((-0.06, 0.255, 0.13), (0.52, 0.02, 0.17), {"all": "gris_fonce", "up": ("clavier", "full")}),
+    E((0.30, 0.255, 0.15), (0.06, 0.02, 0.09), "noir"),                               # mouse
+    E((-0.38, 0.275, 0.20), (0.15, 0.06, 0.19), {"all": "rouge", "up": ("acr_tel", "full")}),   # direct line
+]
+
+
+def _hta_parts(kind):
+    out = []
+    if kind != "cm":
+        out += [P("block", tag="elec.sw", block="minecraft:white_concrete", c=hta_bar(HTA_PIV, HTA_L, HTA_OPEN) + (HTA_Z,),
+                  s=(0.022, HTA_L, 0.006), rotz=HTA_OPEN, interp=4),
+                P("block", tag="elec.es", block="minecraft:white_concrete", c=hta_bar(HTA_GPIV, HTA_GL, HTA_GOPEN) + (HTA_Z,),
+                  s=(0.022, HTA_GL, 0.006), rotz=HTA_GOPEN, interp=4),
+                P("block", tag="elec.lens", block="minecraft:lime_concrete", c=HTA_FLAG + (HTA_Z,), s=(0.05, 0.05, 0.006))]
+    out += [P("block", tag="elec.vp", block="minecraft:gray_concrete", c=(x, 1.0, HTA_Z), s=(0.035, 0.035, 0.006)) for x in HTA_VPIS]
+    out.append(P("text", tag="elec.lbl", c=(-0.17, 1.222, 0.4215), scale=0.1, text='{text:""}', bg=0, lw=220))
+    if kind in ("dm", "cm"):
+        out.append(P("text", tag="elec.stat", c=(0.29, 1.252, 0.4215), scale=0.065, text='{text:""}', bg=-15259625, lw=300))
+    return out
+
+
+PARTS.update({k: _hta_parts(k) for k in HTA_CELLS})
+PARTS["acr"] = [P("text", tag="elec.scr", c=(0, 0.42, -0.1935), scale=0.16, text='{text:"ACR"}', bg=-16246740, lw=230)]

@@ -531,4 +531,235 @@ b = cabinet()
 vm.ss("@s", "elec.st", 0, b)
 ftick(b, {1: 2000})
 check(all(vm.gs(f"n1f{k}", "elec.pw", None) == 0 for k in range(1, 5)), "Q0 open: every feeder de-energised")
+
+# ------------------------------------------------------------------ 1.3: direct wiring (no PLC)
+print("Direct wiring: a lamp fed by its board, without a PLC")
+reset(); source(); transfo(kva=100)
+b = board(cal=16)
+lamp = device()
+vm.ss("@s", "elec.dir", 1, lamp)
+vm.ss("n1q0", "elec.out", 0, None)
+
+
+def rd(d):
+    vm.run_function("elec:dev/rdout", d, d.nbt["data"])
+    return S(d, "sig")
+
+
+tick()
+check(rd(lamp) == 1, "direct: lit as soon as the board breaker is closed (PLC output Q1 off)")
+vm.ss("@s", "elec.st", 0, b)
+tick()
+check(rd(lamp) == 0, "direct: off when the board breaker is open")
+vm.ss("@s", "elec.st", 1, b); vm.ss("@s", "elec.dir", 0, lamp)
+tick()
+check(rd(lamp) == 0, "wired to a PLC output again: follows Q1 (off)")
+
+# ------------------------------------------------------------------ 1.3: MV cells, remote control
+import re as _re
+
+
+def hreset():
+    reset()
+    for k in [k for k in vm.scores if isinstance(k[0], str) and _re.fullmatch(r"(hps|hm|hi|hq|hd|hk|hf|hb|hx|hy|hc)\d+(_\d+)?", k[0])]:
+        del vm.scores[k]
+    vm.storage.pop("elec:acr", None)
+    vm.dialogs.clear()
+
+
+def cell(kind, p, pos=(30, 64, 0), **kw):
+    tags = ["elec.hta", f"elec.{kind}"] + (["elec.qmdm"] if kind in ("qm", "dm") else [])
+    e = mk(tags, {"net": p}, pos, net=p)
+    vm.run_function("elec:hta/defaults", e)
+    for k, v in kw.items():
+        vm.ss("@s", f"elec.{k}", v, e)
+    if kind == "im":
+        vm.run_function("elec:hta/key", e)
+    if kind in ("qm", "dm"):
+        e.nbt["data"]["tr"] = kw.get("tr", 0)
+    return e
+
+
+def htick(loads=None):
+    vm.ss("#tick", "elec", (vm.gs("#tick", "elec", None) or 0) + 1, None)
+    for s_ in ents("elec.source"):
+        vm.run_function("elec:hta/src_tick", s_, s_.nbt["data"])
+    vm.run_function("elec:hta/rec", None)
+    vm.run_function("elec:bus/reset", None)
+    for s_ in ents("elec.source"):
+        if S(s_, "st") == 1:
+            vm.run_function("elec:grid/src_pub", s_, s_.nbt["data"])
+    vm.run_function("elec:hta/tick", None)
+    for t_ in ents("elec.transfo"):
+        vm.run_function("elec:grid/tr_pub", t_)
+    for c in ents("elec.cof"):
+        vm.run_function("elec:grid/cof_pub", c)
+    for N, w in (loads or {}).items():
+        if vm.gs(f"n{N}", "elec.pw", None) == 1:
+            vm.ss(f"n{N}", "elec.load", w, None)
+            for k in (1, 2, 3):
+                vm.ss(f"n{N}", f"elec.l{k}", w // 3, None)
+    for c in ents("elec.cof"):
+        vm.run_function("elec:grid/cof_prot", c)
+    for t_ in ents("elec.transfo"):
+        vm.run_function("elec:grid/tr_prot", t_)
+    for d in ents("elec.dm"):
+        vm.run_function("elec:hta/dm_prot", d, d.nbt["data"])
+
+
+def hrun(n, loads=None):
+    for _ in range(n):
+        htick(loads)
+
+
+def G(h, o="elec.pw"):
+    return vm.gs(h, o, None)
+
+
+def log():
+    from sim import render_plain
+    return [render_plain([x["contents"]]) for x in vm.storage.get("elec:acr", {}).get("log", [])]
+
+
+print("MV substation: PS1 -> IM -> busbar of poste 1 -> QM -> transformer 1 -> board")
+hreset()
+ps1 = source(1)
+tr1 = transfo(kva=400)
+b1 = board(cal=63)
+im1 = cell("im", 1, lnk=1, tc=1)
+qm1 = cell("qm", 1, tr=1)
+check(im1.nbt["data"]["nx"] == "hf1" and im1.nbt["data"]["ck"] == 11, "IM linked to the feeder of PS1 (node hf1, cable key 11)")
+htick()
+check(G("hx1") == 1 and G("hb1") == 0 and G("t1") == 0 and G("n1") == 0, "IM open: busbar dead, transformer claimed by its QM and not fed")
+vm.ss("@s", "elec.st", 1, im1)
+htick()
+check(G("hb1") == 1 and G("t1") == 0, "IM closed: busbar live, QM still open")
+vm.ss("@s", "elec.st", 1, qm1)
+htick()
+check(G("hy1") == 1 and G("t1") == 1 and G("n1") == 1, "QM closed: transformer and board energised")
+check(G("hm1", "elec.mst") == 2 and G("hps1", "elec.mst") == 2 and G("hi1_1", "elec.mst") == 2 and G("hq1_1", "elec.mst") == 2,
+      "remote control mirrors: PS1 closed, poste 1 live, IM closed, QM closed")
+vm.run_function("elec:hta/malt", im1)
+check(S(im1, "gnd") == 0, "interlock: the earthing switch cannot be closed while the switch is closed")
+
+print("Loop between two MV substations, back-feed of an open primary substation")
+ps2 = source(2)
+vm.ss("@s", "elec.st", 0, ps2)
+im_a = cell("im", 1, lnk=12, st=1)            # poste 1 -> poste 2
+im_b = cell("im", 2, lnk=11, st=1, tc=1)      # poste 2 -> poste 1 (motorised)
+im_c = cell("im", 2, lnk=2, st=1)             # poste 2 -> feeder of PS2 (open)
+check(im_a.nbt["data"]["ck"] == im_b.nbt["data"]["ck"] == 1012, "both ends of the loop cable share key 1012")
+htick()
+check(G("hb2") == 1 and G("hb2", "elec.src") == 1, "poste 2 fed by PS1 through the loop")
+check(G("hf2") == 1 and G("s2") == 1 and G("hf2", "elec.src") == 1, "the feeder cable of the open PS2 is back-fed (source: PS1)")
+vm.ss("@s", "elec.st", 0, im_b)
+htick()
+check(G("hb2") == 0 and G("hf2") == 0, "loop opened at poste 2: poste 2 and the PS2 cable de-energised")
+vm.ss("@s", "elec.st", 0, im_c)
+vm.ss("@s", "elec.st", 1, ps2)
+vm.ss("@s", "elec.st", 1, im_c)
+htick()
+check(G("hb2") == 1 and G("hb2", "elec.src") == 2, "PS2 closed: poste 2 now fed by PS2")
+
+print("Earth fault: earthing a live cable trips the feeder, slow recloser")
+vm.ss("@s", "elec.st", 1, ps2)
+vm.ss("@s", "elec.gnd", 1, im_b)              # open at poste 2, but the cable is live from poste 1
+htick()
+check(G("hps1", "elec.mst") == 3 and G("hps1", "elec.rtm") == 300 and G("hps1", "elec.rnb") == 1,
+      "PS1 trips (mirror 'tripped'), recloser armed for 15 s")
+check(len(log()) == 1 and "PS1" in log()[0] and "15 s" in log()[0] or "PS1" in log()[0] and "15 s" in log()[0], f"logged at the desk: {log()[:1]}")
+htick()
+check(S(ps1, "st") == 2 and G("s1") == 0 and G("hb1") == 0, "the PS1 breaker opened (trip applied on the next tick), poste 1 dead")
+hrun(300)
+check(G("hps1", "elec.rnb") == 2 and S(ps1, "st") == 2, "reclosed after 15 s onto the same earth: final trip")
+check(G("hps1", "elec.rtm") == 0, "no other attempt")
+vm.ss("@s", "elec.gnd", 0, im_b)
+htick()
+check(S(ps1, "st") == 2, "fault removed: PS1 stays open until an operator closes it")
+
+print("Remote control desk (ACR)")
+op = Ent({}); op.nbt["Tags"] = []
+vm.run_function("elec:acr/xf_ps", op, {"s": 1})
+check(G("hps1", "elec.mst") == 2 and G("hps1", "elec.rnb") == 0, "close order: mirror closed at once, recloser re-armed")
+htick()
+check(S(ps1, "st") == 1 and G("hb1") == 1, "the PS1 breaker closes on the next tick, poste 1 live again")
+check(vm.gs("@s", "elec.acrr", op) == 1, "the desk view is refreshed at the end of the tick, once the order is applied")
+vm.run_function("elec:acr/refresh", op)
+check(vm.dialogs and vm.gs("@s", "elec.acrr", op) == 0 and ("Poste HTA n°1" in vm.dialogs[-1] or "MV substation No. 1" in vm.dialogs[-1])
+      and ("● sous tension" in vm.dialogs[-1] or "● energised" in vm.dialogs[-1]), "desk view: poste 1 shown live again")
+vm.ents.remove(ps1)                            # its chunk is no longer loaded
+hrun(2)
+check(G("s1") == 1 and G("hb1") == 1 and G("t1") == 1, "PS1 not loaded: it keeps feeding the network (mirror)")
+vm.run_function("elec:acr/xo_ps", op, {"s": 1})
+htick()
+check(G("s1") == 0 and G("hb1") == 0 and G("n1") == 0, "remote opening of the unloaded PS1: network de-energised at once")
+vm.ents.append(ps1)
+htick()
+check(S(ps1, "st") == 0 and G("hps1", "elec.mst") == 1, "back in a loaded chunk, the PS1 breaker applies the order")
+vm.ss("@s", "elec.lock", 1, ps1)
+htick()
+vm.run_function("elec:acr/xf_ps", op, {"s": 1})
+htick()
+check(S(ps1, "st") == 0 and G("hps1", "elec.mst") == 11, "padlocked on site: remote closing refused")
+vm.ss("@s", "elec.lock", 0, ps1); vm.ss("@s", "elec.st", 1, ps1)
+vm.ss("@s", "elec.st", 1, im_b)
+htick()
+vm.ss("#p", "elec", 2, None)
+vm.run_function("elec:acr/xo_im", op, {"p": 2, "l": 11, "n": "poste 1"})
+check(G("hi2_11", "elec.mst") == 1, "remote opening of IM poste 2 <-> poste 1: mirror open")
+htick()
+check(S(im_b, "st") == 0, "the motorised IM opens")
+vm.ss("@s", "elec.tc", 0, im_b)
+htick()
+vm.run_function("elec:acr/xf_im", op, {"p": 2, "l": 11, "n": "poste 1"})
+htick()
+check(S(im_b, "st") == 0 and G("hi2_11", "elec.mst") == 101, "IM without motor: remote closing refused")
+
+print("Breaker cell DM: overcurrent relay I>")
+hreset()
+ps1 = source(1)
+tr3 = transfo(kva=400, net=3)
+b3 = board(net=3, tr=3, cal=250, icu=36000, ddr=0, ir=100, tgbt=True)
+im1 = cell("im", 1, lnk=1, st=1)
+dm = cell("dm", 1, tr=3, st=1, ith=20, tdl=10)
+hrun(5, {3: 60000})
+check(S(dm, "st") == 1 and S(dm, "amp") == 60000 // 3464, f"60 kVA: I = {S(dm, 'amp') / 10} A < I> 2 A, no trip")
+n = 0
+while S(dm, "st") == 1 and n < 100:
+    htick({3: 150000}); n += 1
+check(S(dm, "st") == 2 and S(dm, "cause") == 1 and n == 10, f"150 kVA: I = {S(dm, 'amp') / 10} A > 2 A, trip after {n} ticks (delay 0.5 s)")
+htick({3: 150000})
+check(G("t3") == 0 and G("n3") == 0, "transformer 3 and its board de-energised")
+check(any("DM" in l for l in log()), "logged at the desk")
+
+print("Switch-fuse cell QM: arc on the transformer blows the MV fuses")
+hreset()
+ps1 = source(1)
+tr1 = transfo(kva=400)
+im1 = cell("im", 1, lnk=1, st=1)
+qm1 = cell("qm", 1, tr=1, st=1)
+htick()
+vm.run_function("elec:grid/ht_arc", tr1, tr1.nbt["data"])
+check(S(qm1, "st") == 3 and S(tr1, "st") == 1, "the QM fuses blow, the transformer itself is intact")
+htick()
+check(G("t1") == 0 and S(ps1, "st") == 1, "transformer de-energised, PS1 still closed (selectivity)")
+vm.run_function("elec:hta/fuses", qm1)
+check(S(qm1, "st") == 3, "fuse replacement refused while the cell is not earthed")
+vm.run_function("elec:hta/malt", qm1)
+vm.run_function("elec:hta/fuses", qm1)
+check(S(qm1, "gnd") == 1 and S(qm1, "st") == 0, "earthed: fuses replaced, switch open")
+vm.run_function("elec:hta/close", qm1)
+check(S(qm1, "st") == 0, "interlock: no closing while earthed")
+vm.run_function("elec:hta/malt", qm1); vm.run_function("elec:hta/close", qm1)
+htick()
+check(S(qm1, "st") == 1 and G("t1") == 1, "earth opened, switch closed: transformer back in service")
+
+print("Placing a QM / DM cell: it takes the nearest transformer that no other cell feeds")
+hreset()
+source(1); transfo(kva=400, net=1); transfo(kva=400, net=2)
+q = cell("qm", 1, tr=1)
+d = mk(["elec.hta", "elec.dm", "elec.new"], {"net": 1}, (31, 64, 0), net=1)
+vm.run_function("elec:hta/defaults", d)
+vm.run_function("elec:hta/def_tr", d)
+check(S(d, "tr") == 2 and d.nbt["data"]["tr"] == 2, "TR1 already fed by the QM: the new DM feeds TR2")
 print("failures:", fails)

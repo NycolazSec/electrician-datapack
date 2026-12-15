@@ -45,6 +45,10 @@ EVENTS = {
     "hta":            (["hta"], "Interrupteur HTA manœuvré", "HV switch operated", {"attenuation_distance": 24}),
     "mise_sous_tension": (["mise_sous_tension"], "Mise sous tension", "Energised", {}),
     "fusibles":       (["fusibles"], "Fusibles HTA fondus", "HV fuses blow", {"attenuation_distance": 32}),
+    "omt":            (["omt"], "Interrupteur HTA télécommandé", "Remote-controlled HV switch", {"attenuation_distance": 24}),
+    "malt":           (["malt"], "Sectionneur de terre manœuvré", "Earthing switch operated", {"attenuation_distance": 16}),
+    "acr.alarme":     (["acr_alarme"], "Alarme de téléconduite", "Control room alarm", {"attenuation_distance": 16}),
+    "acr.bip":        (["acr_bip"], "Commande à distance envoyée", "Remote command sent", {}),
     # faults
     "arc.petit":      (["arc_petit_1", "arc_petit_2"], "Arc électrique", "Electric arc", {"attenuation_distance": 24}),
     "arc.fort":       (["arc_fort"], "Court-circuit violent", "Violent short circuit", {"attenuation_distance": 48}),

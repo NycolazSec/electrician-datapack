@@ -27,6 +27,9 @@ class VM:
         self.scores = {}          # (holder, obj) -> int
         self.storage = {}         # "elec:tok" -> dict
         self.cache = {}
+        self.players = []         # entities that "@a[...]" selectors can match (none unless a test adds some)
+        self.daytime = 1000       # time query time
+        self.dialogs = []         # dialog show commands, for the tests
         if os.environ.get("ELEC_LANG") == "en":   # English side of the datapack
             self.scores[("#lang", "elec")] = 1
 
@@ -45,11 +48,11 @@ class VM:
     def select(self, sel, ctx):
         if sel == "@s":
             return [ctx]
-        m = re.fullmatch(r"@([es])\[(.*)\]", sel)
+        m = re.fullmatch(r"@([esa])\[(.*)\]", sel)
         if not m:
             return []
-        pool = [ctx] if m.group(1) == "s" else list(self.ents)
-        m = re.fullmatch(r"@[es]\[(.*)\]", sel)
+        pool = {"s": [ctx], "e": list(self.ents), "a": list(self.players)}[m.group(1)]
+        m = re.fullmatch(r"@[esa]\[(.*)\]", sel)
         args, depth, cur = [], 0, ""
         for ch in m.group(1):
             if ch == "," and depth == 0:
@@ -91,7 +94,7 @@ class VM:
                 continue
             if path[i] == "[":
                 j = path.index("]", i)
-                toks.append(("idx", int(path[i + 1:j])))
+                toks.append(("all", None) if j == i + 1 else ("idx", int(path[i + 1:j])))
                 i = j + 1
                 continue
             m = re.compile(r"[A-Za-z0-9_]+").match(path, i)
@@ -107,7 +110,12 @@ class VM:
                     return None
                 cur = cur[v]
             elif kind == "idx":
+                if not isinstance(cur, list) or not -len(cur) <= v < len(cur):
+                    return None
                 cur = cur[v]
+            elif kind == "all":
+                if not isinstance(cur, list):
+                    return None
             else:
                 if not isinstance(cur, dict):
                     return None
@@ -129,6 +137,8 @@ class VM:
             cur[v] = val
         elif mode == "append":
             cur.setdefault(v, []).append(val)
+        elif mode == "prepend":
+            cur.setdefault(v, []).insert(0, val)
         elif mode == "merge":
             cur.setdefault(v, {}).update(val)
 
@@ -213,7 +223,7 @@ class VM:
                 if not ok:
                     return self.store_fail(store, ctx)
                 continue
-            m = re.match(r"store (result|success) (score|storage) (\S+) (\S+)( int 1)? ", rest)
+            m = re.match(r"store (result|success) (score|storage|entity) (\S+) (\S+)( int 1)? ", rest)
             if m:
                 store = (m.group(1), m.group(2), m.group(3), m.group(4))
                 rest = rest[m.end():]
@@ -233,7 +243,7 @@ class VM:
                 return None
             if rest.startswith(("as @e", "as @a", "positioned ", "on ")):
                 return None
-            m = re.match(r"(if|unless) entity (@[es]\[[^ ]*\]) ", rest)
+            m = re.match(r"(if|unless) entity (@[esa]\[[^ ]*\]) ", rest)
             if m:
                 ok = bool(self.select(m.group(2), ctx))
                 if m.group(1) == "unless":
@@ -256,6 +266,9 @@ class VM:
             val = 1 if val else 0
         if dest == "score":
             self.ss(a, b, val, ctx)
+        elif dest == "entity":
+            assert a == "@s", a
+            self.set_path(ctx.nbt, b, val, "set")
         else:
             self.set_path(self.storage.setdefault(a, {}), b, val, "set")
         return val
@@ -342,7 +355,24 @@ class VM:
         if m:
             v = self.get_path(self.src(m.group(1), m.group(2), ctx), m.group(3))
             return int(v)
-        m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append|merge) value (.*)$", line)
+        m = re.match(r"scoreboard players reset (\S+) (\S+)$", line)
+        if m:
+            h = ctx if m.group(1) == "@s" else m.group(1)
+            self.scores.pop((h.key if isinstance(h, Ent) else h, m.group(2)), None)
+            return 1
+        if line == "time query time":
+            return self.daytime
+        if line.startswith("dialog show "):
+            self.dialogs.append(line)
+            return 1
+        m = re.match(r"data remove (entity|storage) (\S+) (\S+)\[(\d+)\]$", line)
+        if m:
+            lst = self.get_path(self.src(m.group(1), m.group(2), ctx), m.group(3))
+            if isinstance(lst, list) and int(m.group(4)) < len(lst):
+                del lst[int(m.group(4))]
+                return 1
+            return 0
+        m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append|prepend|merge) value (.*)$", line)
         if m:
             self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), parse_snbt_full(m.group(5)), m.group(4))
             return 1
@@ -352,6 +382,10 @@ class VM:
             if v is None:
                 return 0
             import copy
+            if m.group(7).endswith("[]"):       # append from a whole list: each element
+                for x in v:
+                    self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), copy.deepcopy(x), m.group(4))
+                return len(v)
             self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), copy.deepcopy(v), m.group(4))
             return 1
         if line.startswith(("playsound", "tellraw", "title", "particle", "tag ", "kill", "damage", "effect")):

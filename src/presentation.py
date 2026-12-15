@@ -347,13 +347,19 @@ def gal_data():
            ("progressif", T("Démarreur progressif", "Soft starter"), T("rampe · 3 × In", "ramp · 3 × In")),
            ("variateur", T("Variateur de vitesse", "Variable speed drive"), "10 – 60 Hz"),
            ("armoire", T("Armoire de distribution", "Distribution cabinet"), T("Q0 + 4 départs", "Q0 + 4 feeders"))])
+    HTA = (T("Cellules HTA et téléconduite · 20 kV", "MV switchgear and remote control · 20 kV"), [
+           ("im", T("Cellule interrupteur", "Switch cell"), T("IM · télécommandée", "IM · remote controlled")),
+           ("qm", T("Cellule interrupteur-fusibles", "Switch-fuse cell"), T("QM · protège un transfo", "QM · protects a transformer")),
+           ("dm", T("Cellule disjoncteur", "Circuit-breaker cell"), T("DM · relais I>", "DM · I> relay")),
+           ("cm", T("Cellule de mesure", "Metering cell"), T("CM · tension, puissance", "CM · voltage, power")),
+           ("acr", T("Pupitre de téléconduite", "Remote control desk"), T("ouvrir / fermer à distance", "remote open / close"))])
     OUT = (T("Outils", "Tools"), [("@tournevis", T("Tournevis isolé", "Insulated screwdriver"), T("câblage et réglages", "wiring and settings")),
            ("@vat", T("VAT", "Voltage tester"), T("absence de tension", "absence of voltage")),
            ("@multimetre", T("Multimètre", "Multimeter"), T("tension et état", "voltage and state")),
            ("@pince", T("Pince ampèremétrique", "Clamp meter"), T("courant et charge", "current and load")),
            ("@gants", T("Gants isolants", "Insulating gloves"), T("classe 0 · BT", "class 0 · LV")),
            ("@cadenas", T("Cadenas", "Padlock"), T("consignation", "lockout"))])
-    return [[AUTO], [RES], [CMD], [REC], [IND], [OUT]]
+    return [[AUTO], [RES], [HTA], [CMD], [REC], [IND], [OUT]]
 
 
 

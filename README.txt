@@ -64,6 +64,20 @@ MOTOR STARTERS AND CABINET (400 V)
    Screwdriver on a device: choose its feeder. An overload only cuts its feeder (selectivity).
    Right-click a handle: I / O of that breaker.
 
+WITHOUT A PLC
+   Screwdriver -> "⚡ Direct" button: lamp, heater, motor, conveyor or starter wired straight to a board's
+   network; it runs as soon as the breaker is closed. A device placed far from any PLC is wired direct by
+   default.
+
+MV SWITCHGEAR AND REMOTE CONTROL
+   Same substation No. = same busbar. IM: cable to a primary substation or another MV substation (loop).
+   QM: switch-fuse -> transformer. DM: breaker + I> relay (2 to 30 A, 0.2 to 2 s) -> transformer.
+   CM: metering. Right-click: I / O. Shift + right-click: earthing switch (interlocked while the device is closed).
+   Earth closed on a live cable = fault: the primary substation trips.
+   Remote control desk (right-click): open / close the primary substations and the remote-controlled IM
+   switches from afar, with a confirmation, alarms and a log. Recloser: one attempt after 15 s. Padlock = no
+   remote operation.
+
 SOUND EFFECTS
    Every device and tool has its own subtitled sounds (resource pack).
 
