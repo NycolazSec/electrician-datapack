@@ -75,6 +75,25 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
   causes an arc flash.
 - The **clamp meter** shows the current, the breaker rating and the transformer load.
 
+## MV switchgear and remote control
+
+- **Modular MV cells**, air insulated (2 blocks high), with a mimic diagram, VPIS voltage presence lamps, a
+  position indicator and an earthing switch. Cells with the same substation number share the busbar.
+  - **IM switch**: links the busbar to the feeder of a primary substation or to the busbar of another MV
+    substation. Linked substations form a **loop** that can be fed from either end.
+  - **QM switch-fuse**: feeds a transformer; a fault on the transformer blows the MV fuses and the striker opens
+    the switch.
+  - **DM circuit breaker**: feeds a transformer, with an adjustable I> relay (2 to 30 A threshold, 0.2 to 2 s
+    delay) and an instantaneous trip on short circuit.
+  - **CM metering**: busbar voltage and power drawn by the substation.
+- **Interlocks**: no earthing on a closed device, no closing on the earth, padlock. Closing the earthing switch
+  on a cable that is still live causes an **earth fault**: the primary substation feeder trips.
+- **Remote control desk**: like a grid control room, it opens and closes the primary substations and the
+  remote-controlled IM switches from afar, with a confirmation, alarms and a timestamped log. A **recloser**
+  tries once 15 s after a trip on fault, then trips for good if the fault is still there. A device padlocked on
+  site refuses any remote operation. A primary substation in an unloaded chunk keeps feeding the grid and can
+  still be operated remotely.
+
 ## Industrial power
 
 - **Motor starters**: a starter is wired to a PLC output Q, and the motor to the same output; the starter
@@ -86,6 +105,9 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
   - **Soft starter**: 2, 5 or 10 s ramp limited to 3 × In, then a bypass contactor.
   - **Variable speed drive**: 10 to 60 Hz, 1 to 10 s ramps, no inrush current, speed and current on its screen.
   - Run (13-14) and fault (97-98) contacts to wire to PLC inputs.
+- **Without a PLC**: with the screwdriver, the **⚡ Direct** button wires a lamp, a heater, a motor, a conveyor
+  or a starter straight to a board's network: it runs as soon as the breaker is closed. A device placed far
+  from any PLC is wired direct by default.
 - **Locked rotor**: put a block in front of the motor shaft and it draws 6 × In. An overload relay set to In
   cuts it within seconds; with Ir set too high, the winding burns out after 15 s.
 - **Distribution cabinet**: a main breaker Q0 and four feeders D1 to D4, each with its own rating (2 to 63 A),
@@ -151,7 +173,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=0ba1ba1c67d41ac3dc4994c4e124329ffecfbdb8
+resource-pack-sha1=3a15e24b1207578e4ba9064d83f00b66395071f5
 require-resource-pack=true
 ```
 

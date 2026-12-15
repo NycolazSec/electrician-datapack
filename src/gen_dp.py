@@ -1036,6 +1036,7 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui_canvas.py
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "grid.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prot.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indus.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hta.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 
 # =====================================================================  PACK FILES

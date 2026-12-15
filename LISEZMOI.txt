@@ -64,6 +64,20 @@ DÉPARTS MOTEURS ET ARMOIRE (400 V)
    Tournevis sur un appareil : choix de son départ. Une surcharge ne coupe que son départ (sélectivité).
    Clic droit sur une manette : I / O de ce disjoncteur.
 
+SANS AUTOMATE
+   Tournevis -> bouton "⚡ Direct" : lampe, radiateur, moteur, convoyeur ou démarreur câblé directement sur
+   le réseau d'un coffret ; il fonctionne dès que le disjoncteur est fermé. Posé loin de tout automate,
+   l'appareil est câblé en direct d'office.
+
+CELLULES HTA ET TÉLÉCONDUITE
+   Même n° de poste = même jeu de barres. IM : câble vers un poste source ou un autre poste HTA (boucle).
+   QM : interrupteur-fusibles -> transfo. DM : disjoncteur + relais I> (2 à 30 A, 0,2 à 2 s) -> transfo.
+   CM : mesure. Clic droit : I / O. Maj + clic droit : sectionneur de terre (verrouillé si l'appareil est fermé).
+   Terre fermée sur un câble sous tension = défaut : le poste source déclenche.
+   Pupitre ACR (clic droit) : ouvrir / fermer à distance les postes sources et les IM télécommandées,
+   avec confirmation, alarmes et journal. Réenclencheur : un essai après 15 s. Cadenas = pas de
+   manœuvre à distance.
+
 BRUITAGES
    Chaque appareil et chaque outil a ses sons, sous-titrés (resource pack).
 

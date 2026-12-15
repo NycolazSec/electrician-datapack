@@ -369,6 +369,15 @@ def p_resource_or_inline(s, i, arg):
     return p_regex(RL)(s, i, arg)
 
 
+def p_resource(s, i, arg):
+    """resource id; a vanilla id must exist in its registry (e.g. time query <timeline>)"""
+    j = p_regex(RL)(s, i, arg)
+    reg, v = arg.get("registry", "").split(":")[-1], s[i:j]
+    if reg in REG and (":" not in v or v.startswith("minecraft:")) and v.split(":")[-1] not in REG[reg]:
+        raise PErr(f"{v} absent du registre {reg}")
+    return j
+
+
 PARSERS = {
     "minecraft:entity": p_entity, "minecraft:score_holder": p_entity, "minecraft:game_profile": p_entity,
     "minecraft:objective": p_regex(r"[A-Za-z0-9_.\-+]+"), "minecraft:objective_criteria": p_regex(r"[A-Za-z0-9_.\-:]+"),
@@ -381,7 +390,7 @@ PARSERS = {
     "minecraft:item_stack": p_item, "minecraft:item_predicate": p_item,
     "minecraft:nbt_compound_tag": p_snbt(True), "minecraft:nbt_tag": p_snbt(), "minecraft:component": p_snbt(),
     "minecraft:nbt_path": p_path, "minecraft:message": p_greedy, "minecraft:greedy_string": p_greedy,
-    "minecraft:resource_location": p_regex(RL), "minecraft:function": p_regex(RL), "minecraft:resource": p_regex(RL),
+    "minecraft:resource_location": p_regex(RL), "minecraft:function": p_regex(RL), "minecraft:resource": p_resource,
     "minecraft:resource_or_tag": p_regex(RL), "minecraft:dimension": p_regex(RL), "minecraft:loot_table": p_resource_or_inline,
     "minecraft:loot_predicate": p_resource_or_inline, "minecraft:loot_modifier": p_resource_or_inline,
     "minecraft:dialog": p_resource_or_inline,
@@ -606,6 +615,11 @@ for c in ("ia", "ja", "ib", "jb", "ic", "jc", "na", "nb", "ph"):     # phase cur
     SAMPLE[c] = "3"
 for c in ("a1", "a2", "a3", "a4", "a5", "b1", "b2", "b3", "b4", "b5", "q"):
     SAMPLE[c] = "] [ %I0.0"
+# MV cells and remote control (1.3)
+SAMPLE.update({"lk": "11", "ck": "1012", "nx": "hb2", "lp": "2", "ua": "20", "ub": "5", "ra": "15", "rb": "0", "h1": "0", "h2": "8",
+               "m1": "3", "m2": "0", "msg": "PS1 : ouverture", "h": "hq", "xo": "31", "xf": "41", "go": "31", "co": "2111", "cf": "4111",
+               "bd": '[{type:"minecraft:plain_message",width:320,contents:{text:"x"}}]',
+               "ac": '[{label:{text:"x"},width:150,action:{type:"minecraft:run_command",command:"trigger elec.acr set 1"}}]'})
 
 
 def subst(line, fname):

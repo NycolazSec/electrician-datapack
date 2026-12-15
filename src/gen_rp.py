@@ -759,6 +759,146 @@ d.rectangle([0, 0, 31, 63], outline=(36, 38, 42))
 save(noise(img, 2, 77), "vfd_face")
 
 
+# ------------------------------------------------------------------ MV switchgear (1.3) and remote control desk
+flat("hta_bande", (64, 78, 96), 3, 16)
+img, d = new(32, 32, (226, 228, 226, 255))
+noise(img, 2, 101)
+for x in (0, 31):
+    d.line([x, 0, x, 31], fill=(196, 198, 196))
+d.line([0, 0, 31, 0], fill=(240, 242, 240))
+save(img, "hta_cote")
+
+HW = (232, 232, 228, 255)
+
+
+def hta_mimic(kind):
+    img, d = new(96, 48, (32, 33, 36, 255))
+    noise(img, 2, 110 + "imqdmcm".find(kind[0]))
+    d.rectangle([0, 0, 95, 47], outline=(72, 74, 78))
+    d.rectangle([4, 3, 91, 5], fill=HW)                                  # busbar
+    if kind == "cm":
+        d.rectangle([33, 5, 35, 14], fill=HW)
+        d.rectangle([30, 14, 38, 23], outline=HW)                         # fuse
+        d.line([34, 14, 34, 23], fill=HW)
+        d.rectangle([33, 23, 35, 26], fill=HW)
+        d.ellipse([27, 26, 41, 38], outline=HW)                           # voltage transformer
+        d.ellipse([27, 33, 41, 45], outline=HW)
+    else:
+        d.rectangle([33, 5, 35, 12], fill=HW)                             # to the fixed contact
+        if kind == "dm":
+            d.line([31, 9, 37, 15], fill=HW)                              # breaker cross
+            d.line([37, 9, 31, 15], fill=HW)
+        else:
+            d.rectangle([30, 11, 38, 12], fill=HW)                        # switch-disconnector contact
+        d.ellipse([32, 24, 36, 28], fill=HW)                              # pivot of the blade
+        d.rectangle([33, 27, 35, 47], fill=HW)                            # to the cable
+        if kind == "qm":
+            d.rectangle([30, 29, 38, 36], fill=(32, 33, 36), outline=HW)  # fuse
+            d.line([34, 29, 34, 36], fill=HW)
+        d.rectangle([35, 37, 56, 38], fill=HW)                            # earthing switch: fixed contact,
+        d.ellipse([54, 42, 58, 46], fill=HW)                              # blade pivot,
+        d.line([51, 47, 61, 47], fill=HW)                                 # earth
+        d.rectangle([44, 14, 54, 24], fill=(18, 18, 20), outline=(118, 120, 124))   # position flag window
+        for cx, cy in ((18, 22), (74, 34)):                               # operating shaft sockets
+            d.ellipse([cx - 6, cy - 6, cx + 6, cy + 6], fill=(78, 80, 84), outline=(120, 122, 126))
+            d.ellipse([cx - 3, cy - 3, cx + 3, cy + 3], fill=(12, 12, 14))
+            d.rectangle([cx - 1, cy - 2, cx + 1, cy + 2], fill=(70, 72, 76))
+        d.rectangle([15, 31, 21, 35], fill=(226, 190, 30))                # padlock hasps
+        d.rectangle([71, 42, 77, 45], fill=(226, 190, 30))
+    for x in HTA_VPIS_PX:                                                 # voltage presence indicators
+        d.rectangle([x - 4, 6, x + 4, 14], fill=(18, 18, 20), outline=(118, 120, 124))
+    d.polygon([(84, 20), (89, 29), (79, 29)], fill=(236, 188, 24))        # lightning flash sticker
+    d.line([84, 22, 83, 25], fill=(20, 20, 20))
+    d.line([83, 25, 85, 25], fill=(20, 20, 20))
+    d.line([85, 25, 84, 28], fill=(20, 20, 20))
+    return img
+
+
+HTA_VPIS_PX = (72, 80, 88)
+for _k in ("im", "qm", "dm", "cm"):
+    save(hta_mimic(_k), "hta_syn_" + _k)
+
+
+def hta_bt(relay):
+    img, d = new(96, 28, (214, 216, 214, 255))
+    noise(img, 2, 120 + relay)
+    d.rectangle([0, 0, 95, 27], outline=(176, 178, 176))
+    d.rectangle([4, 4, 58, 24], fill=(244, 244, 240), outline=(170, 172, 170))   # label plate
+    for cx, cy in ((2, 2), (93, 2), (2, 25), (93, 25)):
+        d.point([cx, cy], fill=(120, 122, 126))
+    if relay:
+        d.rectangle([62, 3, 92, 25], fill=(58, 60, 64), outline=(36, 36, 40))   # protection relay
+        d.rectangle([65, 6, 89, 16], fill=(23, 40, 23))
+        for i, col in enumerate(((200, 200, 200), (200, 200, 200), (200, 200, 200), (210, 40, 30))):
+            d.rectangle([66 + 6 * i, 19, 69 + 6 * i, 22], fill=col)
+    else:
+        d.ellipse([70, 7, 84, 21], fill=(40, 42, 46), outline=(20, 20, 22))     # local / remote selector
+        d.rectangle([76, 8, 78, 14], fill=(236, 236, 232))
+        d.rectangle([88, 8, 91, 11], fill=(30, 90, 200))                        # remote control lamp
+    return img
+
+
+save(hta_bt(False), "hta_bt")
+save(hta_bt(True), "hta_bt_relais")
+
+
+def hta_door(kind):
+    img, d = new(48, 52, (234, 236, 234, 255))
+    noise(img, 2, 130 + "iqdc".find(kind[0]))
+    d.rectangle([0, 0, 47, 51], outline=(180, 182, 180))
+    d.rectangle([2, 2, 45, 49], outline=(220, 222, 220))
+    if kind == "qm":
+        d.rectangle([10, 7, 34, 21], fill=(34, 36, 40), outline=(150, 152, 150))       # fuse window
+        for x in (14, 21, 28):
+            d.rectangle([x, 9, x + 2, 19], fill=(226, 226, 220))
+            d.rectangle([x, 9, x + 2, 10], fill=(190, 40, 30))
+            d.rectangle([x, 18, x + 2, 19], fill=(190, 40, 30))
+    elif kind == "dm":
+        d.rectangle([11, 5, 35, 31], fill=(40, 42, 46), outline=(24, 24, 26))           # breaker front
+        d.ellipse([14, 9, 21, 16], fill=(200, 36, 30))                                  # O
+        d.ellipse([25, 9, 32, 16], fill=(20, 20, 22), outline=(90, 92, 96))             # I
+        txt(img, 16, 11, "O", (250, 250, 250, 255))
+        txt(img, 27, 11, "I", (250, 250, 250, 255))
+        d.rectangle([16, 20, 30, 23], fill=(236, 200, 40))                              # spring charged
+        d.rectangle([20, 25, 26, 28], fill=(230, 230, 226))                             # position window
+    else:
+        for x in (15, 22, 29):                                                          # inspection windows
+            d.rectangle([x, 8, x + 3, 18], fill=(40, 44, 50), outline=(150, 152, 150))
+            d.line([x + 1, 9, x + 1, 12], fill=(110, 116, 124))
+    y0 = 36 if kind == "dm" else 28
+    d.polygon([(24, y0), (30, y0 + 9), (18, y0 + 9)], fill=(236, 188, 24), outline=(20, 20, 20))
+    d.line([24, y0 + 3, 23, y0 + 5], fill=(20, 20, 20))
+    d.line([23, y0 + 5, 25, y0 + 6], fill=(20, 20, 20))
+    for y in range(43, 49, 2):
+        d.line([12, y, 35, y], fill=(170, 172, 170))                                    # louvres
+    return img
+
+
+for _k, _n in (("im", "hta_porte"), ("qm", "hta_porte_qm"), ("dm", "hta_porte_dm"), ("cm", "hta_porte_cm")):
+    save(hta_door(_k), _n)
+
+img, d = new(94, 52, (10, 18, 36, 255))
+d.rectangle([0, 0, 93, 51], outline=(44, 52, 68))
+d.rectangle([2, 2, 91, 5], fill=(28, 58, 108))
+for x in range(4, 92, 11):
+    d.line([x, 7, x, 49], fill=(16, 26, 48))
+save(img, "acr_ecran")
+img, d = new(16, 32, (196, 199, 196, 255))
+noise(img, 3, 141)
+for y in (0, 10, 21):
+    d.line([0, y, 15, y], fill=(150, 152, 150))
+    d.rectangle([6, y + 4, 9, y + 5], fill=(80, 82, 86))
+save(img, "acr_caisson")
+img, d = new(16, 16, (184, 30, 30, 255))
+d.rectangle([2, 2, 13, 5], fill=(40, 40, 43))
+d.rectangle([2, 2, 4, 7], fill=(40, 40, 43))
+d.rectangle([11, 2, 13, 7], fill=(40, 40, 43))
+for i in range(3):
+    for j in range(3):
+        d.point([5 + 3 * i, 8 + 2 * j], fill=(240, 240, 236))
+save(img, "acr_tel")
+
+
 # ------------------------------------------------------------------ models
 LOCAL2MODEL = {"front": "north", "back": "south", "px": "west", "nx": "east", "up": "up", "down": "down"}
 

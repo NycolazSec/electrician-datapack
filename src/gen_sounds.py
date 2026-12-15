@@ -585,10 +585,49 @@ def s_demontage(rng):
     return b.x
 
 
+# ------------------------------------------------------------------ MV switchgear (1.3)
+def s_omt(rng):
+    """Motor-operated switch (remote control): the gear motor charges the spring, then the switch snaps."""
+    d = 0.85
+    t = tt(d)
+    f = 140 + 130 * np.minimum(1, t / 0.2)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    x = sum(a * np.sin(k * ph) for k, a in ((1, 1.0), (2, 0.55), (3, 0.35), (5, 0.2), (7, 0.1)))
+    x = x + 0.35 * filt(rng.standard_normal(len(t)), 900, 5000)
+    x = x * np.minimum(1, t / 0.03) * np.clip((d - t) / 0.06, 0, 1)
+    b = Buf(d + 1.25).add(filt(x, lo=70), 0, 0.3)
+    for i in range(int(d / 0.055)):                                              # gear train
+        b.add(click(rng, 2500, 9000, 0.0008), 0.02 + 0.055 * i, 0.05)
+    b.add(s_hta(rng), d - 0.32, 1.0)
+    return b.x
+
+
+def s_malt(rng):
+    """Earthing switch: lever pulled, heavy spring-operated blades slam on the earth contacts."""
+    b = Buf(0.9).add(slide(rng, 0.25, 250, 2500), 0, 0.15)
+    b.add(thump(120, 50, 0.1), 0.26, 1.2).add(click(rng, 300, 5000, 0.008), 0.26, 1.0)
+    b.add(modes(rng, [210, 520, 980, 1640], [0.3, 0.2, 0.15, 0.1], [0.6, 0.45, 0.3, 0.15]), 0.26, 0.5)
+    b.add(click(rng, 1500, 7000, 0.003), 0.36, 0.25)
+    return b.x
+
+
+def s_acr_alarme(rng):
+    """Control room alarm (SCADA): two alternating tones, twice."""
+    b = Buf(1.25)
+    for i, f in enumerate((880, 660, 880, 660)):
+        b.add(beep(f, 0.26, 0.15, 0.01, 0.02), 0.3 * i, 0.8)
+    return b.x
+
+
+def s_acr_bip(rng):
+    """Command accepted by the remote control system."""
+    return Buf(0.35).add(beep(1320, 0.07, 0.1), 0, 0.6).add(beep(1760, 0.1, 0.1), 0.09, 0.6).x
+
+
 # ------------------------------------------------------------------ output
 PEAK_DB = {"moteur_marche": -9, "convoyeur": -10, "moteur_bloque": -7, "variateur": -14, "progressif": -11, "moteur_grille": -3, "transfo": -9, "poste": -8, "moteur_demarrage": -5,
            "moteur_arret": -7, "mise_sous_tension": -4, "relais": -6, "clavier": -8, "vat_absence": -6,
-           "transfert": -6, "cpi_alarme": -3, "vat_ht": -3, "vat_presence": -3, "choc": -4}
+           "transfert": -6, "cpi_alarme": -3, "vat_ht": -3, "vat_presence": -3, "choc": -4, "acr_alarme": -4, "acr_bip": -8, "omt": -2}
 
 
 def finish(name, x):
