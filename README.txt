@@ -39,6 +39,9 @@ HV / MV / LV GRID
    (10 to 125 A, curve B/C/D, Icu 3 to 25 kA, RCD 30/300 mA), transformer rating (25 to 2500 kVA)
    and earthing system (TT, TN-S, TN-C, IT). Older boards stay on "Direct".
    MLVS (main LV switchboard): 100 to 630 A, Ir 0.7 to 1 In, Icu 25 to 100 kA.
+   MLVS -> boards: screwdriver on a board, gold row MLVS1..MLVS8 = fed by the MLVS of that network
+   (a board placed near an MLVS is fed by it). The MLVS carries the load of its boards; an overload
+   on a board trips that board only. A board does not need a PLC: it feeds its own network.
    Each board shows its short-circuit current Icc: Icc > Icu -> the breaker blows up and the
    upstream breaker trips; Icc > Ics -> it trips but must be replaced.
    TT: only the RCD clears an insulation fault. TN-S: the magnetic release clears it (short cable).

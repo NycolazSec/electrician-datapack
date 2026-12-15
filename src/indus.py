@@ -849,7 +849,7 @@ cfgFD = ([bc(f"{a}A", 311 + i, "aqua", f"Calibre du disjoncteur du départ : {a}
          [bc(c, 321 + i, "yellow", tip) for i, (c, k, tip) in enumerate(CURVES)] +
          [bc(u, 331 + i, "gold", f"Étiquette du départ : {u}", 70) for i, u in enumerate(USAGE)] +
          [bc("◀ Retour", 300, "gray", "Revenir au disjoncteur de tête Q0", 60), OK])
-assert cfgARM[17 + len(CAL_COF) + 3 + len(ICU_COF)]["label"]["text"] == "30mA"
+assert cfgARM[UP0 + len(CAL_COF) + 3 + len(ICU_COF)]["label"]["text"] == "30mA"
 F["data/elec/function/init/ui.mcfunction"] += "".join(
     f"data modify storage elec:tok {k} set value {snbt(v)}\n"
     for k, v in [("cfgQOD", cfgQOD), ("cfg1D", cfg1D), ("cfgARM", cfgARM), ("cfgFD", cfgFD)] + [(f"cfg_{t}", CFG_DRV[t]) for t in DRIVES])
@@ -870,7 +870,7 @@ patch("ui/cfg_open", "execute if score #i elec matches 0.. run function elec:ui/
               f'execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.hint set value "{HINT_DRV.format(spec=SPEC_HINT[t])}"',
               f"execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.acts set from storage elec:tok cfg_{t}")] +
           [f'execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.title set value "Armoire de distribution – Q0 (tête)"',
-           f'execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.hint set value "Blanc : réseau alimenté · Or : amont · Bleu : calibre de Q0 · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel · D1 à D4 ▸ : régler un départ"',
+           f'execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.hint set value "Blanc : réseau alimenté · Or : amont, transformateur ou TGBT · Bleu : calibre de Q0 · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel · D1 à D4 ▸ : régler un départ"',
            f"execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.acts set from storage elec:tok cfgARM",
            f"execute if entity {CFGC},tag=elec.armoire] if score @s elec.fsel matches 1..4 run function elec:arm/cfg_fd",
            "execute if score #i elec matches 0.. run function elec:ui/cfg_mark with storage elec:ui d"]))
@@ -899,8 +899,8 @@ patch("ui/cfg_idx", "execute store result storage elec:ui d.i int 1 run scoreboa
            "execute if entity @s[tag=elec.api] run scoreboard players add #k6 elec 8",
            "execute if entity @s[tag=elec.borne] run scoreboard players operation #k6 elec = @s elec.dep",
            "execute if entity @s[tag=elec.borne] run scoreboard players add #k6 elec 8"] +
-          idx_of("k", "armoire", "cal", CAL_COF, 17) + idx_of("k2", "armoire", "crb", (1, 2, 3), 17 + len(CAL_COF)) +
-          idx_of("k3", "armoire", "icu", ICU_COF, 20 + len(CAL_COF)) + idx_of("k4", "armoire", "ddr", DDR, 20 + len(CAL_COF) + len(ICU_COF)) +
+          idx_of("k", "armoire", "cal", CAL_COF, UP0) + idx_of("k2", "armoire", "crb", (1, 2, 3), UP0 + len(CAL_COF)) +
+          idx_of("k3", "armoire", "icu", ICU_COF, UP0 + 3 + len(CAL_COF)) + idx_of("k4", "armoire", "ddr", DDR, UP0 + 3 + len(CAL_COF) + len(ICU_COF)) +
           ["execute store result storage elec:ui d.i int 1 run scoreboard players get #i elec"]))
 for t in DRIVES:     # the marked buttons are the ones expected
     assert CFG_DRV[t][BASE[t]]["label"]["text"] == "I1" and CFG_DRV[t][BASE[t] + 8]["label"]["text"] == "I1" and CFG_DRV[t][BASE[t] + 16]["label"]["text"] == "—"

@@ -39,6 +39,10 @@ RÉSEAU HTB / HTA / BT
    (10 à 125 A, courbe B/C/D, Icu 3 à 25 kA, différentiel 30/300 mA), puissance du transfo
    (25 à 2500 kVA) et régime de neutre (TT, TN-S, TN-C, IT). Les anciens coffrets restent en "Direct".
    TGBT : 100 à 630 A, Ir 0,7 à 1 In, Icu 25 à 100 kA.
+   TGBT -> coffrets : tournevis sur un coffret, ligne Or TGBT1..TGBT8 = alimenté par le TGBT de ce
+   réseau (un coffret posé près d'un TGBT est alimenté par lui). Le TGBT porte la charge de ses
+   coffrets ; une surcharge sur un coffret ne coupe que ce coffret. Un coffret n'a pas besoin
+   d'automate : il alimente son propre réseau.
    Chaque tableau affiche son courant de court-circuit Icc : Icc > Icu -> le disjoncteur explose et
    l'amont coupe ; Icc > Ics -> il coupe mais doit être remplacé.
    TT : seul le différentiel élimine un défaut d'isolement. TN-S : le magnétique coupe (câble court).

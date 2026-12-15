@@ -60,6 +60,15 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
   cas de court-circuit.
 - **TGBT** : disjoncteur de puissance en boîtier moulé de 100 à 630 A, réglage long retard Ir de 0,7 à 1 In,
   pouvoir de coupure Icu de 25 à 100 kA, bloc Vigi en option.
+- **TGBT → coffrets divisionnaires** : au tournevis, la ligne Or d'un coffret (ou d'une armoire) choisit son
+  amont : un transformateur (TR1 à TR8) ou le TGBT d'un autre réseau (TGBT1 à TGBT8). Le coffret n'est sous
+  tension que si ce TGBT est fermé, et le TGBT porte la charge de tous ses coffrets. Une surcharge ou un
+  court-circuit sur un coffret ne coupe que ce coffret (sélectivité) ; si son disjoncteur ne peut pas couper le
+  défaut, c'est le TGBT qui le coupe. L'Icc au coffret tient compte du câble depuis le TGBT. Un coffret posé
+  près d'un TGBT est alimenté par lui par défaut. Jusqu'à trois niveaux (TGBT → coffret → sous-coffret).
+- **Un coffret n'a pas besoin d'automate** : son numéro est celui du réseau qu'il alimente. À la pose, il prend
+  le réseau de l'automate le plus proche seulement si aucun autre tableau ne l'alimente déjà, sinon un réseau
+  libre.
 - **Courant de court-circuit et pouvoir de coupure** : chaque tableau calcule son Icc présumé à partir de la
   puissance du transformateur et de la longueur du câble, et l'affiche sur son écran. Si l'Icc dépasse l'Icu du
   disjoncteur, il explose et c'est l'amont qui coupe ; entre Ics et Icu, il coupe mais doit être remplacé.
@@ -178,7 +187,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=3a15e24b1207578e4ba9064d83f00b66395071f5
+resource-pack-sha1=2cd14b3b5fbfb0e903d197a5963db96864ec4436
 require-resource-pack=true
 ```
 

@@ -58,6 +58,14 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
   Thermal trip on overload, instant magnetic trip on a short circuit.
 - **Main LV switchboard (MLVS)**: moulded-case breaker 100 to 630 A, long-time setting Ir 0.7 to 1 In,
   breaking capacity Icu 25 to 100 kA, optional earth-leakage block.
+- **MLVS → sub-distribution boards**: with the screwdriver, the gold row of a board (or a cabinet) chooses its
+  upstream: a transformer (TR1 to TR8) or the MLVS of another network (MLVS1 to MLVS8). The board is live only
+  when that MLVS is closed, and the MLVS carries the load of all its boards. An overload or a short circuit on a
+  board trips that board only (selectivity); if its breaker cannot break the fault, the MLVS clears it. The
+  short-circuit current at the board includes the cable from the MLVS. A board placed near an MLVS is fed by
+  it by default. Chains go down three levels (MLVS → board → sub-board).
+- **A board does not need a PLC**: its number is the number of the network it feeds. When placed, it takes
+  the network of the nearest PLC only if no other board feeds it yet, otherwise a free network.
 - **Short-circuit current and breaking capacity**: each board computes its prospective short-circuit current
   Icc from the transformer rating and the cable length, and shows it on its screen. If Icc is above the
   breaker's Icu, the breaker blows up and the upstream breaker clears the fault; between Ics and Icu it
@@ -173,7 +181,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=3a15e24b1207578e4ba9064d83f00b66395071f5
+resource-pack-sha1=2cd14b3b5fbfb0e903d197a5963db96864ec4436
 require-resource-pack=true
 ```
 
