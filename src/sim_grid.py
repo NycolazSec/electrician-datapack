@@ -70,16 +70,14 @@ def tick(loads=None):
             vm.run_function("elec:grid/src_pub", s, s.nbt["data"])
     for t in ents("elec.transfo"):
         vm.run_function("elec:grid/tr_pub", t)
-    for c in ents("elec.cof"):
-        vm.run_function("elec:grid/cof_pub", c)
+    vm.run_function("elec:grid/pub_all", None)
     for N, w in loads.items():          # apparent power in VA: int = balanced three-phase, (L1, L2, L3) = per phase
         if vm.gs(f"n{N}", "elec.pw", None) == 1:
             ph = w if isinstance(w, tuple) else (w // 3,) * 3
             vm.ss(f"n{N}", "elec.load", sum(ph), None)
             for k, v in enumerate(ph, 1):
                 vm.ss(f"n{N}", f"elec.l{k}", v, None)
-    for c in ents("elec.cof"):
-        vm.run_function("elec:grid/cof_prot", c)
+    vm.run_function("elec:grid/prot_all", None)
     for t in ents("elec.transfo"):
         vm.run_function("elec:grid/tr_prot", t)
 
@@ -592,15 +590,13 @@ def htick(loads=None):
     vm.run_function("elec:hta/tick", None)
     for t_ in ents("elec.transfo"):
         vm.run_function("elec:grid/tr_pub", t_)
-    for c in ents("elec.cof"):
-        vm.run_function("elec:grid/cof_pub", c)
+    vm.run_function("elec:grid/pub_all", None)
     for N, w in (loads or {}).items():
         if vm.gs(f"n{N}", "elec.pw", None) == 1:
             vm.ss(f"n{N}", "elec.load", w, None)
             for k in (1, 2, 3):
                 vm.ss(f"n{N}", f"elec.l{k}", w // 3, None)
-    for c in ents("elec.cof"):
-        vm.run_function("elec:grid/cof_prot", c)
+    vm.run_function("elec:grid/prot_all", None)
     for t_ in ents("elec.transfo"):
         vm.run_function("elec:grid/tr_prot", t_)
     for d in ents("elec.dm"):
@@ -762,4 +758,74 @@ d = mk(["elec.hta", "elec.dm", "elec.new"], {"net": 1}, (31, 64, 0), net=1)
 vm.run_function("elec:hta/defaults", d)
 vm.run_function("elec:hta/def_tr", d)
 check(S(d, "tr") == 2 and d.nbt["data"]["tr"] == 2, "TR1 already fed by the QM: the new DM feeds TR2")
+
+# ------------------------------------------------------------------ TGBT -> sub-distribution boards (1.4)
+print("TGBT n°1 feeding a sub-distribution board (TD) on network 2")
+reset(); source(); tr = transfo(kva=400)
+g = board(net=1, cal=250, icu=36000, ddr=0, tgbt=True, pos=(4, 64, 0))
+td = board(net=2, tr=0, cal=40, icu=6000, pos=(14, 64, 0))
+vm.ss("@s", "elec.up", 1, td)
+tick()
+check(G("n1") == 1 and G("n2") == 1 and S(td, "lvl") == 1 and S(g, "lvl") == 0, "TGBT and TD closed: networks 1 and 2 live (TD at level 1)")
+check(S(td, "tr") == 1 and td.nbt["data"]["tr"] == 1, "the TD takes the transformer of its TGBT (TR1)")
+vm.ss("@s", "elec.st", 0, g)
+tick()
+check(G("n1") == 0 and G("n2") == 0, "TGBT open: the TD is dead too")
+vm.ss("@s", "elec.st", 1, g)
+tick({2: 20700})
+check(G("n2") == 1 and S(td, "amp") == 300 and S(g, "amp") == 300, f"20.7 kVA on the TD: {S(td, 'amp') / 10} A in the TD and in the TGBT")
+check(G("t1", "elec.load") == 20700, f"transformer load {G('t1', 'elec.load')} VA: counted once")
+tick({1: 13800, 2: 20700})
+check(S(g, "amp") == 500 and S(td, "amp") == 300, f"plus 13.8 kVA on the TGBT's own network: TGBT {S(g, 'amp') / 10} A, TD {S(td, 'amp') / 10} A")
+slow()
+exp = 230_000_000 // (S(g, "zb") + P.ZC[40] * 13)
+check(S(td, "len") == 13 and S(td, "icc") == exp and S(td, "icc") < S(g, "icc"),
+      f"Icc at the TD {S(td, 'icc')} A (cable 13 m from the TGBT) < Icc at the TGBT {S(g, 'icc')} A")
+n = 0
+while S(td, "st") == 1 and n < 2000:
+    run(1, {2: 41400}); n += 1
+check(S(td, "st") == 2 and S(td, "cause") == 2 and S(g, "st") == 1, f"TD overloaded (60 A on 40 A): the TD trips after {n / 20:.1f} s, the TGBT holds (selectivity)")
+vm.ss("@s", "elec.st", 1, td); vm.ss("@s", "elec.heat", 0, td)
+tick({2: 330000})
+check(S(td, "st") == 2 and S(td, "cause") == 3 and S(g, "st") == 1, "short circuit on the TD: only the TD trips (magnetic)")
+print("TD breaker unable to break the fault: the TGBT clears it")
+vm.ss("@s", "elec.st", 1, td); vm.ss("@s", "elec.icu", 3000, td)
+slow()
+pre = S(td, "icc") > 3000
+vm.ss("@s", "elec.flt", 1, td)
+run(12)
+check(pre and S(td, "st") == 3 and S(td, "cause") == 5 and S(g, "st") == 2 and S(g, "cause") == 3 and S(tr, "st") == 1,
+      f"Icc {S(td, 'icc')} A > Icu 3 kA: TD destroyed, the TGBT trips, the transformer stays in service")
+print("Chain TGBT -> TD -> sub-board")
+reset(); source(); transfo(kva=400)
+g = board(net=1, cal=250, icu=36000, ddr=0, tgbt=True, pos=(4, 64, 0))
+td = board(net=2, cal=63, pos=(10, 64, 0)); vm.ss("@s", "elec.up", 1, td)
+sd = board(net=3, cal=16, pos=(20, 64, 0)); vm.ss("@s", "elec.up", 2, sd)
+tick({3: 6900})
+check(G("n3") == 1 and S(sd, "lvl") == 2 and S(td, "amp") == 100 and S(g, "amp") == 100, "sub-board at level 2: its 10 A goes through the TD and the TGBT")
+vm.ss("@s", "elec.st", 0, td)
+tick()
+check(G("n2") == 0 and G("n3") == 0 and G("n1") == 1, "TD open: the sub-board is dead, the TGBT stays live")
+vm.ss("#val", "elec", 503, None)
+vm.run_function("elec:ui/cfg_up", sd)
+check(S(sd, "up") == 0 and vm.gs("#upself", "elec", None) == 1, "a board cannot be fed by its own network")
+print("Placing a board: it does not have to feed a PLC")
+reset()
+api = mk(["elec.api"], {"net": 1}, (0, 64, 0), net=1)
+b1 = board(net=1)
+nb = mk(["elec.cof", "elec.coffret", "elec.new"], {"net": 1}, (2, 64, 0), net=1)
+vm.run_function("elec:place/free_cof", nb)
+check(vm.gs("#n", "elec", None) == 2, "PLC 1 already fed by a board: the new board takes the free network 2")
+vm.ents.remove(b1)
+vm.run_function("elec:place/free_cof", nb)
+check(vm.gs("#n", "elec", None) == 1, "PLC 1 without a board: the new board feeds it")
+ng = mk(["elec.cof", "elec.tgbt", "elec.new"], {"net": 1}, (2, 64, 0), net=1)
+vm.run_function("elec:place/free_cof", ng)
+check(vm.gs("#n", "elec", None) == 2, "a TGBT takes a network with no PLC")
+print("Placing a board next to a TGBT: fed by the TGBT")
+reset(); source(); transfo(kva=400, net=3)
+g = board(net=1, tr=3, cal=250, icu=36000, ddr=0, tgbt=True, pos=(4, 64, 0))
+nb = mk(["elec.cof", "elec.coffret", "elec.new"], {"net": 2}, (8, 64, 0), net=2)
+vm.run_function("elec:place/link_tr", nb)
+check(S(nb, "up") == 1 and S(nb, "tr") == 3 and nb.nbt["data"]["tr"] == 3, "the new board is fed by TGBT n°1 (and inherits TR3)")
 print("failures:", fails)

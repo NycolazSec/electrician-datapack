@@ -615,6 +615,8 @@ for c in ("ia", "ja", "ib", "jb", "ic", "jc", "na", "nb", "ph"):     # phase cur
     SAMPLE[c] = "3"
 for c in ("a1", "a2", "a3", "a4", "a5", "b1", "b2", "b3", "b4", "b5", "q"):
     SAMPLE[c] = "] [ %I0.0"
+# sub-distribution boards (1.4)
+SAMPLE.update({"un": "1", "uk": "TGBT"})
 # MV cells and remote control (1.3)
 SAMPLE.update({"lk": "11", "ck": "1012", "nx": "hb2", "lp": "2", "ua": "20", "ub": "5", "ra": "15", "rb": "0", "h1": "0", "h2": "8",
                "m1": "3", "m2": "0", "msg": "PS1 : ouverture", "h": "hq", "xo": "31", "xf": "41", "go": "31", "co": "2111", "cf": "4111",

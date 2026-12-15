@@ -720,9 +720,15 @@ def kshort(i):
     return KTXT[i] + "kA"
 
 
+# upstream of a board: a transformer, the board (TGBT) of another network (1.4), or the public network.
+# Row 1: the network fed by the board (its devices, and the PLC of the same number if there is one).
 cfgUP = ([bc(f"TR{i}", 30 + i, "gold", f"Alimenté par le transformateur n°{i}") for i in range(1, 9)] +
+         [bc(f"TGBT{i}", 500 + i, "gold", f"Alimenté par le TGBT (ou le tableau) du réseau n°{i}") for i in range(1, 9)] +
          [bc("Direct", 30, "gray", "Branché sur le réseau public (TT, Icc 3 kA)")])
-cfgCOF = ([bc(f"API{i}", i, tip=f"Réseau / automate n°{i}") for i in range(1, 9)] + cfgUP +
+UP0 = 8 + len(cfgUP)          # index of the first button after the upstream rows
+UP_DIRECT = UP0 - 1           # index of the "Direct" (public network) button
+cfgNET = [bc(f"R{i}", i, tip=f"Ce tableau alimente le réseau n°{i} (appareils de ce réseau, et l'automate n°{i} s'il y en a un)") for i in range(1, 9)]
+cfgCOF = (cfgNET + cfgUP +
           [bc(f"{a}A", 101 + i, "aqua", f"Calibre In : {a} A (câble {SECTION[a]:g} mm²)".replace(".", ",")) for i, a in enumerate(CAL_COF)] +
           [bc(c, 121 + i, "yellow", tip) for i, (c, k, tip) in enumerate(CURVES)] +
           [bc(kshort(v), 131 + i, "light_purple", f"Pouvoir de coupure Icn : {v} A (Ics = {ics_of(v)} A)", 38) for i, v in enumerate(ICU_COF)] +
@@ -730,7 +736,7 @@ cfgCOF = ([bc(f"API{i}", i, tip=f"Réseau / automate n°{i}") for i in range(1, 
            bc("300mA", 142, "red", "Différentiel 300 mA : contact indirect et incendie", 38),
            bc("aucun", 143, "red", "Sans différentiel", 38),
            bc("✔ OK", 99, "green")])
-cfgTG = ([bc(f"API{i}", i, tip=f"Réseau / automate n°{i}") for i in range(1, 9)] + cfgUP +
+cfgTG = (cfgNET + cfgUP +
          [bc(f"{a}A", 171 + i, "aqua", f"Calibre In : {a} A (câble {SECTION[a]:g} mm²)") for i, a in enumerate(CAL_TG)] +
          [bc(f"{r / 100:g}".replace(".", ","), 181 + i, "yellow", f"Réglage thermique Ir = {r / 100:g} × In".replace(".", ",")) for i, r in enumerate(IR_TG)] +
          [bc(kshort(v), 191 + i, "light_purple", f"Pouvoir de coupure Icu : {v} A (Ics = 100 % Icu)", 38) for i, v in enumerate(ICU_TG)] +
@@ -754,7 +760,7 @@ F["data/elec/function/init/ui.mcfunction"] += "".join(
 
 CFGC = "@e[type=minecraft:marker,tag=elec.cfgc"
 DIALOGS = (
-    ("coffret", "Coffret modulaire", "Blanc : réseau alimenté · Or : amont · Bleu : calibre In · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel", "cfgCOF"),
+    ("coffret", "Coffret modulaire", "Blanc : réseau alimenté (pas besoin d'automate) · Or : amont, transformateur ou TGBT · Bleu : calibre In · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel", "cfgCOF"),
     ("tgbt", "TGBT – disjoncteur de puissance", "Blanc : réseau alimenté · Or : amont · Bleu : calibre In · Jaune : réglage Ir · Violet : pouvoir de coupure Icu · Rouge : bloc Vigi", "cfgTG"),
     ("transfo", "Transformateur HTA/BT", "Or : numéro · Rouge : poste source amont · Bleu : puissance (kVA) · Vert : régime de neutre", "cfgTR"),
     ("source", "Poste source HTB/HTA", "Numéro du poste source.", "cfgPS"),
@@ -806,25 +812,28 @@ fn("ui/cfg_idx",
    # upstream transformer (boards: after the 8 networks, Direct last; insulation monitor: first row)
    "execute if entity @s[tag=elec.cof] store result score #j elec run data get entity @s data.tr",
    "execute if entity @s[tag=elec.cof] run scoreboard players add #j elec 7",
-   "execute if entity @s[tag=elec.cof] if score #j elec matches 7 run scoreboard players set #j elec 16",
+   f"execute if entity @s[tag=elec.cof] if score #j elec matches 7 run scoreboard players set #j elec {UP_DIRECT}",
+   "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..8 run scoreboard players operation #j elec = @s elec.up",
+   "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..8 run scoreboard players add #j elec 15",
    "execute if entity @s[tag=elec.cpi] store result score #j elec run data get entity @s data.tr",
    "execute if entity @s[tag=elec.cpi] run scoreboard players remove #j elec 1",
-   idx_of("k", "coffret", "cal", CAL_COF, 17),
-   idx_of("k2", "coffret", "crb", (1, 2, 3), 17 + len(CAL_COF)),
-   idx_of("k3", "coffret", "icu", ICU_COF, 20 + len(CAL_COF)),
-   idx_of("k4", "coffret", "ddr", DDR, 20 + len(CAL_COF) + len(ICU_COF)),
-   idx_of("k", "tgbt", "cal", CAL_TG, 17),
-   idx_of("k2", "tgbt", "ir", IR_TG, 17 + len(CAL_TG)),
-   idx_of("k3", "tgbt", "icu", ICU_TG, 17 + len(CAL_TG) + len(IR_TG)),
-   idx_of("k4", "tgbt", "ddr", DDR, 17 + len(CAL_TG) + len(IR_TG) + len(ICU_TG)),
+   idx_of("k", "coffret", "cal", CAL_COF, UP0),
+   idx_of("k2", "coffret", "crb", (1, 2, 3), UP0 + len(CAL_COF)),
+   idx_of("k3", "coffret", "icu", ICU_COF, UP0 + 3 + len(CAL_COF)),
+   idx_of("k4", "coffret", "ddr", DDR, UP0 + 3 + len(CAL_COF) + len(ICU_COF)),
+   idx_of("k", "tgbt", "cal", CAL_TG, UP0),
+   idx_of("k2", "tgbt", "ir", IR_TG, UP0 + len(CAL_TG)),
+   idx_of("k3", "tgbt", "icu", ICU_TG, UP0 + len(CAL_TG) + len(IR_TG)),
+   idx_of("k4", "tgbt", "ddr", DDR, UP0 + len(CAL_TG) + len(IR_TG) + len(ICU_TG)),
    "execute if entity @s[tag=elec.transfo] store result score #j elec run data get entity @s data.src",
    "execute if entity @s[tag=elec.transfo] run scoreboard players add #j elec 7",
    "execute if entity @s[tag=elec.transfo] if score #j elec matches 7 run scoreboard players set #j elec 16",
    idx_of("k", "transfo", "kva", KVA, 17),
    idx_of("k2", "transfo", "slt", (1, 2, 3, 4), 17 + len(KVA)),
    "execute store result storage elec:ui d.i int 1 run scoreboard players get #i elec")
-assert cfgCOF[17 + len(CAL_COF) + 3 + len(ICU_COF)]["label"]["text"] == "30mA"
-assert cfgTG[17 + len(CAL_TG) + len(IR_TG) + len(ICU_TG)]["label"]["text"] == "30mA"
+assert cfgCOF[UP0 + len(CAL_COF) + 3 + len(ICU_COF)]["label"]["text"] == "30mA"
+assert cfgTG[UP0 + len(CAL_TG) + len(IR_TG) + len(ICU_TG)]["label"]["text"] == "30mA"
+assert cfgCOF[UP_DIRECT]["label"]["text"] == "Direct" and cfgCOF[16]["label"]["text"] == "TGBT1" and cfgCOF[UP0]["label"]["text"] == f"{CAL_COF[0]}A"
 assert cfgTR[17 + len(KVA)]["label"]["text"] == "TN-C"
 fn("ui/t_cfg",
    "scoreboard players operation #val elec = @s elec.cfg",

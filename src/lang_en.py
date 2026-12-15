@@ -1067,3 +1067,34 @@ EN.update({
 # the drives' wiring hints, with the direct wiring
 for _k in [k for k in EN if k.endswith("Violet : départ de l'armoire.")]:
     EN[_k[:-1] + " · ⚡ Direct : sans automate (blanc = réseau du coffret)."] = EN[_k][:-1] + " · ⚡ Direct: no PLC (white = the board's network)."
+
+# ---- 1.4: TGBT -> sub-distribution boards, boards without a PLC
+EN.update({
+    'R#': 'N#',
+    "Ce tableau alimente le réseau n°# (appareils de ce réseau, et l'automate n°# s'il y en a un)":
+        'This board feeds network No. # (the devices of this network, and PLC No. # if there is one)',
+    'TGBT#': 'MLVS#',
+    'Alimenté par le TGBT (ou le tableau) du réseau n°#': 'Fed by the MLVS (or the board) of network No. #',
+    "Blanc : réseau alimenté (pas besoin d'automate) · Or : amont, transformateur ou TGBT · Bleu : calibre In · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel":
+        'White: network fed (no PLC needed) · Gold: upstream, transformer or MLVS · Blue: rating In · Yellow: curve · Purple: breaking capacity · Red: RCD',
+    'Blanc : réseau alimenté · Or : amont, transformateur ou TGBT · Bleu : calibre de Q# · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel · D# à D# ▸ : régler un départ':
+        'White: network fed · Gold: upstream, transformer or MLVS · Blue: rating of Q# · Yellow: curve · Purple: breaking capacity · Red: RCD · D# to D# ▸: set a feeder',
+    'tableau': 'board',
+    'TGBT': 'MLVS',
+    'Q# · réseau n°$(net) ← $(uk) n°$(un)\n': 'Q# · network No. $(net) ← $(uk) No. $(un)\n',
+    'Q# · TGBT · réseau n°$(net) ← $(uk) n°$(un)\n': 'Q# · MLVS · network No. $(net) ← $(uk) No. $(un)\n',
+    'Q# · armoire · réseau n°$(net) ← $(uk) n°$(un)\n': 'Q# · cabinet · network No. $(net) ← $(uk) No. $(un)\n',
+    '\n⚠ Pas de tension amont (TGBT)': '\n⚠ No upstream voltage (MLVS)',
+    '⚡ Le disjoncteur amont du réseau n°': '⚡ The upstream breaker of network No. ',
+    ' a coupé le défaut à la place du disjoncteur détruit du réseau n°': ' cleared the fault instead of the destroyed breaker of network No. ',
+    " : tout ce qu'il alimente est hors tension.": ': everything it feeds is dead.',
+    "Un tableau ne peut pas s'alimenter lui-même : ": 'A board cannot feed itself: ',
+    "choisissez le TGBT d'un autre réseau.": 'choose the MLVS of another network.',
+    '↳ Alimenté par le TGBT du réseau n°': '↳ Fed by the MLVS of network No. ',
+    " : fermez le TGBT puis ce disjoncteur. Tournevis, ligne Or : changer d'amont.":
+        ': close the MLVS, then this breaker. Screwdriver, gold row: change the upstream.',
+    '§lRéseau HTB/HTA/BT§r\nPoste source #/# kV\n→ transfo HTA/BT # kV/# V\n→ TGBT → coffrets (TD)\n→ charges, automates.\n\nTournevis sur chaque appareil : numéro et amont (PS, TR, TGBT).':
+        '§lHV/MV/LV grid§r\nPrimary substation #/# kV\n→ MV/LV transformer # kV/# V\n→ MLVS → sub-boards\n→ loads, PLCs.\n\nScrewdriver on each device: number and upstream (PS, TR, MLVS).',
+    '§lTGBT et coffrets§r\nTournevis sur un coffret, ligne Or : TGBT# à TGBT#.\nLe coffret est alimenté par ce TGBT, qui porte sa charge.\nUne surcharge ne coupe que le coffret : sélectivité.\nUn coffret n\'a pas besoin d\'automate.':
+        '§lMLVS and boards§r\nScrewdriver on a board, gold row: MLVS# to MLVS#.\nThe board is fed by this MLVS, which carries its load.\nAn overload only trips the board: selectivity.\nA board needs no PLC.',
+})
