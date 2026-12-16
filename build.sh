@@ -12,7 +12,7 @@ if [ "$CHECK" = 1 ]; then
   [ -f ref/26.3/commands.json ] && [ -f ref/26.4/commands.json ] || python3 src/fetch_mcmeta.py
   for V in 26.3 26.4; do ELEC_MC=$V python3 src/validate.py; done
   for L in fr en; do
-    echo "simulations ($L): ladder $(ELEC_LANG=$L python3 src/sim.py | tail -1) · grid $(ELEC_LANG=$L python3 src/sim_grid.py | tail -1)"
+    echo "simulations ($L): ladder $(ELEC_LANG=$L python3 src/sim.py | tail -1) · grid $(ELEC_LANG=$L python3 src/sim_grid.py | tail -1) · diagram $(ELEC_LANG=$L python3 src/sim_sch.py | tail -1)"
   done
 fi
 if [ "$DOCS" = 1 ]; then

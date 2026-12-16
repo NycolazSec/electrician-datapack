@@ -18,9 +18,11 @@ COMMAND BLOCK
 (or the catalogue in Creative mode: Esc → "⚡ Électricien Réaliste" → Catalogue)
 
 QUICK START
-1. Place the distribution BOARD on a wall, then the PLC (it takes number 1).
-2. Place a green PB, a red PB, pilot lights...: a wiring palette opens.
-   Click the terminal (I1..I8 or Q1..Q8). Later: right-click with the screwdriver.
+1. Place the distribution BOARD on a wall, then the PLC: the installation diagram opens,
+   click "⚡" on the board that feeds it (or keep the proposed wiring).
+2. Place a green PB, a red PB, pilot lights...: the diagram opens. Click "⚡" on the PLC, then
+   the terminal (I1..I16 or Q1..Q16). Faster: Diagram tool on the PLC, "+" on each device.
+   Later: Diagram tool, "⚡ Wire".
 3. Right-click the board: breaker on I -> the PLC powers up (PWR / RUN LEDs).
 4. Place the PC and right-click it: AutoLadder software (drawn, clickable diagram).
    Click a cell of the diagram -> symbol palette (contacts I1, i1, Q1...,
@@ -33,13 +35,33 @@ NOTATION (Zelio)
    I1 NO contact · i1 NC contact · Q outputs · M bits · T timers · C counters
    ↳ row under a rung = contacts in parallel (OR), linked automatically.
 
+INSTALLATION DIAGRAM
+   Diagram tool (right-click a device), or Esc -> "⚡ Électricien Réaliste" -> Diagram.
+   Octopus view: the device in the centre with its state, its supply chain above, below it its
+   tentacles (everything it feeds or controls). Click a tentacle to centre on it, "▲" goes up to its
+   supply, "⌂ Installation" shows the sources and the public boards.
+   "+" buttons: the 6 nearest devices it can feed or control, wired in one click (an input / output
+   takes the first free terminal of the PLC).
+   "☰ Full list": single-line diagram of the whole installation, one line per device, with its state
+   (live, open, tripped, locked out...) and its current; the supply path in yellow.
+   "⚡ Wire" then a "⚡" button (present supply ticked ✔) or click in the diagram what feeds or
+   controls it: board -> MLVS / board / transformer / public network, PLC -> board (its PC and its
+   inputs / outputs follow), PB / light -> PLC then terminal I1..I16 / Q1..Q16, load -> PLC output
+   or a board (direct), transformer -> primary substation or MV network.
+   Loops and more than 3 boards in cascade are refused. Placing a device opens the diagram, ready
+   to wire.
+   Names (24 characters): shown in the diagram, on the label and on the board screen. Operators type
+   it in the diagram; any player: name tag renamed in an anvil, right-click the device with it.
+   A device item renamed in an anvil keeps its name when placed.
+   16 networks (boards / PLCs) and 16 inputs + 16 outputs per PLC.
+
 HV / MV / LV GRID
    Primary substation 63/20 kV -> MV/LV transformer 20 kV/400 V -> boards -> PLCs and loads.
-   Screwdriver: number of each device + upstream device (PS No., TR No.), board rating
+   Diagram tool: upstream of each device. Screwdriver: number of the PLC / transformer, board rating
    (10 to 125 A, curve B/C/D, Icu 3 to 25 kA, RCD 30/300 mA), transformer rating (25 to 2500 kVA)
    and earthing system (TT, TN-S, TN-C, IT). Older boards stay on "Direct".
    MLVS (main LV switchboard): 100 to 630 A, Ir 0.7 to 1 In, Icu 25 to 100 kA.
-   MLVS -> boards: screwdriver on a board, gold row MLVS1..MLVS8 = fed by the MLVS of that network
+   MLVS -> boards: in the diagram, wire the board to the MLVS (or to another board)
    (a board placed near an MLVS is fed by it). The MLVS carries the load of its boards; an overload
    on a board trips that board only. A board does not need a PLC: it feeds its own network.
    Each board shows its short-circuit current Icc: Icc > Icu -> the breaker blows up and the
@@ -68,8 +90,9 @@ MOTOR STARTERS AND CABINET (400 V)
    Right-click a handle: I / O of that breaker.
 
 WITHOUT A PLC
-   Screwdriver -> "⚡ Direct" button: lamp, heater, motor, conveyor or starter wired straight to a board's
-   network; it runs as soon as the breaker is closed. A device placed far from any PLC is wired direct by
+   Diagram: select the lamp, heater, motor, conveyor or starter, "⚡ Wire", then click a board (or the
+   screwdriver's "⚡ Direct" button): wired straight to the board's network; it runs as soon as the
+   breaker is closed. A device placed far from any PLC is wired direct by
    default.
 
 MV SWITCHGEAR AND REMOTE CONTROL

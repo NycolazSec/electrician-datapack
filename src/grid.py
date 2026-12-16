@@ -34,14 +34,14 @@ F["data/elec/function/load.mcfunction"] += "function elec:grid/init\n"
 
 # ---- bus: voltages and loads
 fn("bus/reset",
-   [f"scoreboard players set n{N} elec.pw 0" for N in range(1, 9)],
+   [f"scoreboard players set n{N} elec.pw 0" for N in NETS],
    [f"scoreboard players set s{N} elec.pw 0" for N in range(1, 9)],
    [f"scoreboard players set t{N} elec.pw 0" for N in range(1, 9)],
    "scoreboard players set s0 elec.pw 1",
    "scoreboard players set t0 elec.pw 1",
-   [f"scoreboard players set {k}{N} elec.{o} 0" for k in "nt" for N in range(1, 9) for o in ("load", "l1", "l2", "l3")],
-   [f"scoreboard players set n{N}i{c} elec.in 0" for N in range(1, 9) for c in range(8)],
-   [f"scoreboard players set n{N}q{c} elec.out 0" for N in range(1, 9) for c in range(8)])
+   [f"scoreboard players set {k}{N} elec.{o} 0" for k in "nt" for N in (NETS if k == "n" else range(1, 9)) for o in ("load", "l1", "l2", "l3")],
+   [f"scoreboard players set n{N}i{c} elec.in 0" for N in NETS for c in range(NIO)],
+   [f"scoreboard players set n{N}q{c} elec.out 0" for N in NETS for c in range(NIO)])
 
 fn("tick",
    "scoreboard players add #tick elec 1",

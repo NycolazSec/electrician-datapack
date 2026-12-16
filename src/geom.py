@@ -10,15 +10,15 @@ Device ids and texture names are French (api = PLC, coffret = board, ...)."""
 # volt: voltage tag (v24 / v230 / v400 / None)
 TYPES = {
     "api":     dict(name="Automate programmable (API)", color="aqua",   cat="plc", mount="wall",  solid="minecraft:barrier", volt="v230",
-                    lore=["8 entrées %I0.0–%I0.7 · 8 sorties %Q0.0–%Q0.7", "Alimentation 230 V~ / E-S 24 V⎓", "Clic droit : RUN / STOP"]),
+                    lore=["16 entrées %I0.0–%I0.15 · 16 sorties %Q0.0–%Q0.15", "Alimentation 230 V~ / E-S 24 V⎓", "Clic droit : RUN / STOP"]),
     "pc":      dict(name="PC de programmation (AutoLadder)", color="aqua", cat="pc", mount="stand", solid="minecraft:barrier", volt=None,
-                    lore=["Éditeur ladder + visualisation en ligne", "Clic droit : ouvrir le logiciel", "Tournevis : choisir l'API cible"]),
+                    lore=["Éditeur ladder + visualisation en ligne", "Clic droit : ouvrir le logiciel", "Schéma : choisir l'API cible"]),
     "coffret": dict(name="Coffret modulaire 400 V (disjoncteur 4P + différentiel)", color="yellow", cat="cof", mount="wall", solid="minecraft:barrier", volt=None,
                     lore=["Triphasé 400 V + neutre : L1 L2 L3 N PE", "Disjoncteur 4P 10 à 125 A · courbes B, C, D",
                           "Pouvoir de coupure 3 à 25 kA · DDR 30 / 300 mA",
                           "Alimente le réseau de l'API du même numéro", "Clic droit : I / O · Tournevis : réglages"]),
     "bpv":     dict(name="Bouton poussoir vert (NO)", color="green", cat="in", mount="wall", solid=None, volt="v24",
-                    lore=["Contact normalement ouvert", "Câblage : tournevis → entrée %I"]),
+                    lore=["Contact normalement ouvert", "Câblage : outil Schéma → entrée %I"]),
     "bpr":     dict(name="Bouton poussoir rouge (NF)", color="red", cat="in", mount="wall", solid=None, volt="v24",
                     lore=["Contact normalement fermé (arrêt)", "Entrée à 1 au repos"]),
     "au":      dict(name="Arrêt d'urgence coup de poing (NF)", color="red", cat="in", mount="wall", solid=None, volt="v24",
@@ -63,7 +63,9 @@ ORDER = ["api", "pc", "coffret", "bpv", "bpr", "au", "com", "cap", "mee", "vv", 
          "radiateur", "borne", "transfo", "source", "tgbt", "cpi"]
 
 TOOLS = {
-    "tournevis": dict(name="Tournevis isolé 1000 V", color="gold", lore=["Clic droit sur un appareil : câblage", "(n° d'API et voie d'E/S)"], parent="minecraft:item/handheld"),
+    "tournevis": dict(name="Tournevis isolé 1000 V", color="gold", lore=["Clic droit sur un appareil : réglages", "(calibre, courbe, régime de neutre…)"], parent="minecraft:item/handheld"),
+    "schema":    dict(name="Schéma de l'installation", color="aqua", lore=["Clic droit : schéma unifilaire", "Sur un appareil : le sélectionne", "Branchement, bornes et noms"],
+                      parent="minecraft:item/generated", base="minecraft:carrot_on_a_stick"),
     "vat":       dict(name="VAT – Vérificateur d'absence de tension", color="yellow", lore=["Clic droit : présence / absence de tension"], parent="minecraft:item/handheld"),
     "multimetre": dict(name="Multimètre", color="yellow", lore=["Clic droit : mesure tension / état"], parent="minecraft:item/generated"),
     "gants":     dict(name="Gants isolants classe 0", color="red", lore=["À tenir en main secondaire", "pour intervenir sous tension"], parent="minecraft:item/generated"),
@@ -313,7 +315,7 @@ def P(kind, **kw):
 
 LBL_BG = -1  # opaque white background
 PARTS = {
-    "api": [P("text", tag="elec.led", c=(0.16, -0.105, -0.211), scale=0.22, text='{text:"API"}', bg=0, lw=200)],
+    "api": [P("text", tag="elec.led", c=(0.16, -0.115, -0.211), scale=0.17, text='{text:"API"}', bg=0, lw=200)],
     "pc": [P("text", tag="elec.scr", c=(0, 0.42, -0.1), scale=0.2, text='{text:"AutoLadder"}', bg=-15724009, lw=420)],
     "coffret": [
         P("item", tag="elec.handle", model="elec:manette4_on", c=(COF_X[0], 0.127, -0.35), interp=3),

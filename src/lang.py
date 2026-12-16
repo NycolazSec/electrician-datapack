@@ -54,10 +54,11 @@ js("data/elec/dialog/menu.json", {
     "type": "minecraft:multi_action",
     "title": {"text": "⚡ Électricien Réaliste", "color": "gold"},
     "external_title": {"text": "⚡ Électricien Réaliste"},
-    "body": [{"type": "minecraft:plain_message", "contents": {"text": "Catalogue  ·  Langue / Language", "color": "gray"}}],
+    "body": [{"type": "minecraft:plain_message", "contents": {"text": "Catalogue  ·  Schéma / Diagram  ·  Langue / Language", "color": "gray"}}],
     "pause": False, "columns": 1,
     "actions": [
         {"label": {"text": "Catalogue", "color": "gold"}, "width": 200, "action": {"type": "minecraft:run_command", "command": "trigger elec.ui set 300"}},
+        {"label": {"text": "Schéma / Diagram", "color": "aqua"}, "width": 200, "action": {"type": "minecraft:run_command", "command": "trigger elec.sca set 1"}},
         {"label": "English", "width": 200, "action": {"type": "minecraft:run_command", "command": "function elec:lang/en"}},
         {"label": "Français", "width": 200, "action": {"type": "minecraft:run_command", "command": "function elec:lang/fr"}},
     ],

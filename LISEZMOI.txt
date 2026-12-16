@@ -18,9 +18,11 @@ Bloc de commande "Impulsion" + bouton, commande :
 (ou le catalogue en mode Créatif : Échap → « ⚡ Électricien Réaliste » → Catalogue)
 
 MISE EN SERVICE RAPIDE
-1. Pose le COFFRET sur un mur, puis l'AUTOMATE (il prend le n°1).
-2. Pose BP vert, BP rouge, voyants... : une palette de câblage s'ouvre.
-   Un clic sur la borne (I1..I8 ou Q1..Q8). Plus tard : clic droit avec le tournevis.
+1. Pose le COFFRET sur un mur, puis l'AUTOMATE : le schéma de l'installation s'ouvre,
+   clique « ⚡ » sur le coffret qui l'alimente (ou garde le branchement proposé).
+2. Pose BP vert, BP rouge, voyants... : le schéma s'ouvre. Clique « ⚡ » sur l'automate, puis
+   la borne (I1..I16 ou Q1..Q16). Plus rapide : outil Schéma sur l'automate, « + » sur chaque
+   appareil. Plus tard : outil Schéma, « ⚡ Brancher ».
 3. Clic droit sur le coffret : disjoncteur sur I -> l'API s'allume (LED PWR / RUN).
 4. Pose le PC, clic droit : logiciel AutoLadder (schéma dessiné, cliquable).
    Clique directement sur une case du schéma -> palette de symboles (contacts I1, i1, Q1...,
@@ -33,14 +35,34 @@ NOTATION (Zelio)
    I1 contact NO · i1 contact NF · Q sorties · M bits · T tempos · C compteurs
    Ligne ↳ sous un réseau = contacts en parallèle (OU), reliés automatiquement.
 
+SCHÉMA DE L'INSTALLATION
+   Outil Schéma (clic droit sur un appareil), ou Échap -> « ⚡ Électricien Réaliste » -> Schéma.
+   Vue pieuvre : l'appareil au centre avec son état, au-dessus sa chaîne d'alimentation, en dessous
+   ses tentacules (tout ce qu'il alimente ou commande). Clic sur un tentacule : le centrer ; « ▲ » :
+   remonter à son amont ; « ⌂ Installation » : les sources et les coffrets du réseau public.
+   Boutons « + » : les 6 appareils les plus proches qu'il peut alimenter ou commander, branchés en
+   un clic (une entrée / sortie prend la première borne libre de l'automate).
+   « ☰ Vue complète » : schéma unifilaire de toute l'installation, une ligne par appareil, avec son
+   état (sous tension, ouvert, déclenché, consigné...) et son courant ; l'alimentation en jaune.
+   « ⚡ Brancher » puis un bouton « ⚡ » (amont actuel coché ✔) ou clic dans le schéma sur ce qui
+   l'alimente ou le commande : coffret -> TGBT / coffret /
+   transfo / réseau public, automate -> coffret (son PC et ses E/S le suivent), BP / voyant ->
+   automate puis borne I1..I16 / Q1..Q16, charge -> sortie d'automate ou coffret (en direct),
+   transfo -> poste source ou réseau HTA. Boucles et plus de 3 coffrets en cascade refusés.
+   À la pose d'un appareil, le schéma s'ouvre, prêt à brancher.
+   Noms (24 caractères) : affichés dans le schéma, sur l'étiquette et sur l'écran du coffret.
+   Opérateur : tape le nom dans le schéma ; tout joueur : étiquette renommée à l'enclume, clic droit
+   sur l'appareil avec. Un appareil renommé à l'enclume avant d'être posé garde son nom.
+   16 réseaux (coffrets / automates) et 16 entrées + 16 sorties par automate.
+
 RÉSEAU HTB / HTA / BT
    Poste source 63/20 kV -> transformateur HTA/BT 20 kV/400 V -> coffrets -> automates et charges.
-   Tournevis : numéro de chaque appareil + appareil amont (PS n°, TR n°), calibre du coffret
+   Outil Schéma : amont de chaque appareil. Tournevis : numéro de l'automate / du transfo, calibre du coffret
    (10 à 125 A, courbe B/C/D, Icu 3 à 25 kA, différentiel 30/300 mA), puissance du transfo
    (25 à 2500 kVA) et régime de neutre (TT, TN-S, TN-C, IT). Les anciens coffrets restent en "Direct".
    TGBT : 100 à 630 A, Ir 0,7 à 1 In, Icu 25 à 100 kA.
-   TGBT -> coffrets : tournevis sur un coffret, ligne Or TGBT1..TGBT8 = alimenté par le TGBT de ce
-   réseau (un coffret posé près d'un TGBT est alimenté par lui). Le TGBT porte la charge de ses
+   TGBT -> coffrets : dans le schéma, branche le coffret sur le TGBT (ou sur un autre coffret)
+   (un coffret posé près d'un TGBT est alimenté par lui). Le TGBT porte la charge de ses
    coffrets ; une surcharge sur un coffret ne coupe que ce coffret. Un coffret n'a pas besoin
    d'automate : il alimente son propre réseau.
    Chaque tableau affiche son courant de court-circuit Icc : Icc > Icu -> le disjoncteur explose et
@@ -69,8 +91,9 @@ DÉPARTS MOTEURS ET ARMOIRE (400 V)
    Clic droit sur une manette : I / O de ce disjoncteur.
 
 SANS AUTOMATE
-   Tournevis -> bouton "⚡ Direct" : lampe, radiateur, moteur, convoyeur ou démarreur câblé directement sur
-   le réseau d'un coffret ; il fonctionne dès que le disjoncteur est fermé. Posé loin de tout automate,
+   Schéma : sélectionne la lampe, le radiateur, le moteur, le convoyeur ou le démarreur, « ⚡ Brancher »,
+   puis clique un coffret (ou bouton « ⚡ Direct » du tournevis) : câblé directement sur le réseau du
+   coffret ; il fonctionne dès que le disjoncteur est fermé. Posé loin de tout automate,
    l'appareil est câblé en direct d'office.
 
 CELLULES HTA ET TÉLÉCONDUITE

@@ -20,7 +20,7 @@ def act(code):
 gA, gB = {}, {}
 for t in range(4):
     for k in range(5):
-        for n in range(8):
+        for n in range(nk(k)):
             key = f"t{t}k{k}n{n}"
             if t < 2:
                 gA[key] = {"label": {"text": "───", "color": "gray"}, "width": W,
@@ -37,7 +37,7 @@ QPRE = {1: "[", 2: "S", 3: "R", 4: "T", 5: "C", 6: "T"}
 gQ = {}
 for t in range(7):
     for k in range(1, 5):
-        for n in range(8):
+        for n in range(nk(k)):
             lab = {"text": "( )", "color": "gray"} if t == 0 else {"text": QPRE[t] + ZN[k] + str(n + 1), "color": "yellow"}
             gQ[f"t{t}k{k}n{n}"] = {"label": lab, "width": W, "tooltip": "", "action": act(9)}
 QTIP = {0: "Bobine : cliquer pour choisir", 1: "Bobine (contacteur)", 2: "Mise à 1 mémorisée (Set)", 3: "Mise à 0 (Reset)",
@@ -219,13 +219,22 @@ fn("ui/t_cell",
 fn("ui/t_cell2",
    "function elec:ui/sel_decode",
    "execute unless score #c elec matches 1..5 run return run function elec:ui/main",
-   "function elec:ui/digits",
+   # value 1tknn: type t, kind k, address n (two digits)
+   "scoreboard players operation #d0 elec = #val elec",
+   "scoreboard players operation #d0 elec %= #100 elec",
+   "scoreboard players operation #d1 elec = #val elec",
+   "scoreboard players operation #d1 elec /= #100 elec",
+   "scoreboard players operation #d1 elec %= #10 elec",
+   "scoreboard players operation #d2 elec = #val elec",
+   "scoreboard players operation #d2 elec /= #1000 elec",
+   "scoreboard players operation #d2 elec %= #10 elec",
+   "execute if score #d2 elec matches 4.. run scoreboard players set #d2 elec 3",
+   "execute if score #d1 elec matches 5.. run scoreboard players set #d1 elec 4",
+   f"execute if score #d1 elec matches ..1 if score #d0 elec matches {NIO}.. run scoreboard players set #d0 elec {NIO - 1}",
+   "execute if score #d1 elec matches 2.. if score #d0 elec matches 8.. run scoreboard players set #d0 elec 7",
    "execute store result storage elec:ui s.t int 1 run scoreboard players get #d2 elec",
    "execute store result storage elec:ui s.k int 1 run scoreboard players get #d1 elec",
    "execute store result storage elec:ui s.n int 1 run scoreboard players get #d0 elec",
-   "execute if score #d2 elec matches 4.. run data modify storage elec:ui s.t set value 3",
-   "execute if score #d1 elec matches 5.. run data modify storage elec:ui s.k set value 4",
-   "execute if score #d0 elec matches 8.. run data modify storage elec:ui s.n set value 7",
    "execute as @e[type=minecraft:marker,tag=elec.cur,limit=1] run function elec:ui/wcell with storage elec:ui s",
    "execute if score #x elec matches 1 as @e[type=minecraft:marker,tag=elec.cur,limit=1] run function elec:ui/autolink with storage elec:ui s",
    snd("clavier", 0.6, 1, "@s", "master"),
@@ -251,11 +260,23 @@ fn("ui/t_coil",
    "tag @e[type=minecraft:marker,tag=elec.cur] remove elec.cur")
 fn("ui/t_coil2",
    "execute store result storage elec:ui s.r int 1 run scoreboard players get @s elec.rung",
-   "function elec:ui/digits",
+   # value 1tknnp: type t, kind k, address n (two digits), preset p
+   "scoreboard players operation #d0 elec = #val elec",
+   "scoreboard players operation #d0 elec %= #10 elec",
+   "scoreboard players operation #d1 elec = #val elec",
+   "scoreboard players operation #d1 elec /= #10 elec",
+   "scoreboard players operation #d1 elec %= #100 elec",
+   "scoreboard players operation #d2 elec = #val elec",
+   "scoreboard players operation #d2 elec /= #1000 elec",
+   "scoreboard players operation #d2 elec %= #10 elec",
+   "scoreboard players operation #d3 elec = #val elec",
+   "scoreboard players operation #d3 elec /= #10000 elec",
+   "scoreboard players operation #d3 elec %= #10 elec",
    "execute if score #d3 elec matches 7.. run scoreboard players set #d3 elec 6",
    "execute if score #d2 elec matches ..0 run scoreboard players set #d2 elec 1",
    "execute if score #d2 elec matches 5.. run scoreboard players set #d2 elec 4",
-   "execute if score #d1 elec matches 8.. run scoreboard players set #d1 elec 7",
+   f"execute if score #d2 elec matches 1 if score #d1 elec matches {NIO}.. run scoreboard players set #d1 elec {NIO - 1}",
+   "execute if score #d2 elec matches 2.. if score #d1 elec matches 8.. run scoreboard players set #d1 elec 7",
    "execute if score #d0 elec matches 8.. run scoreboard players set #d0 elec 7",
    "execute if score #d3 elec matches 4 run scoreboard players set #d2 elec 3",
    "execute if score #d3 elec matches 5 run scoreboard players set #d2 elec 4",
@@ -336,7 +357,7 @@ fn("ui/cycle",
    "function elec:ui/main")
 fn("ui/cycle_pc",
    "scoreboard players add @s elec.net 1",
-   "execute if score @s elec.net matches 9.. run scoreboard players set @s elec.net 1",
+   f"execute if score @s elec.net matches {NNET + 1}.. run scoreboard players set @s elec.net 1",
    "execute store result entity @s data.net int 1 run scoreboard players get @s elec.net")
 fn("ui/clear",
    "data modify entity @e[type=minecraft:marker,tag=elec.cur,limit=1] data.p set from storage elec:tok empty",
@@ -432,13 +453,13 @@ BACK = {"label": "◀ Retour", "action": RUN("trigger elec.ui set 9")}
 pal = []
 for k in range(5):
     for nc in (False, True):
-        for n in range(8):
+        for n in range(nk(k)):
             t = 3 if nc else 2
             pal.append({"label": {"text": zname(k, n, nc), "color": ZCOL[k]}, "width": WP,
                         "tooltip": ("Contact NF – " if nc else "Contact NO – ") + f"{ZTIP[k]} {zname(k, n)}",
-                        "action": RUN(f"trigger elec.cell set 1{t}{k}{n}")})
-pal.append({"label": {"text": "───", "color": "gray"}, "width": WP, "tooltip": "Fil", "action": RUN("trigger elec.cell set 1100")})
-pal.append({"label": {"text": "Vide", "color": "gray"}, "width": WP, "tooltip": "Effacer la case", "action": RUN("trigger elec.cell set 1000")})
+                        "action": RUN(f"trigger elec.cell set {10000 + t * 1000 + k * 100 + n}")})
+pal.append({"label": {"text": "───", "color": "gray"}, "width": WP, "tooltip": "Fil", "action": RUN("trigger elec.cell set 11000")})
+pal.append({"label": {"text": "Vide", "color": "gray"}, "width": WP, "tooltip": "Effacer la case", "action": RUN("trigger elec.cell set 10000")})
 js("data/elec/dialog/palette_contact.json", {
     "type": "minecraft:multi_action", "title": "Placer un contact", "pause": False, "columns": 8,
     "body": {"type": "minecraft:plain_message", "width": 290, "contents": {"text": (
@@ -453,10 +474,10 @@ COIL_ROWS = [("[Q", 1, 1, "Bobine de sortie (contacteur)"), ("SQ", 2, 1, "Mise �
 COLC = {1: "green", 2: "aqua", 3: "light_purple", 4: "gold"}
 cpal = []
 for pre, t, k, tip in COIL_ROWS:
-    for n in range(8):
+    for n in range(nk(k)):
         cpal.append({"label": {"text": f"{pre}{n + 1}", "color": COLC[k]}, "width": WP, "tooltip": f"{tip} n°{n + 1}",
-                     "action": RUN(f"trigger elec.coil set 1{t}{k}{n}0")})
-cpal.append({"label": {"text": "Vide", "color": "gray"}, "width": WP, "tooltip": "Pas de bobine (réseau désactivé)", "action": RUN("trigger elec.coil set 10100")})
+                     "action": RUN(f"trigger elec.coil set {100000 + t * 10000 + k * 1000 + n * 10}")})
+cpal.append({"label": {"text": "Vide", "color": "gray"}, "width": WP, "tooltip": "Pas de bobine (réseau désactivé)", "action": RUN("trigger elec.coil set 101000")})
 js("data/elec/dialog/palette_bobine.json", {
     "type": "minecraft:multi_action", "title": "Choisir la bobine", "pause": False, "columns": 8,
     "body": {"type": "minecraft:plain_message", "width": 290, "contents": {"text": (

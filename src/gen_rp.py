@@ -579,6 +579,21 @@ for i in range(6, 12):                   # insulated shaft
 d.point([14, 1], fill=(220, 224, 230))
 save(img, "tournevis", item=True)
 
+img, d = new(16, 16)                     # rolled-out blueprint with a single-line diagram
+d.rectangle([2, 2, 13, 13], fill=(34, 84, 160), outline=(16, 44, 96))
+d.rectangle([1, 1, 2, 14], fill=(226, 220, 196))
+d.rectangle([13, 1, 14, 14], fill=(226, 220, 196))
+W = (236, 244, 255)
+d.line([(7, 3), (7, 11)], fill=W)        # trunk
+d.rectangle([6, 3, 8, 4], outline=W)     # transformer
+d.line([(4, 8), (11, 8)], fill=W)        # busbar
+for x in (4, 11):
+    d.line([(x, 8), (x, 11)], fill=W)
+d.point([7, 12], fill=(250, 210, 30))
+d.point([4, 12], fill=(250, 210, 30))
+d.point([11, 12], fill=(250, 210, 30))
+save(img, "schema", item=True)
+
 img, d = new(16, 16)
 d.rectangle([5, 4, 10, 15], fill=(240, 196, 24), outline=(120, 90, 10))
 d.rectangle([6, 6, 9, 9], fill=(30, 40, 40))
@@ -999,7 +1014,7 @@ for name, mdl in ITEM_MODELS.items():
     os.makedirs(os.path.join(ROOT, CIT), exist_ok=True)
     with open(os.path.join(ROOT, CIT, name + ".properties"), "w", encoding="utf-8") as fh:
         fh.write("type=item\n"
-                 "items=minecraft:item_frame minecraft:stick\n"
+                 "items=minecraft:item_frame minecraft:stick minecraft:carrot_on_a_stick\n"
                  f"components.minecraft\\:item_model=elec:{name}\n"
                  f"model=item/elec/{name}\n")
 
@@ -1037,4 +1052,10 @@ icon.save(os.path.join(ROOT, "pack.png"))
 shutil.copy(os.path.join(ROOT, "pack.png"), BUILD + "/pack.png")
 import glyphs
 glyphs.save_font(ROOT)
+# elec:mono: Unifont glyphs forced to 8 columns (the vanilla game ships unifont.zip), so the installation
+# diagram (schema dialog) lines up in columns. Box drawing, arrows and shapes get the same advance.
+MONO = [(" ", "~"), ("\u00a0", "\u017f"), ("\u2000", "\u206f"), ("\u2190", "\u21ff"), ("\u2500", "\u259f"),
+        ("\u25a0", "\u25ff")]
+put_json("assets/elec/font/mono.json", {"providers": [{"type": "unihex", "hex_file": "minecraft:font/unifont.zip",
+    "size_overrides": [{"from": a, "to": b, "left": 0, "right": 7} for a, b in MONO]}]})
 print("RP ok")

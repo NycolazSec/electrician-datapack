@@ -578,8 +578,8 @@ patch("tool/multi", "execute if entity @s[tag=elec.api] run function elec:tool/m
 
 # ---------------------------------------------------------------- feeders of a cabinet: power and loads of the devices
 patch("bus/reset", "scoreboard players set s0 elec.pw 1",
-      "scoreboard players set s0 elec.pw 1\n" + "".join(f"scoreboard players set n{N}f{d} elec.pw 0\n" for N in range(1, 9) for d in range(1, 5)) +
-      "".join(f"scoreboard players set n{N} elec.fa 0\n" for N in range(1, 9)))
+      "scoreboard players set s0 elec.pw 1\n" + "".join(f"scoreboard players set n{N}f{d} elec.pw 0\n" for N in NETS for d in range(1, 5)) +
+      "".join(f"scoreboard players set n{N} elec.fa 0\n" for N in NETS))
 fn("dev/pwr", "$scoreboard players operation @s elec.pwr = n$(net) elec.pw",
    "execute if score @s elec.dep matches 1.. run function elec:dev/pwr_f with entity @s data")
 fn("dev/pwr_f", "$execute if score n$(net) elec.fa matches 1 unless score n$(net)f$(dep) elec.pw matches 1 run scoreboard players set @s elec.pwr 0")
@@ -826,8 +826,6 @@ def _fr(v):
 
 DEP = ([bc("—", 280, "light_purple", "Pas de départ d'armoire : branché directement sur le réseau")] +
        [bc(f"D{d}", 280 + d, "light_purple", f"Alimenté par le départ D{d} de l'armoire de ce réseau") for d in range(1, 5)])
-cfgNETD = [bc(f"API{i}", i, tip=f"Automate n°{i} (réseau n°{i})") for i in range(1, 9)]
-cfgQD = [bc(f"Q{i}", 10 + i, "green", f"Sortie Q{i} de l'API : bobine du contacteur / ordre de marche") for i in range(1, 9)]
 cfgIR = [bc(_fr(v), 201 + i, "aqua", f"Réglage Ir = {_fr(v)} A (moteur 1,5 kW : 3,3 A · tapis : 1,9 A)") for i, v in enumerate(IRM)]
 SPEC = {
     "dmot": [bc("Disj.-moteur", 211, "yellow", "Disjoncteur-moteur : thermique + magnétique 13 × Ir, manette I / O cadenassable", 70),
@@ -837,13 +835,15 @@ SPEC = {
     "variateur": [bc(f"{h} Hz", 241 + i, "yellow", f"Fréquence : {h} Hz → vitesse {2 * h} % (50 Hz = vitesse nominale)", 38) for i, h in enumerate(HZ)] +
                  [bc(f"↗ {r} s", 251 + i, "light_purple", f"Rampes d'accélération et de décélération : {r} s", 38) for i, r in enumerate(RV)],
 }
-FBM = [bc(f"I{i}", 260 + i, "gold", f"Contact de marche (13-14) du contacteur → entrée I{i} de l'API (re-clic : débrancher)") for i in range(1, 9)]
-FBD = [bc(f"I{i}", 270 + i, "red", f"Contact de défaut (97-98) de la protection → entrée I{i} de l'API (re-clic : débrancher)") for i in range(1, 9)]
+# feedback contacts wired to an input of the PLC (1.5: I1 to I16, codes 600 + i and 620 + i)
+FBM = [bc(f"I{i}", 600 + i, "gold", f"Contact de marche (13-14) du contacteur → entrée I{i} de l'API (re-clic : débrancher)") for i in range(1, NIO + 1)]
+FBD = [bc(f"I{i}", 620 + i, "red", f"Contact de défaut (97-98) de la protection → entrée I{i} de l'API (re-clic : débrancher)") for i in range(1, NIO + 1)]
 OK = bc("✔ OK", 99, "green")
-CFG_DRV = {t: cfgNETD + cfgQD + cfgIR + SPEC[t] + FBM + FBD + DEP + [OK] for t in DRIVES}
-BASE = {t: 24 + len(SPEC[t]) for t in DRIVES}                       # first button of the run contact row
-cfgQOD = cfgnet + cfgQ + DEP
-cfg1D = cfgnet1 + DEP
+# 1.5: the PLC, the output Q and the network are chosen in the installation diagram
+CFG_DRV = {t: cfgIR + SPEC[t] + FBM + FBD + DEP + [OK] for t in DRIVES}
+BASE = {t: len(IRM) + len(SPEC[t]) for t in DRIVES}                 # first button of the run contact row
+cfgQOD = list(DEP)
+cfg1D = list(DEP)
 cfgARM = cfgCOF[:-1] + [bc(f"D{d} ▸", 300 + d, "gold", f"Régler le départ D{d} : calibre, courbe, usage", 50) for d in range(1, 5)] + [OK]
 cfgFD = ([bc(f"{a}A", 311 + i, "aqua", f"Calibre du disjoncteur du départ : {a} A") for i, a in enumerate(FCAL)] +
          [bc(c, 321 + i, "yellow", tip) for i, (c, k, tip) in enumerate(CURVES)] +
@@ -853,24 +853,24 @@ assert cfgARM[UP0 + len(CAL_COF) + 3 + len(ICU_COF)]["label"]["text"] == "30mA"
 F["data/elec/function/init/ui.mcfunction"] += "".join(
     f"data modify storage elec:tok {k} set value {snbt(v)}\n"
     for k, v in [("cfgQOD", cfgQOD), ("cfg1D", cfg1D), ("cfgARM", cfgARM), ("cfgFD", cfgFD)] + [(f"cfg_{t}", CFG_DRV[t]) for t in DRIVES])
-HINT_DRV = ("Blanc : automate · Vert : sortie Q (commande) · Bleu : réglage Ir (plaque du moteur) · Jaune : {spec} · "
+HINT_DRV = ("Bleu : réglage Ir (plaque du moteur) · Jaune : {spec} · "
             "Or : contact de marche → entrée I · Rouge : contact de défaut → entrée I · Violet : départ de l'armoire.")
 SPEC_HINT = {"dmot": "protection", "etoile": "temps en étoile", "progressif": "rampe", "variateur": "fréquence, violet ↗ : rampes"}
 TITLE = {"dmot": "Départ-moteur direct", "etoile": "Démarreur étoile-triangle", "progressif": "Démarreur progressif", "variateur": "Variateur de vitesse"}
 patch("ui/cfg_open", "execute if score #i elec matches 0.. run function elec:ui/cfg_mark with storage elec:ui d",
       "\n".join(
           [f"execute if entity {CFGC},tag=elec.out,tag=!elec.v24] run data modify storage elec:ui d.acts set from storage elec:tok cfgQOD",
-           f'execute if entity {CFGC},tag=elec.out,tag=!elec.v24] run data modify storage elec:ui d.hint set value "Ligne 1 : l\'automate · ligne 2 : la sortie Q1 à Q8 · violet : départ de l\'armoire qui alimente l\'appareil."',
+           f'execute if entity {CFGC},tag=elec.out,tag=!elec.v24] run data modify storage elec:ui d.hint set value "Violet : départ de l\'armoire qui alimente l\'appareil."',
            f"execute if entity {CFGC},tag=elec.api] run data modify storage elec:ui d.acts set from storage elec:tok cfg1D",
            f"execute if entity {CFGC},tag=elec.borne] run data modify storage elec:ui d.acts set from storage elec:tok cfg1D",
-           f'execute if entity {CFGC},tag=elec.api] run data modify storage elec:ui d.hint set value "Numéro de l\'automate · violet : départ de l\'armoire qui l\'alimente."',
-           f'execute if entity {CFGC},tag=elec.borne] run data modify storage elec:ui d.hint set value "Réseau qui alimente la borne · violet : départ de l\'armoire."'] +
+           f'execute if entity {CFGC},tag=elec.api] run data modify storage elec:ui d.hint set value "Violet : départ de l\'armoire qui alimente l\'automate."',
+           f'execute if entity {CFGC},tag=elec.borne] run data modify storage elec:ui d.hint set value "Violet : départ de l\'armoire qui alimente la borne."'] +
           [x for t in DRIVES for x in (
               f'execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.title set value "{TITLE[t]}"',
               f'execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.hint set value "{HINT_DRV.format(spec=SPEC_HINT[t])}"',
               f"execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.acts set from storage elec:tok cfg_{t}")] +
           [f'execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.title set value "Armoire de distribution – Q0 (tête)"',
-           f'execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.hint set value "Blanc : réseau alimenté · Or : amont, transformateur ou TGBT · Bleu : calibre de Q0 · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel · D1 à D4 ▸ : régler un départ"',
+           f'execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.hint set value "Bleu : calibre de Q0 · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel · D1 à D4 ▸ : régler un départ"',
            f"execute if entity {CFGC},tag=elec.armoire] run data modify storage elec:ui d.acts set from storage elec:tok cfgARM",
            f"execute if entity {CFGC},tag=elec.armoire] if score @s elec.fsel matches 1..4 run function elec:arm/cfg_fd",
            "execute if score #i elec matches 0.. run function elec:ui/cfg_mark with storage elec:ui d"]))
@@ -881,30 +881,27 @@ patch("ui/cfg_open", "function elec:ui/cfg_show with storage elec:ui d",
 patch("ui/cfg_idx", "execute store result storage elec:ui d.i int 1 run scoreboard players get #i elec",
       "\n".join(
           ["scoreboard players set #k5 elec -1", "scoreboard players set #k6 elec -1",
-           "execute if entity @s[tag=elec.drv] store result score #j elec run data get entity @s data.ch",
-           "execute if entity @s[tag=elec.drv] run scoreboard players add #j elec 8"] +
-          idx_of("k", "drv", "irm", IRM, 16) +
-          idx_of("k2", "dmot", "prt", (1, 2), 24) + idx_of("k2", "etoile", "ys", YS, 24) + idx_of("k2", "progressif", "rp", RPS, 24) +
-          idx_of("k2", "variateur", "hz", HZ, 24) + idx_of("k3", "variateur", "rv", RV, 30) +
+           "execute if entity @s[tag=elec.drv] run scoreboard players set #j elec -1"] +
+          idx_of("k", "drv", "irm", IRM, 0) +
+          idx_of("k2", "dmot", "prt", (1, 2), len(IRM)) + idx_of("k2", "etoile", "ys", YS, len(IRM)) + idx_of("k2", "progressif", "rp", RPS, len(IRM)) +
+          idx_of("k2", "variateur", "hz", HZ, len(IRM)) + idx_of("k3", "variateur", "rv", RV, len(IRM) + len(HZ)) +
           [x for t in DRIVES for x in (
               f"execute if entity @s[tag=elec.{t}] if score @s elec.fbm matches 1.. run scoreboard players operation #k4 elec = @s elec.fbm",
               f"execute if entity @s[tag=elec.{t}] if score @s elec.fbm matches 1.. run scoreboard players add #k4 elec {BASE[t] - 1}",
               f"execute if entity @s[tag=elec.{t}] if score @s elec.fbd matches 1.. run scoreboard players operation #k5 elec = @s elec.fbd",
-              f"execute if entity @s[tag=elec.{t}] if score @s elec.fbd matches 1.. run scoreboard players add #k5 elec {BASE[t] + 7}",
+              f"execute if entity @s[tag=elec.{t}] if score @s elec.fbd matches 1.. run scoreboard players add #k5 elec {BASE[t] + NIO - 1}",
               f"execute if entity @s[tag=elec.{t}] run scoreboard players operation #k6 elec = @s elec.dep",
-              f"execute if entity @s[tag=elec.{t}] run scoreboard players add #k6 elec {BASE[t] + 16}")] +
+              f"execute if entity @s[tag=elec.{t}] run scoreboard players add #k6 elec {BASE[t] + 2 * NIO}")] +
           ["execute if entity @s[tag=elec.out,tag=!elec.v24] run scoreboard players operation #k6 elec = @s elec.dep",
-           "execute if entity @s[tag=elec.out,tag=!elec.v24] run scoreboard players add #k6 elec 16",
            "execute if entity @s[tag=elec.api] run scoreboard players operation #k6 elec = @s elec.dep",
-           "execute if entity @s[tag=elec.api] run scoreboard players add #k6 elec 8",
-           "execute if entity @s[tag=elec.borne] run scoreboard players operation #k6 elec = @s elec.dep",
-           "execute if entity @s[tag=elec.borne] run scoreboard players add #k6 elec 8"] +
+           "execute if entity @s[tag=elec.borne] run scoreboard players operation #k6 elec = @s elec.dep"] +
           idx_of("k", "armoire", "cal", CAL_COF, UP0) + idx_of("k2", "armoire", "crb", (1, 2, 3), UP0 + len(CAL_COF)) +
           idx_of("k3", "armoire", "icu", ICU_COF, UP0 + 3 + len(CAL_COF)) + idx_of("k4", "armoire", "ddr", DDR, UP0 + 3 + len(CAL_COF) + len(ICU_COF)) +
           ["execute store result storage elec:ui d.i int 1 run scoreboard players get #i elec"]))
 for t in DRIVES:     # the marked buttons are the ones expected
-    assert CFG_DRV[t][BASE[t]]["label"]["text"] == "I1" and CFG_DRV[t][BASE[t] + 8]["label"]["text"] == "I1" and CFG_DRV[t][BASE[t] + 16]["label"]["text"] == "—"
-assert cfgQOD[16]["label"]["text"] == "—" and cfg1D[8]["label"]["text"] == "—" and CFG_DRV["variateur"][30]["label"]["text"] == "↗ 1 s"
+    assert CFG_DRV[t][BASE[t]]["label"]["text"] == "I1" and CFG_DRV[t][BASE[t] + NIO]["label"]["text"] == "I1" and CFG_DRV[t][BASE[t] + 2 * NIO]["label"]["text"] == "—"
+assert cfgQOD[0]["label"]["text"] == "—" and cfg1D[0]["label"]["text"] == "—" and CFG_DRV["variateur"][len(IRM) + len(HZ)]["label"]["text"] == "↗ 1 s"
+assert CFG_DRV["dmot"][0]["label"]["text"] == _fr(IRM[0])
 # feeder dialog of the cabinet
 fn("arm/cfg_fd",
    [f'execute if score @s elec.fsel matches {d} run data modify storage elec:ui d.title set value "Armoire – départ D{d}"' for d in range(1, 5)],
@@ -920,6 +917,7 @@ fn("arm/fd_idx",
 assert cfgFD[10]["label"]["text"] == "B" and cfgFD[13]["label"]["text"] == USAGE[0]
 patch("ui/t_cfg", f"execute as {CFGC}] at @s run function elec:ui/cfg_apply2",
       "execute if score #val elec matches 201..399 run scoreboard players set #reopen elec 1\n"
+      "execute if score #val elec matches 601..640 run scoreboard players set #reopen elec 1\n"
       f"execute if score #val elec matches 1..18 if entity {CFGC},tag=elec.drv] run scoreboard players set #reopen elec 1\n"
       "execute if score #val elec matches 300..304 run scoreboard players operation @s elec.fsel = #val elec\n"
       "execute if score #val elec matches 300..304 run scoreboard players remove @s elec.fsel 300\n"
@@ -942,8 +940,8 @@ fn("drv/cfg",
    [f"execute if score #val elec matches {241 + i} if entity @s[tag=elec.variateur] run function elec:ui/cfg_set {{s:hz,v:{v}}}" for i, v in enumerate(HZ)],
    [f"execute if score #val elec matches {251 + i} if entity @s[tag=elec.variateur] run function elec:ui/cfg_set {{s:rv,v:{v}}}" for i, v in enumerate(RV)],
    [f"execute if score #val elec matches {251 + i} if entity @s[tag=elec.variateur] run scoreboard players set @s elec.rst {50 // v}" for i, v in enumerate(RV)],
-   [f"execute if score #val elec matches {260 + i} run function elec:drv/cfg_fb {{o:fbm,k:im,v:{i},m:{i - 1}}}" for i in range(1, 9)],
-   [f"execute if score #val elec matches {270 + i} run function elec:drv/cfg_fb {{o:fbd,k:id,v:{i},m:{i - 1}}}" for i in range(1, 9)],
+   [f"execute if score #val elec matches {600 + i} run function elec:drv/cfg_fb {{o:fbm,k:im,v:{i},m:{i - 1}}}" for i in range(1, NIO + 1)],
+   [f"execute if score #val elec matches {620 + i} run function elec:drv/cfg_fb {{o:fbd,k:id,v:{i},m:{i - 1}}}" for i in range(1, NIO + 1)],
    "function elec:drv/marks")
 fn("drv/cfg_fb",
    "$execute if score @s elec.$(o) matches $(v) run return run scoreboard players set @s elec.$(o) 0",
