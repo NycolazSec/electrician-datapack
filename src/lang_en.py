@@ -1098,3 +1098,219 @@ EN.update({
     '§lTGBT et coffrets§r\nTournevis sur un coffret, ligne Or : TGBT# à TGBT#.\nLe coffret est alimenté par ce TGBT, qui porte sa charge.\nUne surcharge ne coupe que le coffret : sélectivité.\nUn coffret n\'a pas besoin d\'automate.':
         '§lMLVS and boards§r\nScrewdriver on a board, gold row: MLVS# to MLVS#.\nThe board is fed by this MLVS, which carries its load.\nAn overload only trips the board: selectivity.\nA board needs no PLC.',
 })
+
+# ---- 1.5: installation diagram (sch.py), 16 networks, 16 inputs / outputs, names
+EN.update({
+    # schema tool, lores, menu link
+    "Schéma de l'installation": 'Installation diagram',
+    'Clic droit : schéma unifilaire': 'Right-click: single-line diagram',
+    'Sur un appareil : le sélectionne': 'On a device: selects it',
+    'Branchement, bornes et noms': 'Wiring, terminals and names',
+    'Clic droit sur un appareil : réglages': 'Right-click on a device: settings',
+    '(calibre, courbe, régime de neutre…)': '(rating, curve, earthing system…)',
+    "Schéma : choisir l'API cible": 'Diagram: choose the target PLC',
+    'Câblage : outil Schéma → entrée %I': 'Wiring: Diagram tool → input %I',
+    "⚡ Branchement et nom : schéma de l'installation ▸": '⚡ Wiring and name: installation diagram ▸',
+    # placement and right-click messages
+    '. Branchez-le sur un tableau dans le schéma.': '. Wire it to a board in the diagram.',
+    ' (schéma pour changer). Disjoncteur sur O.': ' (diagram to change it). Breaker on O.',
+    " : fermez le TGBT puis ce disjoncteur. Outil Schéma : changer d'amont.":
+        ': close the MLVS, then this breaker. Diagram tool: change the upstream.',
+    'Schéma : câblage · Tournevis : réglages · Multimètre / VAT : mesures · Clic gauche : démonter':
+        'Diagram: wiring · Screwdriver: settings · Multimeter / tester: measurements · Left-click: remove',
+    " (il fonctionne dès que le disjoncteur du coffret est fermé). Schéma : brancher sur une sortie d'automate.":
+        " (it runs as soon as the board's breaker is closed). Diagram: wire it to a PLC output.",
+    # settings dialogs (screwdriver): ratings only, the wiring moved to the diagram
+    'Bleu : calibre In · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel':
+        'Blue: rating In · Yellow: curve · Purple: breaking capacity · Red: RCD',
+    'Bleu : calibre In · Jaune : réglage Ir · Violet : pouvoir de coupure Icu · Rouge : bloc Vigi':
+        'Blue: rating In · Yellow: Ir setting · Purple: breaking capacity Icu · Red: Vigi block',
+    'Bleu : calibre de Q# · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel · D# à D# ▸ : régler un départ':
+        'Blue: rating of Q# · Yellow: curve · Purple: breaking capacity · Red: RCD · D# to D# ▸: set a feeder',
+    "Violet : départ de l'armoire qui alimente l'appareil · ⚡ Direct : sans automate, sur le tableau de son réseau.":
+        "Purple: the cabinet feeder that supplies the device · ⚡ Direct: no PLC, on its network's board.",
+    "Violet : départ de l'armoire qui alimente l'automate.": 'Purple: the cabinet feeder that supplies the PLC.',
+    "Violet : départ de l'armoire qui alimente la borne.": 'Purple: the cabinet feeder that supplies the charger.',
+    "Bleu : réglage Ir (plaque du moteur) · Jaune : protection · Or : contact de marche → entrée I · Rouge : contact de défaut → entrée I · Violet : départ de l'armoire · ⚡ Direct : sans automate, sur le tableau de son réseau.":
+        "Blue: Ir setting (motor nameplate) · Yellow: protection · Gold: run contact → input I · Red: fault contact → input I · Purple: cabinet feeder · ⚡ Direct: no PLC, on its network's board.",
+    "Bleu : réglage Ir (plaque du moteur) · Jaune : temps en étoile · Or : contact de marche → entrée I · Rouge : contact de défaut → entrée I · Violet : départ de l'armoire · ⚡ Direct : sans automate, sur le tableau de son réseau.":
+        "Blue: Ir setting (motor nameplate) · Yellow: star time · Gold: run contact → input I · Red: fault contact → input I · Purple: cabinet feeder · ⚡ Direct: no PLC, on its network's board.",
+    "Bleu : réglage Ir (plaque du moteur) · Jaune : rampe · Or : contact de marche → entrée I · Rouge : contact de défaut → entrée I · Violet : départ de l'armoire · ⚡ Direct : sans automate, sur le tableau de son réseau.":
+        "Blue: Ir setting (motor nameplate) · Yellow: ramp · Gold: run contact → input I · Red: fault contact → input I · Purple: cabinet feeder · ⚡ Direct: no PLC, on its network's board.",
+    "Bleu : réglage Ir (plaque du moteur) · Jaune : fréquence, violet ↗ : rampes · Or : contact de marche → entrée I · Rouge : contact de défaut → entrée I · Violet : départ de l'armoire · ⚡ Direct : sans automate, sur le tableau de son réseau.":
+        "Blue: Ir setting (motor nameplate) · Yellow: frequency, purple ↗: ramps · Gold: run contact → input I · Red: fault contact → input I · Purple: cabinet feeder · ⚡ Direct: no PLC, on its network's board.",
+    # notice
+    "§l#. Câblage§r\nÀ la pose, le schéma s'ouvre : cliquez l'automate puis la borne (I#..I# ou Q#..Q#). Plus tard : outil Schéma, ⚡ Brancher.\n\nBP rouge et AU sont NF : l'entrée vaut # au repos.":
+        '§l#. Wiring§r\nWhen you place a device, the diagram opens: click the PLC then the terminal (I#..I# or Q#..Q#). Later: Diagram tool, ⚡ Wire.\n\nRed PB and E-stop are NC: the input is # at rest.',
+    "§lSchéma§r\nOutil Schéma, clic droit : l'appareil au centre, son amont au-dessus, ce qu'il alimente en dessous. Clic : recentrer.\n+ : brancher dessus un appareil proche.\n⚡ Brancher : choisir son amont.\n✎ Nommer · ☰ Vue complète.":
+        '§lDiagram§r\nDiagram tool, right-click: the device in the centre, its supply above, what it feeds below. Click: centre on it.\n+ : attach a device nearby.\n⚡ Wire: choose its supply.\n✎ Name · ☰ Full list.',
+    "§lSans automate§r\nSchéma : sélectionnez la lampe, le radiateur, le moteur…, ⚡ Brancher, puis cliquez le tableau.\nL'appareil fonctionne dès que le disjoncteur du coffret de son réseau est fermé : pas besoin d'API.":
+        "§lWithout a PLC§r\nDiagram: select the lamp, the heater, the motor…, ⚡ Wire, then click the board.\nThe device runs as soon as the breaker of its network's board is closed: no PLC needed.",
+    "§lTGBT et coffrets§r\nSchéma : sélectionnez le coffret, ⚡ Brancher, puis cliquez le TGBT.\nLe coffret est alimenté par ce TGBT, qui porte sa charge.\nUne surcharge ne coupe que le coffret : sélectivité.\nUn coffret n'a pas besoin d'automate.":
+        '§lMLVS and boards§r\nDiagram: select the board, ⚡ Wire, then click the MLVS.\nThe board is fed by this MLVS, which carries its load.\nAn overload only trips the board: selectivity.\nA board needs no PLC.',
+    '§lRéseau HTB/HTA/BT§r\nPoste source #/# kV\n→ transfo HTA/BT # kV/# V\n→ TGBT → coffrets (TD)\n→ charges, automates.\n\nOutil Schéma : branchez chaque appareil sur son amont (PS, TR, TGBT).':
+        '§lHV/MV/LV grid§r\nPrimary substation #/# kV\n→ MV/LV transformer # kV/# V\n→ MLVS → sub-boards\n→ loads, PLCs.\n\nDiagram tool: wire each device to its upstream (PS, TR, MLVS).',
+    # diagram: buttons
+    '⚡ Brancher…': '⚡ Wire…',
+    "Puis cliquez dans le schéma ce qui alimente ou commande l'appareil": 'Then click in the diagram what feeds or controls the device',
+    '✎ Nommer': '✎ Name',
+    "Donner un nom à l'appareil (affiché dans le schéma et sur son étiquette)": 'Give the device a name (shown in the diagram and on its label)',
+    '⚙ Réglages': '⚙ Settings',
+    'Calibre, courbe, puissance… (comme le tournevis)': 'Rating, curve, power… (like the screwdriver)',
+    'Borne I / Q': 'Terminal I / Q',
+    "Choisir l'entrée ou la sortie de l'automate": 'Choose the input or the output of the PLC',
+    '✖ Désélectionner': '✖ Deselect',
+    'Ne pas changer le branchement': 'Keep the wiring as it was',
+    '✔ Laisser ainsi': '✔ Leave it so',
+    'Garder le branchement proposé à la pose': 'Keep the wiring proposed at placement',
+    'Libre': 'Free',
+    '✔ Valider': '✔ Confirm',
+    '✖ Effacer le nom': '✖ Clear the name',
+    # diagram: header, legend, hints
+    'Clic : sélectionner cet appareil': 'Click: select this device',
+    "Clic : brancher l'appareil sélectionné ici": 'Click: wire the selected device here',
+    "Rouge : sous tension, fermé · Vert : ouvert · Or : déclenché · Jaune : alimentation de l'appareil sélectionné ◀":
+        'Red: live, closed · Green: open · Gold: tripped · Yellow: supply of the selected device ◀',
+    'Cliquez un appareil pour le sélectionner (brancher, nommer, régler).': 'Click a device to select it (wire, name, set).',
+    'Sélection : ': 'Selected: ',
+    '⚡ Brancher ': '⚡ Wire ',
+    " : cliquez dans le schéma ce qui l'alimente ou le commande": ': click in the diagram what feeds or controls it',
+    '\n(un TGBT ou un tableau, un transformateur, ou « Réseau public BT »)': '\n(an MLVS or a board, a transformer, or "Public LV network")',
+    "\n(le tableau (coffret, TGBT, armoire) qui l'alimente)": '\n(the board (board, MLVS, cabinet) that feeds it)',
+    "\n(l'automate à programmer)": '\n(the PLC to program)',
+    "\n(l'automate, puis la borne d'entrée)": '\n(the PLC, then the input terminal)',
+    "\n(l'automate, puis la borne de sortie)": '\n(the PLC, then the output terminal)',
+    "\n(l'automate (puis la sortie Q) ou un tableau (en direct, sans automate))": '\n(the PLC (then the output Q) or a board (direct, no PLC))',
+    "\n(le tableau qui l'alimente)": '\n(the board that feeds it)',
+    '\n(un poste source, ou « Réseau HTA » (raccordement direct))': '\n(a primary substation, or "MV network" (direct connection))',
+    '\n(le transformateur surveillé)': '\n(the monitored transformer)',
+    # diagram: virtual lines
+    'HTA': 'MV',
+    'Réseau HTA (raccordement direct)': 'MV network (direct connection)',
+    'BT': 'LV',
+    'Réseau public BT (TT, Icc # kA)': 'Public LV network (TT, Isc # kA)',
+    'Non raccordé (amont absent ou hors chargement)': 'Not connected (no upstream, or not loaded)',
+    'Aucun appareil chargé autour de vous': 'No device loaded around you',
+    'HTA$(p)': 'MV$(p)',
+    'Poste HTA # kV': 'MV substation # kV',
+    # diagram: identifiers and types
+    'R$(net)': 'N$(net)',
+    'API$(net)': 'PLC$(net)',
+    'Automate': 'PLC',
+    'Poste de programmation': 'Programming PC',
+    'BP vert': 'Green PB',
+    'BP rouge': 'Red PB',
+    "Arrêt d'urgence": 'Emergency stop',
+    'Commutateur': 'Selector switch',
+    'Capteur': 'Sensor',
+    "Module d'entrée": 'Input module',
+    'Voyant vert': 'Green light',
+    'Voyant rouge': 'Red light',
+    'Voyant orange': 'Orange light',
+    'Luminaire': 'Light fitting',
+    'Moteur #,# kW': 'Motor #.# kW',
+    'Convoyeur': 'Conveyor',
+    'Relais redstone': 'Redstone relay',
+    'Radiateur # kW': 'Heater # kW',
+    'Borne de recharge # kW': 'Charger # kW',
+    'Poste source #/# kV': 'Primary substation #/# kV',
+    "Contrôleur d'isolement": 'Insulation monitor',
+    'Départ-moteur': 'Motor starter',
+    'Interrupteur arrivée': 'Incoming switch',
+    'Interrupteur-fusibles': 'Fused switch',
+    'Disjoncteur HTA': 'MV circuit breaker',
+    'Mesure de tension': 'Voltage measurement',
+    'Pupitre de téléconduite': 'Remote control desk',
+    'Coffret $(cal) A $(c)': 'Board $(cal) A $(c)',
+    'TGBT $(cal) A': 'MLVS $(cal) A',
+    'Armoire $(cal) A': 'Cabinet $(cal) A',
+    'Transfo $(kva) kVA $(s)': 'Transformer $(kva) kVA $(s)',
+    # diagram: states (11 characters at most), values
+    'FERMÉ': 'CLOSED',
+    'SANS TENS.': 'NO VOLTAGE',
+    'OUVERT': 'OPEN',
+    'CONSIGNÉ': 'LOCKED OUT',
+    'DÉCLENCHÉ': 'TRIPPED',
+    'HS': 'DESTROYED',
+    'EN SERVICE': 'IN SERVICE',
+    'HORS TENS.': 'DEAD',
+    'SOUS TENS.': 'LIVE',
+    'FUS. FONDUS': 'FUSES BLOWN',
+    'À LA TERRE': 'EARTHED',
+    'ALARME': 'ALARM',
+    'SURVEILLE': 'MONITORING',
+    'EN CHARGE': 'CHARGING',
+    'LIBRE': 'IDLE',
+    'MARCHE': 'ON',
+    'ARRÊT': 'OFF',
+    '$(a),$(b) A': '$(a).$(b) A',
+    # diagram: messages
+    'Appareil introuvable (zone déchargée ?).': 'Device not found (unloaded area?).',
+    "Approchez-vous de l'appareil (# blocs au plus) pour le modifier.": 'Move closer to the device (# blocks at most) to change it.',
+    "Sélectionnez d'abord un appareil dans le schéma.": 'Select a device in the diagram first.',
+    '✔ Branché.': '✔ Wired.',
+    "✔ Câblé en direct sur le tableau : l'appareil fonctionne dès que son disjoncteur est fermé.":
+        '✔ Wired direct on the board: the device runs as soon as its breaker is closed.',
+    '✔ Tableau alimenté par ce tableau (sélectivité : une surcharge ne coupe que le tableau aval).':
+        '✔ Board fed by this board (selectivity: an overload only trips the downstream board).',
+    '✔ Tableau alimenté par ce transformateur.': '✔ Board fed by this transformer.',
+    '✔ Tableau branché sur le réseau public (TT, Icc # kA).': '✔ Board connected to the public network (TT, Isc # kA).',
+    '✔ Automate alimenté par ce tableau (son PC et ses entrées / sorties le suivent).':
+        '✔ PLC fed by this board (its PC and its inputs / outputs follow it).',
+    '✔ Transformateur raccordé.': '✔ Transformer connected.',
+    '✔ Le CPI surveille ce transformateur.': '✔ The insulation monitor watches this transformer.',
+    'Ce tableau alimente déjà un automate : un seul automate par tableau.': 'This board already feeds a PLC: one PLC per board.',
+    'Impossible : ce tableau est alimenté par celui que vous branchez (boucle).': 'Impossible: this board is fed by the one you are wiring (loop).',
+    "Cliquez un autre appareil : l'appareil sélectionné ne peut pas s'alimenter lui-même.":
+        'Click another device: the selected device cannot feed itself.',
+    'Trop de niveaux : # tableaux en cascade au plus sous un tableau alimenté par un transformateur.':
+        'Too many levels: # boards in cascade at most below a board fed by a transformer.',
+    'Un tableau se branche sur un TGBT ou un tableau, un transformateur ou le réseau public.':
+        'A board connects to an MLVS or a board, a transformer or the public network.',
+    "Un automate se branche sur le tableau qui l'alimente.": 'A PLC connects to the board that feeds it.',
+    'Un PC se relie à un automate.': 'A PC links to a PLC.',
+    "Se câble sur une borne d'automate : cliquez un automate.": 'It is wired to a PLC terminal: click a PLC.',
+    "Se câble sur une sortie d'automate (cliquez l'automate) ou en direct sur un tableau.":
+        'It is wired to a PLC output (click the PLC) or direct on a board.',
+    'Une borne de recharge se branche sur un tableau.': 'A charger connects to a board.',
+    'Un transformateur se raccorde à un poste source, ou au « Réseau HTA ».': 'A transformer connects to a primary substation, or to the "MV network".',
+    'Le CPI surveille un transformateur : cliquez un transformateur.': 'The insulation monitor watches a transformer: click a transformer.',
+    'Cet appareil se règle au tournevis (numéros, liaisons HTA).': 'This device is set with the screwdriver (numbers, MV links).',
+    # terminal picker
+    "Borne d'entrée de l'automate": 'PLC input terminal',
+    "Sortie de l'automate": 'PLC output',
+    '$(t) API$(net)': '$(t) PLC$(net)',
+    "Vert souligné : borne actuelle · Or : déjà câblée (survolez pour voir l'appareil).":
+        'Underlined in green: current terminal · Gold: already wired (hover to see the device).',
+    '◀ Schéma': '◀ Diagram',
+    # names
+    'Nom': 'Name',
+    "Nommer l'appareil": 'Name the device',
+    "Opérateur : tapez le nom puis « Valider ».\nTout joueur : renommez une étiquette (name tag) à l'enclume, puis clic droit sur l'appareil avec. Un appareil renommé à l'enclume avant d'être posé garde son nom.":
+        'Operator: type the name, then "Confirm".\nAny player: rename a name tag in an anvil, then right-click the device with it. A device renamed in an anvil before it is placed keeps its name.',
+    '✔ Nom enregistré.': '✔ Name saved.',
+    "Renommez d'abord l'étiquette à l'enclume : son nom sera donné à l'appareil.": 'Rename the name tag in an anvil first: its name will be given to the device.',
+    "✔ Nom donné à l'appareil (schéma : outil Schéma ou menu).": '✔ Name given to the device (diagram: Diagram tool or menu).',
+    'Nom effacé.': 'Name cleared.',
+    # octopus view
+    '☰ Vue complète': '☰ Full list',
+    "Toute l'installation, une ligne par appareil": 'The whole installation, one line per device',
+    '✳ Vue pieuvre': '✳ Octopus view',
+    "L'appareil au centre, son amont au-dessus, ce qu'il alimente en dessous": 'The device in the centre, its supply above, what it feeds below',
+    "Revenir à la vue de toute l'installation": 'Back to the view of the whole installation',
+    '⚡ Réseau public BT': '⚡ Public LV network',
+    'Brancher le tableau sur le réseau public (TT, Icc # kA)': 'Connect the board to the public network (TT, Isc # kA)',
+    '⚡ Réseau HTA': '⚡ MV network',
+    'Raccorder le transformateur directement au réseau HTA': 'Connect the transformer directly to the MV network',
+    "Cliquez un appareil pour le centrer : au-dessus son amont, en dessous ce qu'il alimente.":
+        'Click a device to centre on it: its supply above, what it feeds below.',
+    '\n+ : associer un appareil proche · clic : centrer sur un appareil': '\n+ : attach a device nearby · click: centre on a device',
+    '\nBoutons ⚡ ci-dessous, ou clic dans le schéma.': '\n⚡ buttons below, or click in the diagram.',
+    'Rouge : sous tension, fermé · Vert : ouvert · Or : déclenché · Jaune : amont': 'Red: live, closed · Green: open · Gold: tripped · Yellow: supply',
+    'Associer à ': 'Attach to ',
+    'Brancher ': 'Wire to ',
+    ' (actuel)': ' (current)',
+    "Remonter à ce qui l'alimente": 'Up to what feeds it',
+    "L'installation": 'Installation',
+    '(rien en aval)': '(nothing downstream)',
+})

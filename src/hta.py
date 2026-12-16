@@ -100,8 +100,8 @@ _co = F["data/elec/function/ui/cfg_open.mcfunction"]
 _h1 = "qui alimente l'appareil.\""
 _h2 = "Violet : départ de l'armoire.\""
 assert _co.count(_h1) == 1 and _co.count(_h2) == len(DRIVES)
-F["data/elec/function/ui/cfg_open.mcfunction"] = _co.replace(_h1, "qui alimente l'appareil · ⚡ Direct : sans automate (ligne 1 = réseau du coffret).\"").replace(
-    _h2, "Violet : départ de l'armoire · ⚡ Direct : sans automate (blanc = réseau du coffret).\"")
+F["data/elec/function/ui/cfg_open.mcfunction"] = _co.replace(_h1, "qui alimente l'appareil · ⚡ Direct : sans automate, sur le tableau de son réseau.\"").replace(
+    _h2, "Violet : départ de l'armoire · ⚡ Direct : sans automate, sur le tableau de son réseau.\"")
 # no PLC around when the device is placed: wired direct on the nearest board
 patch("place/setup", "execute if entity @s[tag=elec.drv] run function elec:place/def_drv",
       "execute if entity @s[tag=elec.drv] run function elec:place/def_drv\n"
@@ -115,7 +115,7 @@ fn("place/def_dir",
    "scoreboard players operation @s elec.net = #n elec",
    "execute store result entity @s data.net int 1 run scoreboard players get #n elec",
    "execute as @a[tag=elec.placer] run " + tell("@s", tc("Pas d'automate à proximité : appareil câblé en direct sur le réseau n°", "gold"), sc("#n"),
-                                                tc(" (il fonctionne dès que le disjoncteur du coffret est fermé). Tournevis : choisir une sortie d'automate.", "gray")))
+                                                tc(" (il fonctionne dès que le disjoncteur du coffret est fermé). Schéma : brancher sur une sortie d'automate.", "gray")))
 
 # =====================================================================  2. TICK HOOKS
 patch("tick", "function elec:bus/reset",
@@ -1069,7 +1069,7 @@ NOTICE[_i + 1:_i + 1] = [
     "§lTéléconduite (ACR)§r\nLe pupitre ouvre et ferme à distance les postes sources et les IM télécommandées, avec confirmation.\nRéenclencheur : 1 essai après 15 s.\nCadenas = aucune manœuvre à distance.",
 ]
 _i = NOTICE.index(next(p for p in NOTICE if p.startswith("§l3. Câblage")))
-NOTICE[_i + 1:_i + 1] = ["§lSans automate§r\nTournevis sur une lampe, un radiateur, un moteur… : bouton ⚡ Direct.\nL'appareil fonctionne dès que le disjoncteur du coffret de son réseau est fermé : pas besoin d'API."]
+NOTICE[_i + 1:_i + 1] = ["§lSans automate§r\nSchéma : sélectionnez la lampe, le radiateur, le moteur…, ⚡ Brancher, puis cliquez le tableau.\nL'appareil fonctionne dès que le disjoncteur du coffret de son réseau est fermé : pas besoin d'API."]
 js("data/elec/loot_table/item/notice.json", {"pools": [{"rolls": 1, "entries": [
     {"type": "minecraft:item", "name": "minecraft:written_book", "modifier": [
         {"type": "minecraft:set_components", "components": {"minecraft:written_book_content": {

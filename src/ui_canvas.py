@@ -4,7 +4,7 @@ import glyphs as GL
 
 g = GL.g
 CANVAS_W = 14 + 2 + 5 * (30 + 4) + 36 + 2      # GUI width of a diagram line (224)
-GW = {"cell": 30, "bnd": 4, "coil": 36, "rail": 2, "gut": 14, "led": 10, "icon": 18, "sep": 4}
+GW = {"cell": 30, "bnd": 4, "coil": 36, "rail": 2, "gut": 14, "led": 14, "icon": 18, "sep": 4}
 
 
 def gw(*names):
@@ -29,7 +29,7 @@ def hover(txt):
 ta, tb, tip, qt = {}, {}, {}, {}
 for t in range(4):
     for k in range(5):
-        for n in range(8):
+        for n in range(nk(k)):
             key = f"t{t}k{k}n{n}"
             lab = "IQMTC"[k] + str(n + 1)
             name = (lab.lower() if t == 3 else lab)
@@ -40,7 +40,7 @@ for t in range(4):
                         2: f"Contact NO {lab} ({ZTIP[k]})", 3: f"Contact NF {name} ({ZTIP[k]})"}[t]
 for t in range(7):
     for k in range(1, 5):
-        for n in range(8):
+        for n in range(nk(k)):
             qt[f"t{t}k{k}n{n}"] = g("q_top_blank") if t == 0 else g(f"q_top_{'IQMTC'[k]}{n + 1}")
 LD = {
     "ta": ta, "tb": tb, "tip": tip, "qt": qt,
@@ -164,17 +164,19 @@ fn("ld/rungs",
    used,
    [f"execute if score #last elec matches {r - 1}.. run function elec:ld/r{r}" if r else "function elec:ld/r0" for r in range(8)])
 
-# ---- input / output lights (monitoring)
-LED_LINE_W = gw("g_I", "rail") + 8 * (10 + 4)
+# ---- input / output lights (monitoring): two lines of 8 per kind
+LED_LINE_W = gw("g_I", "rail") + 8 * (14 + 4)
 PAD = CANVAS_W - LED_LINE_W
-assert PAD == 3 * 30 + 4 + 2, PAD
+assert PAD == 2 * 30 + 4, PAD
 io = []
 for lab, kv in (("I", 0), ("Q", 1)):
-    io.append(ldapp(g(f"g_{lab}", "rail")))
-    for n in range(8):
+    for n in range(NIO):
+        if n % 8 == 0:
+            io.append(ldapp(g(f"g_{lab}" if n == 0 else "g_blank", "rail")))
         io += [ldapp(g(f"led_off_{n + 1}", "b_blank"), hover_event=hover(f"{lab}{n + 1}")),
                f"execute if score #iol elec matches 1 if score @s elec.v{kv}{n} matches 1 run data modify storage elec:scr ld[-1].text set value {snbt(g(f'led_on_{n + 1}', 'b_blank'))}"]
-    io.append(ldapp(g("c_top_blank", "c_top_blank", "c_top_blank", "b_blank", "rail") + "\n"))
+        if n % 8 == 7:
+            io.append(ldapp(g("c_top_blank", "c_top_blank", "b_blank") + "\n"))
 fn("ld/io", io)
 
 # ---- main dialog
@@ -228,17 +230,18 @@ fn("pc/hdr", '$data modify storage elec:scr ld append value {text:"AutoLadder ·
 pc_ = [C("", font="elec:ld", shadow_color=0)]
 for k in range(5):
     for nc in (False, True):
-        for half in ("t", "b"):
-            for n in range(8):
-                lab = "IQMTC"[k] + str(n + 1)
-                name = lab.lower() if nc else lab
-                glyph = f"c_top_{name}" if half == "t" else ("c_nc" if nc else "c_no")
-                pc_.append(C(g(glyph, "b_blank"), click_event={"action": "run_command", "command": f"/trigger elec.cell set 1{3 if nc else 2}{k}{n}"},
-                             hover_event=hover(("Contact NF " if nc else "Contact NO ") + f"{name} – {ZTIP[k]} {lab}")))
-            pc_[-1]["text"] += "\n"
+        for row in range(0, nk(k), 8):          # rows of 8 addresses (I and Q: two rows)
+            for half in ("t", "b"):
+                for n in range(row, row + 8):
+                    lab = "IQMTC"[k] + str(n + 1)
+                    name = lab.lower() if nc else lab
+                    glyph = f"c_top_{name}" if half == "t" else ("c_nc" if nc else "c_no")
+                    pc_.append(C(g(glyph, "b_blank"), click_event={"action": "run_command", "command": f"/trigger elec.cell set {10000 + (3 if nc else 2) * 1000 + k * 100 + n}"},
+                                 hover_event=hover(("Contact NF " if nc else "Contact NO ") + f"{name} – {ZTIP[k]} {lab}")))
+                pc_[-1]["text"] += "\n"
 for half in ("t", "b"):
-    pc_.append(C(g("c_top_blank" if half == "t" else "c_wire", "b_blank"), click_event={"action": "run_command", "command": "/trigger elec.cell set 1100"}, hover_event=hover("Fil")))
-    pc_.append(C(g("c_top_blank" if half == "t" else "c_empty", "b_blank"), click_event={"action": "run_command", "command": "/trigger elec.cell set 1000"}, hover_event=hover("Effacer la case")))
+    pc_.append(C(g("c_top_blank" if half == "t" else "c_wire", "b_blank"), click_event={"action": "run_command", "command": "/trigger elec.cell set 11000"}, hover_event=hover("Fil")))
+    pc_.append(C(g("c_top_blank" if half == "t" else "c_empty", "b_blank"), click_event={"action": "run_command", "command": "/trigger elec.cell set 10000"}, hover_event=hover("Effacer la case")))
     pc_.append(C(g(*(["c_top_blank", "b_blank"] * 6)) + ("\n" if half == "t" else "")))
 js("data/elec/dialog/palette_contact.json", {
     "type": "minecraft:notice", "title": "Choisir un contact", "pause": False,
@@ -247,14 +250,15 @@ js("data/elec/dialog/palette_contact.json", {
     "action": {"label": "◀ Retour", "action": {"type": "minecraft:run_command", "command": "trigger elec.ui set 9"}}})
 qc = [C("", font="elec:ld", shadow_color=0)]
 for pre, t, k, tipx in COIL_ROWS:
-    for half in ("t", "b"):
-        for n in range(8):
-            glyph = f"q_top_{'IQMTC'[k]}{n + 1}" if half == "t" else f"q_{t}"
-            qc.append(C(g(glyph, "b_blank"), click_event={"action": "run_command", "command": f"/trigger elec.coil set 1{t}{k}{n}0"},
-                        hover_event=hover(f"{pre}{n + 1} – {tipx}")))
-        qc[-1]["text"] += "\n"
+    for row in range(0, nk(k), 8):
+        for half in ("t", "b"):
+            for n in range(row, row + 8):
+                glyph = f"q_top_{'IQMTC'[k]}{n + 1}" if half == "t" else f"q_{t}"
+                qc.append(C(g(glyph, "b_blank"), click_event={"action": "run_command", "command": f"/trigger elec.coil set {100000 + t * 10000 + k * 1000 + n * 10}"},
+                            hover_event=hover(f"{pre}{n + 1} – {tipx}")))
+            qc[-1]["text"] += "\n"
 for half in ("t", "b"):
-    qc.append(C(g("q_top_blank" if half == "t" else "q_0", "b_blank"), click_event={"action": "run_command", "command": "/trigger elec.coil set 10100"}, hover_event=hover("Pas de bobine")))
+    qc.append(C(g("q_top_blank" if half == "t" else "q_0", "b_blank"), click_event={"action": "run_command", "command": "/trigger elec.coil set 101000"}, hover_event=hover("Pas de bobine")))
 js("data/elec/dialog/palette_bobine.json", {
     "type": "minecraft:notice", "title": "Choisir une bobine", "pause": False,
     "body": [{"type": "minecraft:plain_message", "width": 330, "contents": {"text": "( ) bobine · (S) mise à 1 · (R) mise à 0 · (T) télérupteur · TT tempo · CC compteur", "color": "gray"}},

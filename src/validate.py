@@ -346,6 +346,8 @@ def p_item(s, i, arg):
 def p_path(s, i, arg):
     j = i
     while j < len(s) and s[j] != " ":
+        if s[j] == "{" and j > i and s[j - 1] in "].":
+            raise PErr("NBT path: a {…} filter only follows a name or starts the path (not after [i] or .)")
         if s[j] in "[{":
             j = balanced(s, j, s[j], "]" if s[j] == "[" else "}")
         elif s[j] in "\"'":
@@ -622,6 +624,10 @@ SAMPLE.update({"lk": "11", "ck": "1012", "nx": "hb2", "lp": "2", "ua": "20", "ub
                "m1": "3", "m2": "0", "msg": "PS1 : ouverture", "h": "hq", "xo": "31", "xf": "41", "go": "31", "co": "2111", "cf": "4111",
                "bd": '[{type:"minecraft:plain_message",width:320,contents:{text:"x"}}]',
                "ac": '[{label:{text:"x"},width:150,action:{type:"minecraft:run_command",command:"trigger elec.acr set 1"}}]'})
+# installation diagram (1.5)
+SAMPLE.update({"B": '[{type:"minecraft:plain_message",width:330,contents:{text:"x",extra:[{text:"y",font:"elec:mono"}]}}]',
+               "A": "[" + BTN + "," + BTN + "]", "cmd": "/trigger elec.sch set 12", "uid": "12", "cn": "2",
+               "I": '{type:"minecraft:text",key:"n",label:"Nom",width:220,max_length:24}'})
 
 
 def subst(line, fname):
@@ -699,7 +705,7 @@ def main():
                     except PErr as e:
                         errors.append(f"{fname}:{ln}: {e}")
                         continue
-                elif "$(" in line and "tpl" not in fname and "init/tables" not in fname:
+                elif "$(" in line and "tpl" not in fname and "init/tables" not in fname and "template:" not in line:
                     errors.append(f"{fname}:{ln}: $( dans une ligne non macro")
                 LAST_ERR.clear()
                 CHECKS.clear()

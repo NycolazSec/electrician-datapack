@@ -720,24 +720,17 @@ def kshort(i):
     return KTXT[i] + "kA"
 
 
-# upstream of a board: a transformer, the board (TGBT) of another network (1.4), or the public network.
-# Row 1: the network fed by the board (its devices, and the PLC of the same number if there is one).
-cfgUP = ([bc(f"TR{i}", 30 + i, "gold", f"Alimenté par le transformateur n°{i}") for i in range(1, 9)] +
-         [bc(f"TGBT{i}", 500 + i, "gold", f"Alimenté par le TGBT (ou le tableau) du réseau n°{i}") for i in range(1, 9)] +
-         [bc("Direct", 30, "gray", "Branché sur le réseau public (TT, Icc 3 kA)")])
-UP0 = 8 + len(cfgUP)          # index of the first button after the upstream rows
-UP_DIRECT = UP0 - 1           # index of the "Direct" (public network) button
-cfgNET = [bc(f"R{i}", i, tip=f"Ce tableau alimente le réseau n°{i} (appareils de ce réseau, et l'automate n°{i} s'il y en a un)") for i in range(1, 9)]
-cfgCOF = (cfgNET + cfgUP +
-          [bc(f"{a}A", 101 + i, "aqua", f"Calibre In : {a} A (câble {SECTION[a]:g} mm²)".replace(".", ",")) for i, a in enumerate(CAL_COF)] +
+# 1.5: the network of a board and its upstream (transformer, TGBT, public network) are chosen in the
+# installation diagram (sch.py); the screwdriver keeps the ratings.
+UP0 = 0                       # index of the first rating button
+cfgCOF = ([bc(f"{a}A", 101 + i, "aqua", f"Calibre In : {a} A (câble {SECTION[a]:g} mm²)".replace(".", ",")) for i, a in enumerate(CAL_COF)] +
           [bc(c, 121 + i, "yellow", tip) for i, (c, k, tip) in enumerate(CURVES)] +
           [bc(kshort(v), 131 + i, "light_purple", f"Pouvoir de coupure Icn : {v} A (Ics = {ics_of(v)} A)", 38) for i, v in enumerate(ICU_COF)] +
           [bc("30mA", 141, "red", "Différentiel 30 mA : protège aussi du contact direct", 38),
            bc("300mA", 142, "red", "Différentiel 300 mA : contact indirect et incendie", 38),
            bc("aucun", 143, "red", "Sans différentiel", 38),
            bc("✔ OK", 99, "green")])
-cfgTG = (cfgNET + cfgUP +
-         [bc(f"{a}A", 171 + i, "aqua", f"Calibre In : {a} A (câble {SECTION[a]:g} mm²)") for i, a in enumerate(CAL_TG)] +
+cfgTG = ([bc(f"{a}A", 171 + i, "aqua", f"Calibre In : {a} A (câble {SECTION[a]:g} mm²)") for i, a in enumerate(CAL_TG)] +
          [bc(f"{r / 100:g}".replace(".", ","), 181 + i, "yellow", f"Réglage thermique Ir = {r / 100:g} × In".replace(".", ",")) for i, r in enumerate(IR_TG)] +
          [bc(kshort(v), 191 + i, "light_purple", f"Pouvoir de coupure Icu : {v} A (Ics = 100 % Icu)", 38) for i, v in enumerate(ICU_TG)] +
          [bc("30mA", 141, "red", "Bloc Vigi 30 mA", 38), bc("300mA", 142, "red", "Bloc Vigi 300 mA", 38),
@@ -760,8 +753,8 @@ F["data/elec/function/init/ui.mcfunction"] += "".join(
 
 CFGC = "@e[type=minecraft:marker,tag=elec.cfgc"
 DIALOGS = (
-    ("coffret", "Coffret modulaire", "Blanc : réseau alimenté (pas besoin d'automate) · Or : amont, transformateur ou TGBT · Bleu : calibre In · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel", "cfgCOF"),
-    ("tgbt", "TGBT – disjoncteur de puissance", "Blanc : réseau alimenté · Or : amont · Bleu : calibre In · Jaune : réglage Ir · Violet : pouvoir de coupure Icu · Rouge : bloc Vigi", "cfgTG"),
+    ("coffret", "Coffret modulaire", "Bleu : calibre In · Jaune : courbe · Violet : pouvoir de coupure · Rouge : différentiel", "cfgCOF"),
+    ("tgbt", "TGBT – disjoncteur de puissance", "Bleu : calibre In · Jaune : réglage Ir · Violet : pouvoir de coupure Icu · Rouge : bloc Vigi", "cfgTG"),
     ("transfo", "Transformateur HTA/BT", "Or : numéro · Rouge : poste source amont · Bleu : puissance (kVA) · Vert : régime de neutre", "cfgTR"),
     ("source", "Poste source HTB/HTA", "Numéro du poste source.", "cfgPS"),
     ("cpi", "Contrôleur permanent d'isolement", "Transformateur surveillé (le CPI n'agit qu'en régime IT).", "cfgCPI"),
@@ -769,19 +762,17 @@ DIALOGS = (
 fn("ui/cfg_open",
    "tag @e[type=minecraft:marker,tag=elec.cfgc] remove elec.cfgc",
    "scoreboard players operation #sel elec = @s elec.sel",
-   "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..10] if score @s elec.uid = #sel elec run tag @s add elec.cfgc",
+   "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..48] if score @s elec.uid = #sel elec run tag @s add elec.cfgc",
    f"execute unless entity {CFGC}] run return 0",
+   f"execute if entity {CFGC},tag=elec.in] run return run function elec:sch/from_tool",
+   f"execute if entity {CFGC},tag=elec.out,tag=elec.v24] run return run function elec:sch/from_tool",
+   f"execute if entity {CFGC},tag=elec.pc] run return run function elec:sch/from_tool",
    "data modify storage elec:ui d set value {}",
    f"execute as {CFGC},limit=1] run function elec:ui/cfg_idx",
    'data modify storage elec:ui d.title set value "Réglage du numéro"',
    'data modify storage elec:ui d.hint set value "Choisissez le numéro de réseau / d\'automate."',
    "data modify storage elec:ui d.acts set from storage elec:tok cfg1",
-   f'execute if entity {CFGC},tag=elec.in] run data modify storage elec:ui d.title set value "Câblage d\'une entrée"',
    f'execute if entity {CFGC},tag=elec.out] run data modify storage elec:ui d.title set value "Câblage d\'une sortie"',
-   f'execute if entity {CFGC},tag=elec.in] run data modify storage elec:ui d.hint set value "Ligne du haut : l\'automate.  Ligne du bas : la borne d\'entrée I1 à I8."',
-   f'execute if entity {CFGC},tag=elec.out] run data modify storage elec:ui d.hint set value "Ligne du haut : l\'automate.  Ligne du bas : la borne de sortie Q1 à Q8."',
-   f"execute if entity {CFGC},tag=elec.in] run data modify storage elec:ui d.acts set from storage elec:tok cfgIO",
-   f"execute if entity {CFGC},tag=elec.out] run data modify storage elec:ui d.acts set from storage elec:tok cfgQO",
    [[f'execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.title set value "{title}"',
      f'execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.hint set value "{hint}"',
      f"execute if entity {CFGC},tag=elec.{t}] run data modify storage elec:ui d.acts set from storage elec:tok {acts}"]
@@ -805,16 +796,8 @@ fn("ui/cfg_idx",
    "scoreboard players remove #i elec 1",
    [f"scoreboard players set #{v} elec -1" for v in ("j", "k", "k2", "k3", "k4")],
    "execute if entity @s[tag=elec.cpi] run scoreboard players set #i elec -1",
-   "execute if entity @s[tag=elec.in] store result score #j elec run data get entity @s data.ch",
-   "execute if entity @s[tag=elec.in] run scoreboard players add #j elec 8",
-   "execute if entity @s[tag=elec.out] store result score #j elec run data get entity @s data.ch",
-   "execute if entity @s[tag=elec.out] run scoreboard players add #j elec 8",
-   # upstream transformer (boards: after the 8 networks, Direct last; insulation monitor: first row)
-   "execute if entity @s[tag=elec.cof] store result score #j elec run data get entity @s data.tr",
-   "execute if entity @s[tag=elec.cof] run scoreboard players add #j elec 7",
-   f"execute if entity @s[tag=elec.cof] if score #j elec matches 7 run scoreboard players set #j elec {UP_DIRECT}",
-   "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..8 run scoreboard players operation #j elec = @s elec.up",
-   "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..8 run scoreboard players add #j elec 15",
+   # first row = number only for the transformer, the substation and the MV cells (the network is in the diagram)
+   "execute unless entity @s[tag=elec.transfo] unless entity @s[tag=elec.source] unless entity @s[tag=elec.hta] run scoreboard players set #i elec -1",
    "execute if entity @s[tag=elec.cpi] store result score #j elec run data get entity @s data.tr",
    "execute if entity @s[tag=elec.cpi] run scoreboard players remove #j elec 1",
    idx_of("k", "coffret", "cal", CAL_COF, UP0),
@@ -833,14 +816,14 @@ fn("ui/cfg_idx",
    "execute store result storage elec:ui d.i int 1 run scoreboard players get #i elec")
 assert cfgCOF[UP0 + len(CAL_COF) + 3 + len(ICU_COF)]["label"]["text"] == "30mA"
 assert cfgTG[UP0 + len(CAL_TG) + len(IR_TG) + len(ICU_TG)]["label"]["text"] == "30mA"
-assert cfgCOF[UP_DIRECT]["label"]["text"] == "Direct" and cfgCOF[16]["label"]["text"] == "TGBT1" and cfgCOF[UP0]["label"]["text"] == f"{CAL_COF[0]}A"
+assert cfgCOF[UP0]["label"]["text"] == f"{CAL_COF[0]}A" and cfgTG[UP0]["label"]["text"] == f"{CAL_TG[0]}A"
 assert cfgTR[17 + len(KVA)]["label"]["text"] == "TN-C"
 fn("ui/t_cfg",
    "scoreboard players operation #val elec = @s elec.cfg",
    "scoreboard players set @s elec.cfg 0",
    "tag @e[type=minecraft:marker,tag=elec.cfgc] remove elec.cfgc",
    "scoreboard players operation #sel elec = @s elec.sel",
-   "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..10] if score @s elec.uid = #sel elec run tag @s add elec.cfgc",
+   "execute as @e[type=minecraft:marker,tag=elec.comp,distance=..48] if score @s elec.uid = #sel elec run tag @s add elec.cfgc",
    f"execute unless entity {CFGC}] run return run " + tell("@s", tc("Appareil introuvable (trop loin ?).", "red")),
    "scoreboard players set #dup elec 0",
    "scoreboard players set #reopen elec 0",

@@ -46,6 +46,42 @@ menus, objets et affichages des appareils.
   convoyeur avec comptage, télérupteur va-et-vient.
 
 L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 cases sur 2 lignes, écriture des sorties.
+Chaque automate a 16 entrées (I1 à I16) et 16 sorties (Q1 à Q16), plus 8 bits internes, 8 tempos et 8 compteurs.
+
+## Le schéma de l'installation
+
+- **La vue pieuvre** : clic droit sur un appareil avec l'outil **Schéma** (ou Échap → ⚡ Électricien Réaliste →
+  Schéma). L'appareil est au centre, dans un cadre avec son nom et son état ; au-dessus, sa chaîne
+  d'alimentation (poste source → transformateur → TGBT → coffret…) ; en dessous, ses tentacules : tout ce qu'il
+  alimente ou commande, avec leur nom et leur état. Clique un tentacule ou un maillon de la chaîne pour le
+  centrer, **▲** pour remonter à son amont, **⌂ Installation** pour voir les sources et les coffrets du réseau
+  public.
+- **Associer en un clic** : sous la pieuvre, des boutons **+** proposent les 6 appareils les plus proches que
+  l'appareil du centre peut alimenter ou commander : un coffret sous un coffret ou un transformateur, un
+  automate ou une charge sous un coffret, un bouton ou un voyant sous un automate (sur sa première borne
+  libre)… Un clic, c'est branché.
+- **Vue complète** : **☰ Vue complète** montre tous les appareils chargés en schéma unifilaire, une ligne par
+  appareil : poste source → poste HTA et ses cellules → transformateur → TGBT → coffrets → automate → entrées
+  et sorties, avec les charges câblées en direct sous leur coffret. Chaque ligne affiche l'état (sous tension,
+  ouvert, déclenché, consigné, fusibles fondus…) et le courant des tableaux ou la charge des transformateurs.
+  L'alimentation de l'appareil sélectionné passe en jaune.
+- **Branche depuis le schéma** : **⚡ Brancher**, puis choisis l'amont parmi les boutons **⚡** (l'actuel est
+  coché ✔) ou clique-le dans le schéma. Un coffret
+  se branche sur un TGBT ou un autre coffret, un transformateur ou le réseau public BT ; un automate sur son
+  coffret (son PC et ses entrées / sorties le suivent) ; un bouton ou un voyant sur un automate, puis sur une
+  borne I1 à I16 ou Q1 à Q16 ; une lampe, un radiateur ou un démarreur sur une sortie d'automate ou directement
+  sur un coffret ; un transformateur sur un poste source ou le réseau HTA ; un CPI sur son transformateur. Les
+  boucles et les cascades de plus de trois coffrets sont refusées.
+- **À la pose d'un appareil, le schéma s'ouvre** avec l'appareil prêt à brancher. Ferme-le pour garder le
+  branchement proposé par le pack (automate, TGBT ou transformateur le plus proche).
+- **Noms** : chaque appareil peut recevoir un nom de 24 caractères au plus, affiché dans le schéma, sur
+  l'étiquette des entrées, des sorties et des bornes de recharge, et sur l'écran des coffrets. Un opérateur le
+  tape dans le schéma. Tout joueur peut renommer une étiquette (name tag) à l'enclume et faire un clic droit
+  avec sur l'appareil ; un appareil renommé à l'enclume avant d'être posé garde son nom.
+- **16 réseaux** : jusqu'à 16 coffrets et automates, chaque automate avec 16 entrées et 16 sorties.
+
+Le tournevis garde les réglages : calibre, courbe, Ir, pouvoir de coupure, puissance du transformateur, régime
+de neutre.
 
 ## Le réseau électrique
 
@@ -60,8 +96,8 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
   cas de court-circuit.
 - **TGBT** : disjoncteur de puissance en boîtier moulé de 100 à 630 A, réglage long retard Ir de 0,7 à 1 In,
   pouvoir de coupure Icu de 25 à 100 kA, bloc Vigi en option.
-- **TGBT → coffrets divisionnaires** : au tournevis, la ligne Or d'un coffret (ou d'une armoire) choisit son
-  amont : un transformateur (TR1 à TR8) ou le TGBT d'un autre réseau (TGBT1 à TGBT8). Le coffret n'est sous
+- **TGBT → coffrets divisionnaires** : dans le schéma, un coffret (ou une armoire) se branche sur son amont : un
+  transformateur ou le TGBT d'un autre réseau (ou un autre coffret). Le coffret n'est sous
   tension que si ce TGBT est fermé, et le TGBT porte la charge de tous ses coffrets. Une surcharge ou un
   court-circuit sur un coffret ne coupe que ce coffret (sélectivité) ; si son disjoncteur ne peut pas couper le
   défaut, c'est le TGBT qui le coupe. L'Icc au coffret tient compte du câble depuis le TGBT. Un coffret posé
@@ -118,8 +154,9 @@ L'automate exécute un cycle par tick : lecture des entrées, 8 réseaux de 5 ca
   - **Variateur de vitesse** : 10 à 60 Hz, rampes de 1 à 10 s, pas d'appel de courant, vitesse et courant
     affichés sur son écran.
   - Contacts de marche (13-14) et de défaut (97-98) à câbler sur des entrées de l'automate.
-- **Sans automate** : au tournevis, le bouton **⚡ Direct** câble une lampe, un radiateur, un moteur, un convoyeur
-  ou un démarreur directement sur le réseau d'un coffret : il fonctionne dès que le disjoncteur est fermé.
+- **Sans automate** : dans le schéma, branche une lampe, un radiateur, un moteur, un convoyeur ou un démarreur
+  sur un coffret (ou bouton **⚡ Direct** du tournevis) : il fonctionne dès que le disjoncteur du coffret est
+  fermé.
   Posé loin de tout automate, un appareil est câblé en direct d'office.
 - **Rotor bloqué** : un bloc devant l'arbre du moteur et il absorbe 6 × In. Un relais thermique réglé à In
   le coupe en quelques secondes ; Ir réglé trop haut, le bobinage grille au bout de 15 s.
@@ -187,7 +224,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=2cd14b3b5fbfb0e903d197a5963db96864ec4436
+resource-pack-sha1=513d8a9ebf556e3c7a1cccfa4c1061afbe8c4c3d
 require-resource-pack=true
 ```
 
@@ -196,17 +233,19 @@ Les joueurs sans droits d'opérateur peuvent tout utiliser : les fenêtres passe
 
 ## Mise en service rapide
 
-1. Pose le **coffret** sur un mur, puis l'**automate** : il prend le n°1.
-2. Pose un bouton vert, un bouton rouge, des voyants : une palette de câblage s'ouvre, clique sur la borne
-   (I1 à I8 ou Q1 à Q8). Pour recâbler plus tard : clic droit avec le tournevis.
+1. Pose le **coffret** sur un mur, puis l'**automate** : le schéma de l'installation s'ouvre, clique le
+   bouton **⚡** du coffret qui alimente l'automate (ou ferme le schéma pour garder le branchement proposé).
+2. Pose un bouton vert, un bouton rouge, des voyants : le schéma s'ouvre, clique **⚡** sur l'automate puis la
+   borne (I1 à I16 ou Q1 à Q16). Plus rapide : clic droit sur l'automate avec l'outil Schéma, puis **+** sur
+   chaque appareil (première borne libre). Pour recâbler plus tard : outil Schéma, puis **⚡ Brancher**.
 3. Clic droit sur le coffret pour mettre le disjoncteur sur I : l'automate s'allume.
 4. Pose le **PC** et fais un clic droit dessus : le logiciel AutoLadder s'ouvre. Charge un exemple ou dessine
    ton programme, transfère-le dans l'API, puis passe en RUN.
 5. Pour un moteur : pose un démarreur, câble-le sur une sortie Q, câble le moteur sur la même sortie, et règle
    Ir sur 3,3 A au tournevis (le départ-moteur direct se ferme ensuite d'un clic droit).
 6. Pour le réseau complet, pose dans l'ordre le poste source, le transformateur, puis les coffrets :
-   chaque appareil se relie à l'appareil amont le plus proche. Au tournevis, tu peux changer ce lien,
-   le calibre du coffret et la puissance du transformateur. Un coffret sans transformateur à moins
+   chaque appareil se relie à l'appareil amont le plus proche. Avec l'outil Schéma, tu peux changer ce
+   lien ; au tournevis, le calibre du coffret et la puissance du transformateur. Un coffret sans transformateur à moins
    de 64 blocs est alimenté en direct.
 
 Clic gauche sur un appareil pour le démonter : l'objet est rendu.
@@ -219,7 +258,7 @@ Tout le pack est généré par des scripts Python, des fonctions aux textures :
 pip install pillow numpy
 ./build.sh            # génère build/, puis dist/*.zip, et affiche le SHA-1 du resource pack
 ./build.sh --check    # + vérifie chaque commande contre les arbres Brigadier officiels de la 26.3 et de la 26.4,
-                      #   et simule le moteur ladder et les protections, en français et en anglais
+                      #   et simule le moteur ladder, les protections et le schéma, en français et en anglais
 ./build.sh --docs     # + régénère les images des README (docs/en, docs/fr)
 ```
 
@@ -235,7 +274,9 @@ pip install pillow numpy
 | `src/glyphs.py` | police graphique du logiciel (symboles ladder, icônes) |
 | `src/gen_rp.py` | resource pack : modèles et textures |
 | `src/validate.py` | validation hors ligne des commandes (données [misode/mcmeta](https://github.com/misode/mcmeta)) |
-| `src/sim.py`, `src/sim_grid.py` | mini-interpréteur mcfunction : tests du ladder et des protections |
+| `src/td.py` | TGBT → coffrets divisionnaires, sélectivité |
+| `src/sch.py` | schéma de l'installation : vue pieuvre, vue complète, branchement, bornes, noms |
+| `src/sim.py`, `src/sim_grid.py`, `src/sim_sch.py` | mini-interpréteur mcfunction : tests du ladder, des protections et du schéma |
 | `src/presentation.py` | images du README, rendues à partir des modèles |
 
 Les textes du jeu sont écrits en français dans les générateurs et traduits dans `src/lang_en.py`.

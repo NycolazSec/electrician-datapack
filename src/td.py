@@ -2,7 +2,7 @@
 # Executed by gen_dp.py after hta.py.
 #
 # A board (coffret, armoire or TGBT) can be fed by the board of another network instead of a transformer
-# (screwdriver, gold row: TGBT1..TGBT8, score elec.up = number of the upstream network, 0 = transformer).
+# (installation diagram, sch.py: score elec.up = number of the upstream network, 0 = transformer).
 #  * power: the board is live when the upstream network is live (upstream breaker closed and fed);
 #    boards are published in passes, so a chain TGBT -> TD -> sub-TD works (3 levels below a transformer).
 #  * load: a TD adds the load of its network to the upstream network instead of the transformer, so the TGBT
@@ -13,6 +13,7 @@
 # A board does not need a PLC: when placed, it takes the network of the nearest PLC only if no other board feeds
 # it yet, otherwise a free network number.
 
+assert NNET == 16      # "elec.up matches 1..16" below
 TD_OBJ = ["elec.up", "elec.lvl", "elec.zb"]
 F["data/elec/function/grid/init.mcfunction"] += "".join(f"scoreboard objectives add {o} dummy\n" for o in TD_OBJ)
 TDSEL = "@e[type=minecraft:marker,tag=elec.cof"
@@ -33,7 +34,7 @@ fn("grid/pub_all",
    "scoreboard players set #ntd elec 0",
    f"execute as {TDSEL}] at @s run function elec:grid/cof_pub",
    ["execute if score #ntd elec matches 1.. run function elec:td/pass"] * LVL)
-fn("td/pass", f"execute as {TDSEL},scores={{elec.up=1..8}}] at @s run function elec:td/pub")
+fn("td/pass", f"execute as {TDSEL},scores={{elec.up=1..16}}] at @s run function elec:td/pub")
 fn("grid/prot_all",
    "execute if score #ntd elec matches 1.. run function elec:td/prot",
    f"execute as {TDSEL}] unless score @s elec.lvl matches 1.. at @s run function elec:grid/cof_prot")
@@ -44,8 +45,8 @@ fn("td/prot",
 # boards fed by a transformer (level 0); the others wait for the passes (level -1 until they are fed)
 fn("grid/cof_pub",
    "execute unless data entity @s data{v:3} run function elec:grid/migrate",
-   "execute if score @s elec.up matches 1..8 run scoreboard players add #ntd elec 1",
-   "execute if score @s elec.up matches 1..8 run return run scoreboard players set @s elec.lvl -1",
+   "execute if score @s elec.up matches 1..16 run scoreboard players add #ntd elec 1",
+   "execute if score @s elec.up matches 1..16 run return run scoreboard players set @s elec.lvl -1",
    "scoreboard players set @s elec.lvl 0",
    "function elec:td/upw_t with entity @s data",
    "execute if entity @s[tag=elec.armoire] run function elec:arm/pub with entity @s data",
@@ -86,9 +87,9 @@ fn("td/up_n", UD, "function elec:td/up_n2 with storage elec:scr ud")
 fn("td/up_n2", "$execute store result score #up elec run scoreboard players get n$(un) elec.pw")
 fpatch("grid/cof_load", "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw\n",
        "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw\n"
-       "execute if score @s elec.up matches 1..8 run function elec:td/up_n\n")
+       "execute if score @s elec.up matches 1..16 run function elec:td/up_n\n")
 fpatch("grid/cof_prot", "execute if score @s elec.tr matches 1.. run function elec:grid/tr_addload with entity @s data",
-       "execute if score @s elec.up matches 1..8 run return run function elec:td/addup\n"
+       "execute if score @s elec.up matches 1..16 run return run function elec:td/addup\n"
        "execute if score @s elec.tr matches 1.. run function elec:grid/tr_addload with entity @s data")
 fn("td/addup", UD, "function elec:td/addup2 with storage elec:scr ud")
 fn("td/addup2",
@@ -97,8 +98,8 @@ fn("td/addup2",
 
 # ---------------------------------------------------------------- short-circuit current at a TD
 fpatch("cof/calc", "function elec:cof/calc_up with entity @s data\n",
-       "execute unless score @s elec.up matches 1..8 run function elec:cof/calc_up with entity @s data\n"
-       "execute if score @s elec.up matches 1..8 run function elec:td/calc_up\n")
+       "execute unless score @s elec.up matches 1..16 run function elec:cof/calc_up with entity @s data\n"
+       "execute if score @s elec.up matches 1..16 run function elec:td/calc_up\n")
 fpatch("cof/calc", "scoreboard players operation @s elec.icc /= #den elec\n",
        "scoreboard players operation @s elec.icc /= #den elec\n"
        "scoreboard players operation @s elec.zb = #den elec\n")
@@ -114,10 +115,10 @@ fn("td/calc_up2",
 
 # ---------------------------------------------------------------- TD breaker destroyed: the upstream board clears the fault
 fpatch("grid/cof_fail", "execute if score @s elec.tr matches 1.. run function elec:grid/cof_up_trip with entity @s data",
-       "execute if score @s elec.up matches 1..8 run function elec:td/up_trip\n"
-       "execute unless score @s elec.up matches 1..8 if score @s elec.tr matches 1.. run function elec:grid/cof_up_trip with entity @s data")
+       "execute if score @s elec.up matches 1..16 run function elec:td/up_trip\n"
+       "execute unless score @s elec.up matches 1..16 if score @s elec.tr matches 1.. run function elec:grid/cof_up_trip with entity @s data")
 fpatch("grid/cof_fail", "execute if score @s elec.tr matches 0 run tellraw",
-       "execute unless score @s elec.up matches 1..8 if score @s elec.tr matches 0 run tellraw")
+       "execute unless score @s elec.up matches 1..16 if score @s elec.tr matches 0 run tellraw")
 fn("td/up_trip",
    "scoreboard players operation #tdn elec = @s elec.net",
    UD, "function elec:td/up_trip2 with storage elec:scr ud")
@@ -138,15 +139,15 @@ _k = "data/elec/function/grid/cof_up.mcfunction"
 _old_msg = next(l for l in F[_k].splitlines() if "if score #up elec matches 0" in l)
 fpatch("grid/cof_up", "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw\n",
        "$execute store result score #up elec run scoreboard players get t$(tr) elec.pw\n"
-       "execute if score @s elec.up matches 1..8 run function elec:td/up_n\n")
+       "execute if score @s elec.up matches 1..16 run function elec:td/up_n\n")
 fpatch("grid/cof_up", _old_msg + "\n",
-       _old_msg.replace("if score #up elec matches 0", "if score #up elec matches 0 unless score @s elec.up matches 1..8") + "\n"
-       "execute if score #up elec matches 0 if score @s elec.up matches 1..8 run " + app("\n⚠ Pas de tension amont (TGBT)", "gold", store="st") + "\n")
+       _old_msg.replace("if score #up elec matches 0", "if score #up elec matches 0 unless score @s elec.up matches 1..16") + "\n"
+       "execute if score #up elec matches 0 if score @s elec.up matches 1..16 run " + app("\n⚠ Pas de tension amont (TGBT)", "gold", store="st") + "\n")
 # header of the screen: "Q1 · réseau n°2 ← TGBT n°1"
 _k = "data/elec/function/cof/stat.mcfunction"
 _l = F[_k].splitlines()
 _j = next(i for i, l in enumerate(_l) if "EN SERVICE" in l)
-_l.insert(_j, "execute if score @s elec.up matches 1..8 run function elec:td/hdr")
+_l.insert(_j, "execute if score @s elec.up matches 1..16 run function elec:td/hdr")
 F[_k] = "\n".join(_l) + "\n"
 fn("td/hdr",
    "execute store result storage elec:scr ud.un int 1 run scoreboard players get @s elec.up",
@@ -195,10 +196,10 @@ fn("place/free_cof",
    # the network of the nearest PLC, if no board feeds it yet (a TGBT does not take it)
    f"execute unless entity @s[tag=elec.tgbt] as {APIS},sort=nearest,limit=1,distance=..48] run scoreboard players operation #tdp elec = @s elec.net",
    "scoreboard players set #n elec 0",
-   [f"execute if score #tdp elec matches {i} unless entity {COFS},scores={{elec.net={i}}}] run scoreboard players set #n elec {i}" for i in range(1, 9)],
+   [f"execute if score #tdp elec matches {i} unless entity {COFS},scores={{elec.net={i}}}] run scoreboard players set #n elec {i}" for i in NETS],
    # otherwise a network with no board and no PLC, then a network with no board
-   [f"execute if score #n elec matches 0 unless entity {COFS},scores={{elec.net={i}}}] unless entity {APIS},scores={{elec.net={i}}}] run scoreboard players set #n elec {i}" for i in range(1, 9)],
-   [f"execute if score #n elec matches 0 unless entity {COFS},scores={{elec.net={i}}}] run scoreboard players set #n elec {i}" for i in range(1, 9)],
+   [f"execute if score #n elec matches 0 unless entity {COFS},scores={{elec.net={i}}}] unless entity {APIS},scores={{elec.net={i}}}] run scoreboard players set #n elec {i}" for i in NETS],
+   [f"execute if score #n elec matches 0 unless entity {COFS},scores={{elec.net={i}}}] run scoreboard players set #n elec {i}" for i in NETS],
    "execute if score #n elec matches 0 run scoreboard players operation #n elec = #tdp elec",
    "execute if score #n elec matches 0 run scoreboard players set #n elec 1")
 F["data/elec/function/place/link_tr.mcfunction"] += (
@@ -214,17 +215,17 @@ fn("place/link_tg",
    "execute store result entity @s data.tr int 1 run scoreboard players get #tdt elec")
 fn("place/link_tg2", "scoreboard players operation #tdu elec = @s elec.net", "scoreboard players operation #tdt elec = @s elec.tr")
 F["data/elec/function/place/setup.mcfunction"] += (
-    "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..8 run scoreboard players operation #tdu elec = @s elec.up\n"
-    "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..8 as @a[tag=elec.placer] run " +
+    "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..16 run scoreboard players operation #tdu elec = @s elec.up\n"
+    "execute if entity @s[tag=elec.cof] if score @s elec.up matches 1..16 as @a[tag=elec.placer] run " +
     tell("@s", tc("↳ Alimenté par le TGBT du réseau n°", "yellow"), sc("#tdu"),
-         tc(" : fermez le TGBT puis ce disjoncteur. Tournevis, ligne Or : changer d'amont.", "gray")) + "\n")
+         tc(" : fermez le TGBT puis ce disjoncteur. Outil Schéma : changer d'amont.", "gray")) + "\n")
 
 # ---------------------------------------------------------------- notice
 _i = NOTICE.index(next(p for p in NOTICE if p.startswith("§lRéseau HTB/HTA/BT")))
 NOTICE[_i] = ("§lRéseau HTB/HTA/BT§r\nPoste source 63/20 kV\n→ transfo HTA/BT 20 kV/400 V\n→ TGBT → coffrets (TD)\n→ charges, automates.\n\n"
-              "Tournevis sur chaque appareil : numéro et amont (PS, TR, TGBT).")
+              "Outil Schéma : branchez chaque appareil sur son amont (PS, TR, TGBT).")
 _i = NOTICE.index(next(p for p in NOTICE if p.startswith("§lSans automate")))
-NOTICE[_i + 1:_i + 1] = ["§lTGBT et coffrets§r\nTournevis sur un coffret, ligne Or : TGBT1 à TGBT8.\nLe coffret est alimenté par ce TGBT, qui porte sa charge.\n"
+NOTICE[_i + 1:_i + 1] = ["§lTGBT et coffrets§r\nSchéma : sélectionnez le coffret, ⚡ Brancher, puis cliquez le TGBT.\nLe coffret est alimenté par ce TGBT, qui porte sa charge.\n"
                          "Une surcharge ne coupe que le coffret : sélectivité.\nUn coffret n'a pas besoin d'automate."]
 js("data/elec/loot_table/item/notice.json", {"pools": [{"rolls": 1, "entries": [
     {"type": "minecraft:item", "name": "minecraft:written_book", "modifier": [

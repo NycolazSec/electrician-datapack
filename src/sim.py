@@ -30,11 +30,19 @@ class VM:
         self.players = []         # entities that "@a[...]" selectors can match (none unless a test adds some)
         self.daytime = 1000       # time query time
         self.dialogs = []         # dialog show commands, for the tests
+        self.msgs = []            # tellraw commands, for the tests
+        self.skip = set()         # functions not run (visuals the tests do not model)
+        self.retval = None        # value of the last "return"
         if os.environ.get("ELEC_LANG") == "en":   # English side of the datapack
             self.scores[("#lang", "elec")] = 1
 
     # ---------------- scores
     def gs(self, holder, obj, ctx):
+        if holder.startswith(("@e[", "@a[")):
+            sel = self.select(holder, ctx)
+            if not sel:
+                return None
+            holder, ctx = "@s", sel[0]
         h = ctx if holder == "@s" else holder
         key = (h.key if isinstance(h, Ent) else h, obj)
         return self.scores.get(key)
@@ -86,6 +94,11 @@ class VM:
         while i < len(path):
             if path[i] == ".":
                 i += 1
+                continue
+            if path[i] == '"':                 # quoted key ("minecraft:custom_name")
+                j = path.index('"', i + 1)
+                toks.append(("key", path[i + 1:j]))
+                i = j + 1
                 continue
             if path[i] == "{":
                 v, j = snbt_value(path, i)
@@ -140,26 +153,33 @@ class VM:
         elif mode == "prepend":
             cur.setdefault(v, []).insert(0, val)
         elif mode == "merge":
-            cur.setdefault(v, {}).update(val)
+            (cur[v] if kind == "idx" else cur.setdefault(v, {})).update(val)
 
     def src(self, kind, target, ctx):
         if kind == "entity":
-            assert target == "@s", target
+            if target != "@s":
+                sel = self.select(target, ctx)
+                return sel[0].nbt if sel else {}
             return ctx.nbt
         return self.storage.setdefault(target, {})
 
     # ---------------- execution
     def run_function(self, name, ctx, args=None):
+        """runs a function; returns the value of its "return" (None without one)"""
+        if name in self.skip:
+            return None
         path = os.path.join(ROOT, name.split(":")[1] + ".mcfunction")
-        lines = open(path, encoding="utf-8").read().split("\n")
-        for line in lines:
+        if path not in self.cache:
+            self.cache[path] = open(path, encoding="utf-8").read().split("\n")
+        for line in self.cache[path]:
             if not line.strip():
                 continue
             if line.startswith("$"):
                 line = re.sub(r"\$\(([A-Za-z0-9_]+)\)", lambda m: self.macro_val(args[m.group(1)]), line[1:])
             r = self.cmd(line, ctx)
             if r == "RETURN":
-                return
+                return self.retval
+        return None
 
     def macro_val(self, v):
         if isinstance(v, str):
@@ -173,7 +193,12 @@ class VM:
 
     def cmd(self, line, ctx):
         if line.startswith("return run "):
-            self.cmd(line[11:], ctx)
+            r = self.cmd(line[11:], ctx)
+            self.retval = r if isinstance(r, int) else (self.retval if r == "RETURN" else 1)
+            return "RETURN"
+        m = re.fullmatch(r"return (-?\d+)", line)
+        if m:
+            self.retval = int(m.group(1))
             return "RETURN"
         if line.startswith("execute "):
             return self.execute(line[8:], ctx)
@@ -236,13 +261,25 @@ class VM:
             if rest.startswith("at @s "):
                 rest = rest[6:]
                 continue
-            m = re.match(r"as (@e\[[^ ]*\]|@s) ", rest)
-            if m and self.ents:
+            m = re.match(r"as (@[ea]\[[^ ]*\]|@s) ", rest)
+            if m and (self.ents or self.players):
                 for e in self.select(m.group(1), ctx):
-                    self.execute(rest[m.end():], e)
+                    if self.execute(rest[m.end():], e) == "RETURN":
+                        return "RETURN"
                 return None
             if rest.startswith(("as @e", "as @a", "positioned ", "on ")):
                 return None
+            m = re.match(r"(if|unless) items entity (@[esa](?:\[[^ ]*\])?) weapon\.mainhand ([a-z_:]+)(?:\[([a-z_:]+)\])? ", rest)
+            if m:
+                ents = self.select(m.group(2), ctx)
+                it = ents[0].nbt.get("mainhand") if ents else None
+                ok = bool(it) and it.get("id") == m.group(3) and (not m.group(4) or m.group(4) in it.get("components", {}))
+                if m.group(1) == "unless":
+                    ok = not ok
+                rest = rest[m.end():]
+                if not ok:
+                    return self.store_fail(store, ctx)
+                continue
             m = re.match(r"(if|unless) entity (@[esa]\[[^ ]*\]) ", rest)
             if m:
                 ok = bool(self.select(m.group(2), ctx))
@@ -281,8 +318,6 @@ class VM:
         return v == int(r)
 
     def simple(self, line, ctx):
-        if line == "return 0":
-            return "RETURN"
         if line.startswith("scoreboard objectives "):
             return 1
         m = re.match(r"scoreboard players set (@e\[\S+) (\S+) (-?\d+)$", line)
@@ -351,10 +386,62 @@ class VM:
         if m:
             self.run_function(m.group(1), ctx)
             return 1
-        m = re.match(r"data get (entity|storage) (\S+) (\S+)$", line)
+        m = re.match(r"data get (entity|storage) (\S+) (\S+)( [\d.]+)?$", line)
         if m:
             v = self.get_path(self.src(m.group(1), m.group(2), ctx), m.group(3))
-            return int(v)
+            if v is None:
+                return 0                     # the command fails: a store stores 0
+            if isinstance(v, (str, list, dict)):
+                return len(v)                # length of a string / list, size of a compound
+            return int(v * float(m.group(4) or 1))
+        m = re.match(r"summon (minecraft:item_display) ~ ~ ~ (\{.*\})$", line)
+        if m:                                    # temporary entities of the tests (item display)
+            e = Ent({})
+            e.nbt.update(parse_snbt_full(m.group(2)))
+            e.nbt["type"] = m.group(1)
+            self.ents.append(e)
+            return 1
+        m = re.match(r"item replace entity (@e\[\S+\]) contents from entity (@[as]\S*) weapon\.mainhand$", line)
+        if m:
+            import copy
+            src = self.select(m.group(2), ctx)
+            for e in self.select(m.group(1), ctx):
+                e.nbt["item"] = copy.deepcopy(src[0].nbt.get("mainhand")) if src else None
+            return 1
+        m = re.match(r"kill (@e\[type=minecraft:item_display\S*\])$", line)
+        if m:
+            for e in self.select(m.group(1), ctx):
+                self.ents.remove(e)
+            return 1
+        m = re.match(r"tag (\S+) (add|remove) (\S+)$", line)
+        if m:
+            for e in self.select(m.group(1), ctx):
+                tags = e.nbt.setdefault("Tags", [])
+                if m.group(2) == "add" and m.group(3) not in tags:
+                    tags.append(m.group(3))
+                elif m.group(2) == "remove" and m.group(3) in tags:
+                    tags.remove(m.group(3))
+            return 1
+        m = re.match(r"data modify (entity|storage) (\S+) (\S+) set string (entity|storage) (\S+) (\S+)( -?\d+)?( -?\d+)?$", line)
+        if m:
+            v = self.get_path(self.src(m.group(4), m.group(5), ctx), m.group(6))
+            if v is None:
+                return 0
+            from util import snbt
+            s = v if isinstance(v, str) else snbt(v)
+            a = int(m.group(7)) if m.group(7) else 0
+            b = int(m.group(8)) if m.group(8) else len(s)
+            self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), s[a:b], "set")
+            return 1
+        m = re.match(r"data remove (entity|storage) (\S+) ([A-Za-z0-9_.]+)$", line)
+        if m:
+            toks = self.split_path(m.group(3))
+            parent = self.get_path(self.src(m.group(1), m.group(2), ctx), ".".join(v for _, v in toks[:-1])) if len(toks) > 1 \
+                else self.src(m.group(1), m.group(2), ctx)
+            if isinstance(parent, dict) and toks[-1][1] in parent:
+                del parent[toks[-1][1]]
+                return 1
+            return 0
         m = re.match(r"scoreboard players reset (\S+) (\S+)$", line)
         if m:
             h = ctx if m.group(1) == "@s" else m.group(1)
@@ -365,18 +452,21 @@ class VM:
         if line.startswith("dialog show "):
             self.dialogs.append(line)
             return 1
-        m = re.match(r"data remove (entity|storage) (\S+) (\S+)\[(\d+)\]$", line)
+        m = re.match(r"data remove (entity|storage) (\S+) (\S+)\[(-?\d+)\]$", line)
         if m:
             lst = self.get_path(self.src(m.group(1), m.group(2), ctx), m.group(3))
-            if isinstance(lst, list) and int(m.group(4)) < len(lst):
+            if isinstance(lst, list) and -len(lst) <= int(m.group(4)) < len(lst):
                 del lst[int(m.group(4))]
                 return 1
             return 0
         m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append|prepend|merge) value (.*)$", line)
         if m:
-            self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), parse_snbt_full(m.group(5)), m.group(4))
+            root, val = self.src(m.group(1), m.group(2), ctx), parse_snbt_full(m.group(5))
+            if m.group(4) == "set" and self.get_path(root, m.group(3)) == val:
+                return 0                        # unchanged: the command fails (store success 0)
+            self.set_path(root, m.group(3), val, m.group(4))
             return 1
-        m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append) from (entity|storage) (\S+) (\S+)$", line)
+        m = re.match(r"data modify (entity|storage) (\S+) (\S+) (set|append|prepend|merge) from (entity|storage) (\S+) (\S+)$", line)
         if m:
             v = self.get_path(self.src(m.group(5), m.group(6), ctx), m.group(7))
             if v is None:
@@ -388,7 +478,10 @@ class VM:
                 return len(v)
             self.set_path(self.src(m.group(1), m.group(2), ctx), m.group(3), copy.deepcopy(v), m.group(4))
             return 1
-        if line.startswith(("playsound", "tellraw", "title", "particle", "tag ", "kill", "damage", "effect")):
+        if line.startswith("tellraw "):
+            self.msgs.append(line)
+            return 1
+        if line.startswith(("playsound", "title", "particle", "tag ", "kill", "damage", "effect")):
             return 1
         if line.startswith("execute as @e"):
             return 1
@@ -409,6 +502,8 @@ def render_ansi(comps):
 
 if __name__ == "__main__":
     from gen_dp import EXAMPLES, prog, rung, cell, coil
+    NO_ = lambda k, n: cell(2, k, n)
+    NF_ = lambda k, n: cell(3, k, n)
     vm = VM()
     vm.run_function("elec:init/tables", None)
     for c in (2, 4, 8, 10, 20, 40, 90, 100, 360, 1000, 10000, 100000):
@@ -421,8 +516,8 @@ if __name__ == "__main__":
         plc = Ent({"net": 1, "ch": 0, "p": copy.deepcopy(vm.storage["elec:tok"][f"ex{idx + 1}"])})
         plc.nbt["Tags"] = ["elec.api"]
         vm.run_function("elec:plc/clear", plc)
-        for N in range(1, 9):
-            for c in range(8):
+        for N in range(1, 17):
+            for c in range(16):
                 vm.ss(f"n{N}i{c}", "elec.in", 0, plc)
         return plc
 
@@ -512,6 +607,20 @@ if __name__ == "__main__":
     check(Q(plc, 0) == 0, "I2 pulse (other end): off")
     I(vm, plc, 1, 1); scan(plc, 30)
     check(Q(plc, 0) == 1, "held press: toggles only once")
+
+    print("16 inputs / outputs")
+    plc = new_plc(EXAMPLES[6][2])
+    from util import snbt as _snbt
+    plc.nbt["data"]["p"]["r1"] = parse_snbt_full(_snbt(rung([NO_(0, 11), NF_(0, 15)], None, coil(1, 1, 14))))
+    scan(plc, 2)
+    check(Q(plc, 14) == 0, "I12 at 0: Q15 off")
+    I(vm, plc, 11, 1); scan(plc, 2)
+    check(Q(plc, 14) == 1, "I12 at 1 (contact NO I12, NC i16): Q15 on")
+    I(vm, plc, 15, 1); scan(plc, 2)
+    check(Q(plc, 14) == 0, "I16 at 1 opens the NC contact: Q15 off")
+    vm.run_function("elec:plc/pub", plc, {"net": 3})
+    I(vm, plc, 15, 0); scan(plc, 2); vm.run_function("elec:plc/pub", plc, {"net": 3})
+    check(vm.gs("n3q14", "elec.out", None) == 1 and vm.gs("n3q0", "elec.out", None) == 0, "Q15 published on network 3 (n3q14)")
 
     print("Automatic branch links")
     import copy

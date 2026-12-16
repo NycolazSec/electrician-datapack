@@ -45,6 +45,39 @@ menu, item and on-device display.
   stairwell timer, conveyor with batch counting, two-way impulse relay lighting.
 
 The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, write outputs.
+Each PLC has 16 inputs (I1 to I16) and 16 outputs (Q1 to Q16), plus 8 internal bits, 8 timers and 8 counters.
+
+## The installation diagram
+
+- **The octopus view**: right-click a device with the **Diagram** tool (or Esc → ⚡ Électricien Réaliste →
+  Diagram). The device sits in the centre, in a box with its name and state; above it, its supply chain
+  (primary substation → transformer → MLVS → board…); below it, its tentacles: everything it feeds or
+  controls, with their names and states. Click a tentacle or a link of the chain to centre on it, **▲** to go
+  up to its supply, **⌂ Installation** to see the sources and the boards on the public network.
+- **Attach in one click**: under the octopus, **+** buttons offer the 6 nearest devices the centre device can
+  feed or control: a board under a board or a transformer, a PLC or a load under a board, a push button or a
+  pilot light under a PLC (on its first free terminal)… One click wires it.
+- **Full list**: **☰ Full list** shows every loaded device as a single-line diagram, one line per device:
+  primary substation → MV substation and its cells → transformer → MLVS → boards → PLC → inputs and outputs,
+  with the loads wired direct under their board. Each line shows the state (live, open, tripped, locked out,
+  fuses blown…) and the current of the boards or the load of the transformers. The supply path of the
+  selected device turns yellow.
+- **Wire from the diagram**: **⚡ Wire**, then pick the supply among the **⚡** buttons (the present one is
+  ticked ✔) or click it in the diagram. A board goes on an
+  MLVS or another board, a transformer or the public LV network; a PLC on its board (its PC and its inputs /
+  outputs follow it); a push button or a pilot light on a PLC, then on a terminal I1 to I16 or Q1 to Q16; a
+  lamp, a heater or a starter on a PLC output or straight on a board; a transformer on a primary substation or
+  the MV network; an insulation monitor on its transformer. Loops and chains of more than three boards are
+  refused.
+- **Placing a device opens the diagram**, with the device ready to wire. Close it to keep the wiring the pack
+  proposed (nearest PLC, MLVS or transformer).
+- **Names**: every device can be given a name of up to 24 characters, shown in the diagram, on the label of the
+  inputs, outputs and chargers, and on the board screens. Operators type it in the diagram. Any player can
+  rename a name tag in an anvil and right-click the device with it, and a device item renamed in an anvil
+  keeps its name when placed.
+- **16 networks**: up to 16 boards and PLCs, each PLC with 16 inputs and 16 outputs.
+
+The screwdriver keeps the settings: rating, curve, Ir, breaking capacity, transformer power, earthing system.
 
 ## The power grid
 
@@ -58,8 +91,8 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
   Thermal trip on overload, instant magnetic trip on a short circuit.
 - **Main LV switchboard (MLVS)**: moulded-case breaker 100 to 630 A, long-time setting Ir 0.7 to 1 In,
   breaking capacity Icu 25 to 100 kA, optional earth-leakage block.
-- **MLVS → sub-distribution boards**: with the screwdriver, the gold row of a board (or a cabinet) chooses its
-  upstream: a transformer (TR1 to TR8) or the MLVS of another network (MLVS1 to MLVS8). The board is live only
+- **MLVS → sub-distribution boards**: in the diagram, a board (or a cabinet) is wired to its upstream: a
+  transformer or the MLVS of another network (or another board). The board is live only
   when that MLVS is closed, and the MLVS carries the load of all its boards. An overload or a short circuit on a
   board trips that board only (selectivity); if its breaker cannot break the fault, the MLVS clears it. The
   short-circuit current at the board includes the cable from the MLVS. A board placed near an MLVS is fed by
@@ -113,8 +146,8 @@ The PLC runs one scan per game tick: read inputs, 8 rungs of 5 cells on 2 rows, 
   - **Soft starter**: 2, 5 or 10 s ramp limited to 3 × In, then a bypass contactor.
   - **Variable speed drive**: 10 to 60 Hz, 1 to 10 s ramps, no inrush current, speed and current on its screen.
   - Run (13-14) and fault (97-98) contacts to wire to PLC inputs.
-- **Without a PLC**: with the screwdriver, the **⚡ Direct** button wires a lamp, a heater, a motor, a conveyor
-  or a starter straight to a board's network: it runs as soon as the breaker is closed. A device placed far
+- **Without a PLC**: in the diagram, wire a lamp, a heater, a motor, a conveyor or a starter to a board (or use
+  the screwdriver's **⚡ Direct** button): it runs as soon as the board's breaker is closed. A device placed far
   from any PLC is wired direct by default.
 - **Locked rotor**: put a block in front of the motor shaft and it draws 6 × In. An overload relay set to In
   cuts it within seconds; with Ir set too high, the winding burns out after 15 s.
@@ -181,7 +214,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=2cd14b3b5fbfb0e903d197a5963db96864ec4436
+resource-pack-sha1=513d8a9ebf556e3c7a1cccfa4c1061afbe8c4c3d
 require-resource-pack=true
 ```
 
@@ -190,17 +223,19 @@ Players without operator rights can use everything: the menus go through `/trigg
 
 ## Quick start
 
-1. Place the **distribution board** on a wall, then the **PLC**: it takes number 1.
-2. Place a green push button, a red push button and pilot lights: a wiring palette opens, click the terminal
-   (I1 to I8 or Q1 to Q8). To rewire later: right-click with the screwdriver.
+1. Place the **distribution board** on a wall, then the **PLC**: the installation diagram opens, click the
+   **⚡** button of the board that feeds the PLC (or close the diagram to keep the proposed wiring).
+2. Place a green push button, a red push button and pilot lights: the diagram opens, click **⚡** on the PLC,
+   then the terminal (I1 to I16 or Q1 to Q16). Faster: right-click the PLC with the Diagram tool and click
+   **+** on each device (first free terminal). To rewire later: the Diagram tool, then **⚡ Wire**.
 3. Right-click the board to switch the breaker to I: the PLC powers up.
 4. Place the **PC** and right-click it: AutoLadder opens. Load an example or draw your program,
    transfer it to the PLC, then switch to RUN.
 5. For a motor: place a starter, wire it to an output Q, wire the motor to the same output, and set Ir to 3.3 A
    with the screwdriver (then right-click the direct-on-line starter to close it).
 6. For the full grid, place the primary substation, then the transformer, then the boards: each device links
-   to the nearest upstream device. With the screwdriver you can change that link, the board rating and the
-   transformer rating. A board with no transformer within 64 blocks is fed directly.
+   to the nearest upstream device. With the Diagram tool you can change that link; with the screwdriver, the
+   board rating and the transformer rating. A board with no transformer within 64 blocks is fed directly.
 
 Left-click a device to remove it: you get the item back.
 
@@ -212,7 +247,7 @@ The whole pack is generated by Python scripts, from the functions to the texture
 pip install pillow numpy
 ./build.sh            # builds build/, then dist/*.zip, and prints the resource pack SHA-1
 ./build.sh --check    # + checks every command against the official 26.3 and 26.4 Brigadier trees,
-                      #   and simulates the ladder engine and the protection, in French and English
+                      #   and simulates the ladder engine, the protection and the diagram, in French and English
 ./build.sh --docs     # + renders the images of this README (docs/en, docs/fr)
 ```
 
@@ -228,7 +263,9 @@ pip install pillow numpy
 | `src/glyphs.py` | graphic font of the software (ladder symbols, icons) |
 | `src/gen_rp.py` | resource pack: models and textures |
 | `src/validate.py` | offline command validation (data from [misode/mcmeta](https://github.com/misode/mcmeta)) |
-| `src/sim.py`, `src/sim_grid.py` | small mcfunction interpreter: ladder and protection tests |
+| `src/td.py` | MLVS → sub-distribution boards, selectivity |
+| `src/sch.py` | installation diagram: octopus view, full list, wiring, terminals, names |
+| `src/sim.py`, `src/sim_grid.py`, `src/sim_sch.py` | small mcfunction interpreter: ladder, protection and diagram tests |
 | `src/presentation.py` | README images, rendered from the models |
 
 The in-game texts are written in French in the generators and translated in `src/lang_en.py`. Internal ids

@@ -31,12 +31,22 @@ def js(path, obj):
 
 
 S = "elec"  # main objective
+NNET = 16   # networks (boards, PLCs): 1..16
+NIO = 16    # inputs I1..I16 and outputs Q1..Q16 of a PLC (M, T, C: 8 each)
+NETS = range(1, NNET + 1)
+
+
+def nk(k):
+    """number of addresses of kind k (0 I, 1 Q, 2 M, 3 T, 4 C)"""
+    return NIO if k < 2 else 8
+
+
 K_NAMES = ["I", "Q", "M", "T", "C"]
 TON_TICKS = [10, 20, 40, 60, 100, 200, 400, 600]
 TON_TXT = ["0,5 s", "1 s", "2 s", "3 s", "5 s", "10 s", "20 s", "30 s"]
 CTU_VAL = [1, 2, 3, 5, 10, 20, 50, 100]
 
-VAR_OBJ = [f"elec.{p}{k}{n}" for p in "vae" for k in range(5) for n in range(8)]
+VAR_OBJ = [f"elec.{p}{k}{n}" for p in "vae" for k in range(5) for n in range(nk(k))]
 OBJ = ["elec", "elec.uid", "elec.net", "elec.ch", "elec.st", "elec.sig", "elec.last", "elec.tmr", "elec.pwr",
        "elec.run", "elec.lock", "elec.pid", "elec.ang", "elec.pc", "elec.rung", "elec.selc", "elec.sel",
        "elec.in", "elec.out", "elec.pw"] + VAR_OBJ + [f"elec.r{r}" for r in range(8)]
@@ -95,7 +105,7 @@ symB = {"t0": {"text": "       "}, "t1": {"text": "───────", "colo
 adr, labA, labB = {}, {}, {}
 for t in range(4):
     for k in range(5):
-        for n in range(8):
+        for n in range(nk(k)):
             key = f"t{t}k{k}n{n}"
             if t < 2:
                 adr[key] = {"text": "       "}
@@ -109,7 +119,7 @@ qsym = {"t0": {"text": "─────────", "color": "gray"}, "t1": {"
 qadr, qlab = {}, {}
 for t in range(7):
     for k in range(1, 5):
-        for n in range(8):
+        for n in range(nk(k)):
             key = f"t{t}k{k}n{n}"
             a = addr_coil(k, n)
             qadr[key] = {"text": " " * 9} if t == 0 else {"text": center(a, 9), "color": "aqua"}
@@ -119,29 +129,6 @@ for t in range(7):
     for p in range(8):
         ps[f"t{t}p{p}"] = (" " + TON_TXT[p]) if t == 4 else ((" =" + str(CTU_VAL[p])) if t == 5 else "")
 
-opt = {
-    "tA": [{"id": "1", "display": "Fil  ───────"}, {"id": "2", "display": "Contact NO  ──] [──"},
-           {"id": "3", "display": "Contact NF  ──]/[──"}],
-    "tB": [{"id": "0", "display": "Vide (pas de liaison)"}, {"id": "1", "display": "Fil  ───────"},
-           {"id": "2", "display": "Contact NO  ──] [──"}, {"id": "3", "display": "Contact NF  ──]/[──"}],
-    "k": [{"id": "0", "display": "%I  Entrée"}, {"id": "1", "display": "%Q  Sortie"},
-          {"id": "2", "display": "%M  Bit mémoire"}, {"id": "3", "display": "%TM.Q  Tempo écoulée"},
-          {"id": "4", "display": "%C.D  Compteur atteint"}],
-    "n": [{"id": str(i), "display": str(i)} for i in range(8)],
-    "qt": [{"id": "0", "display": "Aucune"}, {"id": "1", "display": "( )  Bobine"},
-           {"id": "2", "display": "(S)  Mise à 1 (Set)"}, {"id": "3", "display": "(R)  Mise à 0 (Reset)"},
-           {"id": "4", "display": "TON  Temporisation travail"}, {"id": "5", "display": "CTU  Compteur"}],
-    "qk": [{"id": "1", "display": "%Q  Sortie"}, {"id": "2", "display": "%M  Bit mémoire"},
-           {"id": "3", "display": "%TM  Tempo"}, {"id": "4", "display": "%C  Compteur"}],
-    "qp": [{"id": str(p), "display": f"{TON_TXT[p]}   |   compteur = {CTU_VAL[p]}"} for p in range(8)],
-    "net": [{"id": str(i), "display": f"API n°{i}"} for i in range(1, 9)],
-    "ch": [{"id": str(i), "display": f"Voie {i}   (%I0.{i} / %Q0.{i})"} for i in range(8)],
-}
-tpl = {"cell": "trigger elec.cell set 1$(t)$(k)$(n)",
-       "coil": "trigger elec.coil set 1$(t)$(k)$(n)$(p)",
-       "link": "trigger elec.link set 1$(l0)$(l1)$(l2)$(l3)$(l4)$(l5)",
-       "cfg1": "trigger elec.cfg set 1$(net)0",
-       "cfg2": "trigger elec.cfg set 1$(net)$(ch)"}
 rh = {f"r{r}": {"text": f"Réseau {r + 1}", "color": "gold"} for r in range(8)}
 rn = {f"r{r}": str(r + 1) for r in range(8)}
 
@@ -259,9 +246,9 @@ fn("p/newpid",
    "scoreboard players operation @s elec.pid = #pidmax elec")
 
 fn("bus/reset",
-   [f"scoreboard players set n{N} elec.pw 0" for N in range(1, 9)],
-   [f"scoreboard players set n{N}i{c} elec.in 0" for N in range(1, 9) for c in range(8)],
-   [f"scoreboard players set n{N}q{c} elec.out 0" for N in range(1, 9) for c in range(8)])
+   [f"scoreboard players set n{N} elec.pw 0" for N in NETS],
+   [f"scoreboard players set n{N}i{c} elec.in 0" for N in NETS for c in range(NIO)],
+   [f"scoreboard players set n{N}q{c} elec.out 0" for N in NETS for c in range(NIO)])
 
 fn("cof/pub", "$scoreboard players set n$(net) elec.pw 1")
 fn("dev/pwr", "$scoreboard players operation @s elec.pwr = n$(net) elec.pw")
@@ -283,7 +270,7 @@ for t in ORDER:
         {"type": "minecraft:item", "name": "minecraft:item_frame", "modifier": funcs}]}]})
 for t, d in TOOLS.items():
     js(f"data/elec/loot_table/item/{t}.json", {"pools": [{"rolls": 1, "entries": [
-        {"type": "minecraft:item", "name": "minecraft:stick", "modifier": [
+        {"type": "minecraft:item", "name": d.get("base", "minecraft:stick"), "modifier": [
             {"type": "minecraft:set_components", "components": {
                 "minecraft:item_model": f"elec:{t}", "minecraft:custom_data": {"elec": t},
                 "minecraft:max_stack_size": 1}},
@@ -294,11 +281,11 @@ for t, d in TOOLS.items():
 NOTICE = [
     "§lÉlectricien Réaliste§r\n\nNotice de mise en service.\n\n1. Coffret électrique\n2. Automate (API)\n3. Appareils + câblage\n4. PC et ladder (style Zelio)\n5. Sécurité",
     "§l1. Coffret§r\nPosez-le sur un mur. Son n° = n° du réseau qu'il alimente (= n° de l'API).\n\nClic droit : disjoncteur I / O.\nUne électrisation fait déclencher le différentiel 30 mA : clic droit pour réarmer.",
-    "§l2. Automate§r\nL'API prend un n° libre (1 à 8).\nEntrées I1 à I8\nSorties Q1 à Q8\n\nClic droit : RUN / STOP.\nL'écran affiche l'état des entrées et des sorties.",
-    "§l3. Câblage§r\nÀ la pose, une palette s'ouvre : cliquez l'automate puis la borne (I1..I8 ou Q1..Q8). Plus tard : clic droit avec le tournevis.\n\nBP rouge et AU sont NF : l'entrée vaut 1 au repos.",
+    "§l2. Automate§r\nL'API prend un n° libre (1 à 16).\nEntrées I1 à I16\nSorties Q1 à Q16\n\nClic droit : RUN / STOP.\nL'écran affiche l'état des entrées et des sorties.",
+    "§l3. Câblage§r\nÀ la pose, le schéma s'ouvre : cliquez l'automate puis la borne (I1..I16 ou Q1..Q16). Plus tard : outil Schéma, ⚡ Brancher.\n\nBP rouge et AU sont NF : l'entrée vaut 1 au repos.",
     "§l4. Ladder§r\nClic droit sur le PC : grille façon Zelio.\nCliquez une case pour choisir le contact, à droite la bobine.\nLigne ↳ = parallèle (OU), reliée automatiquement.\n⇩ API pour transférer.",
     "§lNotation§r\nI1 contact NO\ni1 contact NF\n[Q1 bobine\nSQ1 / RQ1 set / reset\nTQ1 télérupteur\nTT1 tempo, contact T1\nCC1 compteur, contact C1\nRT1 / RC1 remise à 0\nM1 bit interne",
-    "§lRéseau HTB/HTA/BT§r\nPoste source 63/20 kV\n→ transfo HTA/BT 20 kV/400 V\n→ TGBT, coffrets BT\n→ automates, charges.\n\nTournevis sur chaque appareil : numéro et appareil amont (PS, TR).",
+    "§lRéseau HTB/HTA/BT§r\nPoste source 63/20 kV\n→ transfo HTA/BT 20 kV/400 V\n→ TGBT, coffrets BT\n→ automates, charges.\n\nOutil Schéma : branchez chaque appareil sur son amont (PS, TR, TGBT).",
     "§lTriphasé 400 V§r\nL1 L2 L3 N PE : 400 V entre phases, 230 V phase-neutre.\nMoteurs, tapis, borne : triphasés.\nLampes, radiateurs, API : sur une phase.\nLe disjoncteur voit la phase la plus chargée : équilibrez !\nPince : I1 I2 I3 et IN.",
     "§lProtections§r\nCoffret 10 à 125 A, courbe B, C ou D (magnétique 5, 10 ou 20 In), diff. 30 ou 300 mA.\nTGBT 100 à 630 A, Ir = 0,7 à 1 In.\nSurcharge : thermique.\nCourt-circuit : magnétique.\nMaj + clic droit coffret : test diff.",
     "§lPouvoir de coupure§r\nIcc : courant de court-circuit au tableau, fort près d'un gros transfo (affiché sur l'écran).\nIcu : courant max que le disjoncteur sait couper.\nIcc > Icu : il explose, l'amont coupe.\nIcc > Ics : il coupe mais il est à remplacer.",
@@ -396,18 +383,18 @@ fn("place/setup",
    "execute if entity @s[tag=elec.out] run function elec:place/open_cfg",
    "execute if entity @s[tag=elec.api] as @a[tag=elec.placer] run " + tell(
        "@s", tc("API installé : n°", "aqua"), '{score:{name:"#n",objective:"elec"}}',
-       tc(". Posez un coffret réglé sur ce numéro pour l'alimenter.", "gray")),
+       tc(". Branchez-le sur un tableau dans le schéma.", "gray")),
    "execute if entity @s[tag=elec.coffret] as @a[tag=elec.placer] run " + tell(
        "@s", tc("Coffret posé – il alimente le réseau n°", "yellow"), '{score:{name:"#n",objective:"elec"}}',
-       tc(" (tournevis pour changer). Disjoncteur sur O.", "gray")),
+       tc(" (schéma pour changer). Disjoncteur sur O.", "gray")),
    "execute if entity @s[tag=elec.pc] as @a[tag=elec.placer] run " + tell(
        "@s", tc("PC relié à l'API n°", "aqua"), '{score:{name:"#n",objective:"elec"}}', tc(". Clic droit pour programmer.", "gray")))
 
 fn("place/free_net",
    "scoreboard players set #n elec 0",
    [f"execute if score #n elec matches 0 unless entity @e[type=minecraft:marker,tag=elec.api,tag=!elec.new,scores={{elec.net={i}}}] run scoreboard players set #n elec {i}"
-    for i in range(1, 9)],
-   "execute if score #n elec matches 0 run scoreboard players set #n elec 8",
+    for i in NETS],
+   f"execute if score #n elec matches 0 run scoreboard players set #n elec {NNET}",
    "function elec:plc/clear",
    "scoreboard players set @s elec.run 1",
    "data modify entity @s data.p set from storage elec:tok empty")
@@ -515,7 +502,7 @@ fn("comp/use",
    "execute if entity @s[tag=elec.com] run return run function elec:use/com",
    "execute if entity @s[tag=elec.mse] run return run function elec:use/module",
    "execute if entity @s[tag=elec.mee] run return run function elec:use/module",
-   bar("@a[tag=elec.actor]", "Tournevis : câblage · Multimètre / VAT : mesures · Clic gauche : démonter", "gray"))
+   bar("@a[tag=elec.actor]", "Schéma : câblage · Tournevis : réglages · Multimètre / VAT : mesures · Clic gauche : démonter", "gray"))
 
 fn("comp/volt",
    "scoreboard players set #volt elec 0",
@@ -844,9 +831,9 @@ fn("plc/tick",
 fn("plc/clear",
    [f"scoreboard players set @s {o} 0" for o in VAR_OBJ],
    [f"scoreboard players set @s elec.r{r} 0" for r in range(8)])
-fn("plc/qoff", [f"scoreboard players set @s elec.v1{n} 0" for n in range(8)])
-fn("plc/read", [f"$scoreboard players operation @s elec.v0{n} = n$(net)i{n} elec.in" for n in range(8)])
-fn("plc/pub", [f"$scoreboard players operation n$(net)q{n} elec.out = @s elec.v1{n}" for n in range(8)])
+fn("plc/qoff", [f"scoreboard players set @s elec.v1{n} 0" for n in range(NIO)])
+fn("plc/read", [f"$scoreboard players operation @s elec.v0{n} = n$(net)i{n} elec.in" for n in range(NIO)])
+fn("plc/pub", [f"$scoreboard players operation n$(net)q{n} elec.out = @s elec.v1{n}" for n in range(NIO)])
 fn("plc/scan", [f"execute unless data entity @s data.p.r{r}.q{{t:0}} run function elec:plc/r/{r}" for r in range(8)])
 for r in range(8):
     P_ = f"data.p.r{r}"
@@ -900,13 +887,15 @@ lcd = ["function elec:plc/ledhdr with entity @s data",
        "execute if score @s elec.run matches 1 run " + app("RUN", "green", store="led"),
        "execute if score @s elec.run matches 0 run " + app("STOP", "gold", store="led"),
        app("\nI ", "gray", store="led")]
-for n in range(8):
-    lcd += [app(str(n + 1), "dark_gray", store="led"),
-            f'execute if score @s elec.v0{n} matches 1 run data modify storage elec:scr led[-1] merge value {{color:"green",bold:1b}}']
-lcd.append(app("\nQ ", "gray", store="led"))
-for n in range(8):
-    lcd += [app(str(n + 1), "dark_gray", store="led"),
-            f'execute if score @s elec.v1{n} matches 1 run data modify storage elec:scr led[-1] merge value {{color:"green",bold:1b}}']
+# two rows of 8 lights per kind: 1..8, then 9..16 shown by their last digit (9 0 1 2 3 4 5 6)
+for kv, lab in ((0, "I"), (1, "Q")):
+    if kv:
+        lcd.append(app("\nQ ", "gray", store="led"))
+    for n in range(NIO):
+        if n == 8:
+            lcd.append(app("\n  ", "gray", store="led"))
+        lcd += [app(str((n + 1) % 10), "dark_gray", store="led"),
+                f'execute if score @s elec.v{kv}{n} matches 1 run data modify storage elec:scr led[-1] merge value {{color:"green",bold:1b}}']
 fn("plc/lcd", lcd)
 fn("plc/ledhdr", '$data modify storage elec:scr led set value [{text:"API $(net)  ",color:"white"}]')
 
@@ -1038,6 +1027,7 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "prot.py"), e
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indus.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hta.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "td.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sch.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 
 # =====================================================================  PACK FILES
