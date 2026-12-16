@@ -41,35 +41,11 @@ F[_tick] = F[_tick].replace(_hook, _hook +
 COMP = "@e[type=minecraft:marker,tag=elec.comp"
 NEARSEL = COMP + ",distance=..48]"
 SELD = "elec.sdev"               # the selected device, found within 48 blocks
-LW, SW, VW = 40, 12, 10          # columns: tree + id + name / type, state, value (then the marker)
 MAXD = 16                        # deepest tree level drawn
 MAXL = 300                       # lines at most
 NAMELEN = 24
 
 # ---------------------------------------------------------------- static tables
-def sbtn(label, code, color="white", tip=None, w=110):
-    b = {"label": {"text": label, "color": color}, "width": w,
-         "action": {"type": "minecraft:run_command", "command": f"trigger elec.sca set {code}"}}
-    if tip:
-        b["tooltip"] = tip
-    return b
-
-
-SB = {
-    "wire": sbtn("⚡ Brancher…", 2, "gold", "Puis cliquez dans le schéma ce qui alimente ou commande l'appareil"),
-    "name": sbtn("✎ Nommer", 3, "aqua", "Donner un nom à l'appareil (affiché dans le schéma et sur son étiquette)"),
-    "set": sbtn("⚙ Réglages", 4, "yellow", "Calibre, courbe, puissance… (comme le tournevis)"),
-    "ch": sbtn("Borne I / Q", 5, "green", "Choisir l'entrée ou la sortie de l'automate"),
-    "desel": sbtn("✖ Désélectionner", 7, "gray"),
-    "cancel": sbtn("✖ Annuler", 8, "red", "Ne pas changer le branchement"),
-    "keep": sbtn("✔ Laisser ainsi", 8, "green", "Garder le branchement proposé à la pose"),
-    "refresh": sbtn("↻ Actualiser", 10, "gray"),
-    "list": sbtn("☰ Vue complète", 11, "white", "Toute l'installation, une ligne par appareil"),
-    "oct": sbtn("✳ Vue pieuvre", 12, "white", "L'appareil au centre, son amont au-dessus, ce qu'il alimente en dessous"),
-    "home": sbtn("⌂ Installation", 7, "gray", "Revenir à la vue de toute l'installation"),
-    "pub": sbtn("⚡ Réseau public BT", 30, "gold", "Brancher le tableau sur le réseau public (TT, Icc 3 kA)"),
-    "hta": sbtn("⚡ Réseau HTA", 31, "gold", "Raccorder le transformateur directement au réseau HTA"),
-}
 CH = {}
 for kind, lab, col in (("i", "I", "yellow"), ("q", "Q", "green")):
     CH[kind] = [{"label": {"text": f"{lab}{c + 1}", "color": "white"}, "width": 70, "tooltip": "Libre",
@@ -78,11 +54,11 @@ NACTS = [{"label": {"text": "✔ Valider", "color": "green"}, "width": 200,
           "action": {"type": "minecraft:dynamic/run_command", "template": 'function elec:sch/name_op {n:"$(n)"}'}},
          {"label": {"text": "✖ Effacer le nom", "color": "red"}, "width": 200,
           "action": {"type": "minecraft:run_command", "command": "trigger elec.sca set 6"}}]
-PRE = [{"text": ("  " * (d - 1) + "└ ") if d else "", "color": "dark_gray"} for d in range(MAXD + 1)]
-LWD = [max(6, LW - 2 * d) for d in range(MAXD + 1)]
-SPL = [{"text": " " * k} for k in range(LW + SW + VW + 1)]
+PRE = [{"text": ("  " * (d - 1) + "└ ") if d else "", "color": "#5A6070"} for d in range(MAXD + 1)]
+LWD = [max(6, 40 - 2 * d) for d in range(MAXD + 1)]       # id + name of a row of the list, after its prefix, icon, space
+SPL = [{"text": " " * k} for k in range(67)]
 F["data/elec/function/init/ui.mcfunction"] += (
-    f"data modify storage elec:tok sch set value {snbt({'b': SB, 'chi': CH['i'], 'chq': CH['q'], 'pre': PRE, 'lw': LWD, 'sp': SPL, 'nacts': NACTS})}\n")
+    f"data modify storage elec:tok sch set value {snbt({'chi': CH['i'], 'chq': CH['q'], 'pre': PRE, 'lw': LWD, 'sp': SPL, 'nacts': NACTS})}\n")
 
 # ---------------------------------------------------------------- opening
 fn("sch/t_use",
@@ -109,6 +85,261 @@ F["data/elec/function/place/setup.mcfunction"] += (
 for _t in ("in", "out", "drv"):
     patch("place/setup", f"execute if entity @s[tag=elec.{_t}] run function elec:place/open_cfg\n", "")
 
+# ---------------------------------------------------------------- look: the electric UI kit (uikit.py)
+# The body of the dialog is one plain message: a panel of lines. Every line is [background strip][NC cells of the
+# monospace font][end], the glyphs of the kit (icons, dots, connectors, chips) counting in cells, so every line has
+# the same width (the dialog centres each line) and the strips stack into a panel.
+# The fixed parts (chips, headers, hints, virtual rows) are built at build time for each language (tokens
+# elec:tok k, chosen by #lang in init/ui), so each language keeps its own paddings.
+import uikit as U
+from i18n import tr as _tr
+
+HX = U.HEX
+NC = U.CELLS
+DARK = "#5A6070"
+SCOL = {"red": HX["red"], "green": HX["green"], "gold": HX["gold"], "gray": HX["gray"], "dark_red": "#B0302A",
+        "yellow": HX["yellow"], "dark_gray": DARK}
+NCAND = 8                        # "+" / "⚡" rows at most
+MAXK = 48                        # tentacles drawn at most
+
+
+def UIC(s, color="#FFFFFF", **kw):
+    return U.c(s, color=color, **kw)
+
+
+def BG(kind):
+    return UIC(U.LINES[kind])
+
+
+class Ln:
+    """a fixed panel line (build time); its content counted in cells"""
+    def __init__(self, kind="mid"):
+        self.p, self.n = [BG(kind)], 0
+
+    def t(self, text, color=None, cells=None, **kw):
+        cells = len(text) if cells is None else cells
+        assert len(text) <= cells, (text, cells)
+        d = {"text": text + " " * (cells - len(text))}
+        if color:
+            d["color"] = color
+        d.update(kw)
+        if cells:
+            self.p.append(d)
+        self.n += cells
+        return self
+
+    def g(self, s, cells, color="#FFFFFF", **kw):
+        self.p.append(UIC(s, color, **kw))
+        self.n += cells
+        return self
+
+    def c(self, chip):
+        self.p.append(chip[0])
+        self.n += chip[1]
+        return self
+
+    def to(self, cell):
+        assert cell >= self.n, (cell, self.n)
+        return self.t("", cells=cell - self.n)
+
+    def done(self, **kw):
+        assert self.n <= NC, self.n
+        self.to(NC)
+        d = {"text": "", "font": U.MONO, "extra": self.p + [UIC(U.sp(U.PAD) + "\n")]}
+        d.update(kw)
+        return d
+
+
+def events(cmd, hover=None):
+    d = {"click_event": {"action": "run_command", "command": cmd}}
+    if hover is not None:
+        d["hover_event"] = {"action": "show_text", "value": hover}
+    return d
+
+
+def wrap(text, width):
+    out, cur = [], ""
+    for w in text.split():
+        if cur and len(cur) + 1 + len(w) > width:
+            out.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w) if cur else w
+    return out + ([cur] if cur else [])
+
+
+def para(text, color, icon=None, indent=3, kind="mid"):
+    """a paragraph wrapped in panel lines (the first one with an icon)"""
+    out = []
+    for i, s in enumerate(wrap(text, NC - indent)):
+        ln = Ln(kind)
+        if icon and i == 0:
+            ln.g(U.ICON[icon], 2).t(" ", cells=indent - 2)
+        else:
+            ln.t("", cells=indent)
+        out.append(ln.t(s, color).done())
+    return out
+
+
+# chips: fr label, en label, icon, command, fr tooltip, en tooltip (None: the translation table)
+CHIPS = {
+    "oct": ("Pieuvre", "Octopus", "oct", "/trigger elec.sca set 12", "L'appareil au centre, son amont au-dessus, ce qu'il alimente en dessous", None),
+    "list": ("Liste", "List", "list", "/trigger elec.sca set 11", "Toute l'installation, une ligne par appareil", None),
+    "refresh": ("", "", "refresh", "/trigger elec.sca set 10", "Actualiser", "Refresh"),
+    "wire": ("Brancher", "Connect", "net", "/trigger elec.sca set 2", "Puis cliquez dans le schéma ce qui alimente ou commande l'appareil", None),
+    "name": ("Nommer", "Name", "pen", "/trigger elec.sca set 3", "Donner un nom à l'appareil (affiché dans le schéma et sur son étiquette)", None),
+    "set": ("Réglages", "Settings", "gear", "/trigger elec.sca set 4", "Calibre, courbe, puissance… (comme le tournevis)", None),
+    "ch": ("Borne", "Terminal", "api", "/trigger elec.sca set 5", "Choisir l'entrée ou la sortie de l'automate", None),
+    "cancel": ("Annuler", "Cancel", "cross", "/trigger elec.sca set 8", "Ne pas changer le branchement", None),
+    "keep": ("Laisser ainsi", "Leave it so", "check", "/trigger elec.sca set 8", "Garder le branchement proposé à la pose", None),
+}
+CHIP_KIND = {"wire": "go", "cancel": "warn", "keep": "go"}
+CHIPC = {k: U.chip_w([v[0], v[1]], v[2]) // U.CW for k, v in CHIPS.items()}      # cells of each chip
+UPW = 9                                                                          # the chip "▲ R1": 9 cells
+UPHEAD = UIC(U.chip_bg("off", UPW * U.CW) + U.sp(-UPW * U.CW) + U.sp(4) + U.G["i_up"] + U.sp(2))   # 3 cells
+HEADS = {"kids": ("ALIMENTE", "FEEDS"), "roots": ("SOURCES", "SOURCES"), "cand": ("À BRANCHER ICI", "ATTACH HERE"),
+         "pick": ("BRANCHER SUR", "CONNECT TO")}
+HDC = {k: max(len(a), len(b)) for k, (a, b) in HEADS.items()}
+W1 = ("BRANCHER", "CONNECT")
+W2 = (" : cliquez ce qui l'alimente ou le commande", ": click what feeds or controls it")
+W1C, W2C = max(map(len, W1)), max(map(len, W2))
+assert 2 + 1 + W1C + 1 + 6 + W2C <= NC
+WIRABLE = "unless entity @s[tag=elec.source] unless entity @s[tag=elec.hta] unless entity @s[tag=elec.acr]"
+SETTABLE = "unless entity @s[tag=elec.in] unless entity @s[tag=elec.pc] unless entity @s[tag=elec.acr] unless entity @s[tag=elec.out,tag=elec.v24]"
+HINTS = [("elec.cof", "un TGBT ou un tableau, un transformateur, ou « Réseau public BT »"),
+         ("elec.api", "le tableau (coffret, TGBT, armoire) qui l'alimente"),
+         ("elec.pc", "l'automate à programmer"),
+         ("elec.in", "l'automate, puis la borne d'entrée"),
+         ("elec.v24", "l'automate, puis la borne de sortie"),
+         ("elec.out", "l'automate (puis la sortie Q) ou un tableau (en direct, sans automate)"),
+         ("elec.drv", "l'automate (puis la sortie Q) ou un tableau (en direct, sans automate)"),
+         ("elec.borne", "le tableau qui l'alimente"),
+         ("elec.transfo", "un poste source, ou « Réseau HTA » (raccordement direct)"),
+         ("elec.cpi", "le transformateur surveillé")]
+# columns of a row (octopus): prefix 2, icon 2, space, id 6, name 26, space, dot, space, state 11, value 15
+assert 2 + 2 + 1 + 6 + 26 + 1 + 1 + 1 + 11 + 15 == NC
+
+
+def kit_tokens(lang):
+    fr = lang == "fr"
+
+    def x(f, e=None):
+        if fr:
+            return f
+        t = e if e is not None else _tr(f)
+        assert t is not None, f
+        return t
+
+    def chip(key, kind=None):
+        f, e, icon, cmd, tf, te = CHIPS[key]
+        comps, w = U.chip(f if fr else e, kind or CHIP_KIND.get(key, "off"), icon, CHIPC[key] * U.CW)
+        return {"text": "", "extra": comps, **events(cmd, x(tf, te))}, CHIPC[key]
+
+    def tabs(view):
+        ln = Ln("mid").c(chip("oct", "on" if view == 0 else "off")).t(" ").c(chip("list", "on" if view == 1 else "off"))
+        return ln.to(NC - CHIPC["refresh"]).c(chip("refresh")).done()
+
+    def vrow(icon, ident, name, cmd, hover, cur, state=None, val=""):
+        ln = Ln("hi" if cur else "mid").g(U.ICON["check" if cur else "net"], 2).g(U.ICON[icon], 2).t(" ")
+        ln.t(x(ident), HX["id"], 6).t(name, HX["text"], 26).t(" ")
+        if state:
+            ln.g(U.DOT, 1, SCOL["red"]).t(" ").t(x(state), SCOL["red"], 11)
+        else:
+            ln.t("", cells=13)
+        return ln.t(val.rjust(15), HX["dim"]).done(**events(cmd, x(hover)))
+
+    pub_n, hta_n = x("⚡ Réseau public BT")[2:], x("⚡ Réseau HTA")[2:]
+    leg = Ln("mid").t(" ")
+    for col, f, e in (("red", "Sous tension", "Live"), ("green", "Ouvert", "Open"), ("gold", "Déclenché", "Tripped")):
+        leg.g(U.DOT, 1, SCOL[col]).t(" ").t(f if fr else e, HX["dim"]).t("   ")
+    leg.t("Amont" if fr else "Supply", HX["yellow"])
+    return {
+        "top": Ln("top").done(), "blank": Ln("mid").done(), "bot": Ln("bot").done(),
+        "tabs": [tabs(0), tabs(1)],
+        "c": {k: chip(k)[0] for k in CHIPS},
+        "hd": {k: {"text": f if fr else e, "color": HX["yellow"]} for k, (f, e) in HEADS.items()},
+        "w1": {"text": W1[0] if fr else W1[1], "color": HX["yellow"]},
+        "w2": {"text": W2[0] if fr else W2[1], "color": HX["text"]},
+        "home": UIC(U.ICON["home"], **events("/trigger elec.sca set 7", x("Revenir à la vue de toute l'installation"))),
+        "h0": para(x("Cliquez un appareil pour le centrer : au-dessus son amont, en dessous ce qu'il alimente."), HX["dim"], "home"),
+        "h1": para(x("Cliquez un appareil pour le sélectionner (brancher, nommer, régler)."), HX["dim"], "home"),
+        "hint": [para(x("(" + h + ")", _tr("\n(" + h + ")").strip() if not fr else None), HX["dim"]) for _t, h in HINTS],
+        "none": Ln("mid").g(U.TREE["end"], 2).t("   ").t(x("(rien en aval)"), DARK).done(),
+        "pub": [vrow("pub", "BT", pub_n, "/trigger elec.sca set 30", "Brancher le tableau sur le réseau public (TT, Icc 3 kA)", c, "SOUS TENS.", "TT · 3 kA") for c in (0, 1)],
+        "hta": [vrow("hta", "HTA", hta_n, "/trigger elec.sca set 31", "Raccorder le transformateur directement au réseau HTA", c) for c in (0, 1)],
+        "legend": leg.done(),
+        "title": {"text": "", "extra": [UIC(U.ICON2["net"] + U.sp(4)), {"text": "SCHÉMA" if fr else "DIAGRAM", "font": U.BIG, "color": HX["yellow"]}]},
+        "close": x("Fermer"),
+        # pieces of the dynamic lines
+        "bg": {k: BG(k) for k in ("mid", "alt", "hi", "head", "card1", "card2")},
+        "end": UIC(U.sp(U.PAD) + "\n"),
+        "g": {"tee": UIC(U.TREE["tee"]), "end": UIC(U.TREE["end"]), "plus": UIC(U.ICON["plus"]), "bolt": UIC(U.ICON["net"]),
+              "check": UIC(U.ICON["check"]), "dot": UIC(U.DOT), "nodot": UIC(U.sp(5))},
+        "gg": [{"text": "", "extra": [UIC(U.SEG_ON * n), UIC(U.SEG_OFF * (10 - n))]} for n in range(11)],
+        "up": UPHEAD,
+    }
+
+
+F["data/elec/function/init/ui.mcfunction"] += (
+    f"execute unless score #lang elec matches 1 run data modify storage elec:tok k set value {snbt(kit_tokens('fr'))}\n"
+    f"execute if score #lang elec matches 1 run data modify storage elec:tok k set value {snbt(kit_tokens('en'))}\n")
+
+
+def KTITLE(icon, src):
+    """commands: storage elec:sch TT = [icon] + the text of src in the big letters"""
+    return ["data modify storage elec:sch TT set value " + snbt({"text": "", "extra": [UIC(U.ICON2[icon] + U.sp(4)), {"text": "", "font": U.BIG, "color": HX["yellow"]}]}),
+            f"data modify storage elec:sch TT.extra[1].text set from storage {src}",
+            # a long title in the normal letters (bold), to stay on the screen
+            "execute store result score #tl elec run data get storage elec:sch TT.extra[1].text",
+            'execute if score #tl elec matches 23.. run data modify storage elec:sch TT.extra[1] merge value {font:"minecraft:default",bold:1b}']
+
+
+# runtime: a line is built in P (#w = cells left), then sch/u/nl closes it into LN
+def START(kind):
+    return ["data modify storage elec:sch P set value []", f"data modify storage elec:sch P append from storage elec:tok k.bg.{kind}",
+            f"scoreboard players set #w elec {NC}"]
+
+
+def VAL(width, color):
+    """f.val right-aligned in width cells"""
+    return ["execute store result score #l elec run data get storage elec:sch f.val",
+            f"scoreboard players set #w elec {width}", "scoreboard players operation #w elec -= #l elec", "function elec:sch/pad",
+            f"scoreboard players set #w elec {width}", "data modify storage elec:sch s set from storage elec:sch f.val",
+            f'data modify storage elec:sch c set value "{color}"', "function elec:sch/seg", "scoreboard players set #w elec 0"]
+
+
+fn("sch/u/nl",
+   "function elec:sch/pad",
+   "data modify storage elec:sch P append from storage elec:tok k.end",
+   'data modify storage elec:sch LN set value {text:"",font:"elec:mono"}',
+   "data modify storage elec:sch LN.extra set from storage elec:sch P")
+fn("sch/u/icon",
+   'data modify storage elec:sch P append value {text:"",font:"elec:ui",color:"#FFFFFF",shadow_color:0}',
+   "data modify storage elec:sch P[-1].text set from storage elec:sch f.ic",
+   "data modify storage elec:sch P[-1].color set from storage elec:sch f.icc")
+fn("sch/u/dot",
+   'execute if data storage elec:sch f{st:""} run return run data modify storage elec:sch P append from storage elec:tok k.g.nodot',
+   "data modify storage elec:sch P append from storage elec:tok k.g.dot",
+   "data modify storage elec:sch P[-1].color set from storage elec:sch f.sc")
+fn("sch/u/gauge",
+   'execute if data storage elec:sch f{gn:-1} run return run data modify storage elec:sch P append value {text:"        "}',
+   "function elec:sch/u/gauge2 with storage elec:sch f",
+   "data modify storage elec:sch P[-1].extra[0].color set from storage elec:sch f.gc")
+fn("sch/u/gauge2", "$data modify storage elec:sch P append from storage elec:tok k.gg[$(gn)]")
+fn("sch/u/hdn", '$data modify storage elec:sch s set value "$(n)"')
+
+
+def KHEAD(key, score):
+    """section header "ALIMENTE · 3" (count: score)"""
+    return [*START("head"), f"data modify storage elec:sch P append from storage elec:tok k.hd.{key}",
+            f'data modify storage elec:sch P append value {{text:" · ",color:"{DARK}"}}',
+            f"execute store result storage elec:sch m.n int 1 run scoreboard players get {score} elec",
+            "function elec:sch/u/hdn with storage elec:sch m", f'data modify storage elec:sch c set value "{HX["dim"]}"',
+            f"execute store result score #x elec run data get storage elec:tok k.hd.{key}.text",
+            f"scoreboard players set #w elec {NC - 3}", "scoreboard players operation #w elec -= #x elec", "function elec:sch/seg",
+            "function elec:sch/u/nl", "data modify storage elec:sch O append from storage elec:sch LN"]
+
+
 # ---------------------------------------------------------------- the diagram (as the player)
 # elec.spk: 0 = selection, 1 = pick mode (wire the selected device), 2 = pick mode right after placing it
 fn("sch/open",
@@ -124,80 +355,46 @@ fn("sch/open",
    "data modify storage elec:sch U set value []",
    f"execute as {COMP},tag=elec.sfoc] run function elec:sch/anc",
    "scoreboard players set #mode elec 0",
+   "scoreboard players operation #spk elec = @s elec.spk",
    f"execute if entity {COMP},tag=elec.sfoc] run scoreboard players set #mode elec 1",
    "execute if score #mode elec matches 1 if score @s elec.spk matches 1.. run scoreboard players set #mode elec 2",
+   # the direct supply (last of the chain)
+   "data modify storage elec:sch UP set value {}",
+   "data modify storage elec:sch UP set from storage elec:sch U[-1]",
+   "scoreboard players set #upu elec -1",
+   "execute store result score #upu elec run data get storage elec:sch UP.uid",
    'data modify storage elec:sch hov set value "Clic : sélectionner cet appareil"',
    'execute if score #mode elec matches 2 run data modify storage elec:sch hov set value "Clic : brancher l\'appareil sélectionné ici"',
-   # body (header, diagram in the monospace font, legend), buttons, dialog
-   "data modify storage elec:sch D set value {}",
-   "data modify storage elec:sch D.B set value [{type:\"minecraft:plain_message\",width:330,contents:{text:\"\"}},"
-   "{type:\"minecraft:plain_message\",width:330,contents:{text:\"\",font:\"elec:mono\"}},"
-   "{type:\"minecraft:plain_message\",width:330,contents:{text:\"\",color:\"gray\"}}]",
+   # the panel: top strip, view tabs, the view, bottom strip
+   "data modify storage elec:sch O set value []",
+   "data modify storage elec:sch O append from storage elec:tok k.top",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "execute if score @s elec.sview matches 1 run data modify storage elec:sch O append from storage elec:tok k.tabs[1]",
+   "execute unless score @s elec.sview matches 1 run data modify storage elec:sch O append from storage elec:tok k.tabs[0]",
    "execute if score @s elec.sview matches 1 run function elec:sch/v_list",
    "execute unless score @s elec.sview matches 1 run function elec:sch/v_oct",
-   "data modify storage elec:sch D.B[0].contents set from storage elec:sch H",
-   "data modify storage elec:sch D.A set from storage elec:sch A",
+   "data modify storage elec:sch O append from storage elec:tok k.bot",
+   'data modify storage elec:sch D set value {B:[{type:"minecraft:plain_message",width:350,contents:{text:""}}]}',
+   "data modify storage elec:sch D.B[0].contents.extra set from storage elec:sch O",
+   "data modify storage elec:sch D.T set from storage elec:tok k.title",
+   "data modify storage elec:sch D.X set from storage elec:tok k.close",
    "function elec:sch/show with storage elec:sch D",
    "tag @e[type=minecraft:marker,tag=elec.comp] remove elec.sdone")
-# full list
+fn("sch/show", '$dialog show @s {type:"minecraft:notice",title:$(T),pause:false,body:$(B),action:{label:$(X)}}')
+# full list: the selected device (card, chips), then one row per device, then the legend
 fn("sch/v_list",
    "data modify storage elec:sch L set value []",
    "scoreboard players set #sd elec 0",
    "scoreboard players set #sl elec 0",
    "function elec:sch/tree",
    "execute if score #sl elec matches 0 run function elec:sch/r_empty",
-   "function elec:sch/head",
-   "function elec:sch/acts",
-   "data modify storage elec:sch A append from storage elec:tok sch.b.oct",
-   "data modify storage elec:sch D.B[1].contents.extra set from storage elec:sch L",
-   'data modify storage elec:sch D.B[2].contents.text set value "Rouge : sous tension, fermé · Vert : ouvert · Or : déclenché · Jaune : alimentation de l\'appareil sélectionné ◀"')
-fn("sch/show",
-   '$dialog show @s {type:"minecraft:multi_action",title:{text:"Schéma de l\'installation",color:"gold"},pause:false,'
-   'columns:3,body:$(B),actions:$(A),exit_action:{label:"Fermer"}}')
-
-# header: what the click does
-fn("sch/head",
-   'data modify storage elec:sch H set value {text:"Cliquez un appareil pour le sélectionner (brancher, nommer, régler).",color:"gray"}',
-   "execute if score #mode elec matches 1.. run function elec:sch/head_sel")
-fn("sch/head_sel",
-   'data modify storage elec:sch H set value {text:"",extra:[{text:"Sélection : ",color:"gray"},{text:"",color:"aqua"},{text:" ",color:"gray"},{text:"",color:"aqua"}]}',
-   f"execute as {COMP},tag=elec.sfoc,limit=1] run function elec:sch/desc",
-   "data modify storage elec:sch H.extra[1].text set from storage elec:sch f.id",
-   "data modify storage elec:sch H.extra[3].text set from storage elec:sch f.n1",
-   "execute if score #mode elec matches 2 run data modify storage elec:sch H.extra[0].text set value \"⚡ Brancher \"",
-   "execute if score #mode elec matches 2 run data modify storage elec:sch H.extra append value {text:\" : cliquez dans le schéma ce qui l'alimente ou le commande\",color:\"gold\"}",
-   f"execute if score #mode elec matches 2 as {COMP},tag=elec.sfoc,limit=1] run function elec:sch/head_hint")
-HINTS = [("elec.cof", "un TGBT ou un tableau, un transformateur, ou « Réseau public BT »"),
-         ("elec.api", "le tableau (coffret, TGBT, armoire) qui l'alimente"),
-         ("elec.pc", "l'automate à programmer"),
-         ("elec.in", "l'automate, puis la borne d'entrée"),
-         ("elec.v24", "l'automate, puis la borne de sortie"),
-         ("elec.out", "l'automate (puis la sortie Q) ou un tableau (en direct, sans automate)"),
-         ("elec.drv", "l'automate (puis la sortie Q) ou un tableau (en direct, sans automate)"),
-         ("elec.borne", "le tableau qui l'alimente"),
-         ("elec.transfo", "un poste source, ou « Réseau HTA » (raccordement direct)"),
-         ("elec.cpi", "le transformateur surveillé")]
-fn("sch/head_hint",
-   [f'execute if entity @s[tag={t}] run return run data modify storage elec:sch H.extra append value {{text:"\\n({h})",color:"gray"}}' for t, h in HINTS])
-
-# buttons
-fn("sch/acts",
-   "data modify storage elec:sch A set value []",
-   "execute if score #mode elec matches 2 if score @s elec.spk matches 2 run data modify storage elec:sch A append from storage elec:tok sch.b.keep",
-   "execute if score #mode elec matches 2 if score @s elec.spk matches 2 run data modify storage elec:sch A append from storage elec:tok sch.b.name",
-   "execute if score #mode elec matches 2 if score @s elec.spk matches 1 run data modify storage elec:sch A append from storage elec:tok sch.b.cancel",
-   f"execute if score #mode elec matches 1 as {COMP},tag=elec.sfoc,limit=1] run function elec:sch/acts_sel",
-   "data modify storage elec:sch A append from storage elec:tok sch.b.refresh")
-WIRABLE = "unless entity @s[tag=elec.source] unless entity @s[tag=elec.hta] unless entity @s[tag=elec.acr]"
-SETTABLE = "unless entity @s[tag=elec.in] unless entity @s[tag=elec.pc] unless entity @s[tag=elec.acr] unless entity @s[tag=elec.out,tag=elec.v24]"
-fn("sch/acts_sel",
-   f"execute {WIRABLE} run data modify storage elec:sch A append from storage elec:tok sch.b.wire",
-   "data modify storage elec:sch A append from storage elec:tok sch.b.name",
-   f"execute {SETTABLE} run data modify storage elec:sch A append from storage elec:tok sch.b.set",
-   "execute if entity @s[tag=elec.in] run data modify storage elec:sch A append from storage elec:tok sch.b.ch",
-   "execute if entity @s[tag=elec.out] unless score @s elec.dir matches 1 run data modify storage elec:sch A append from storage elec:tok sch.b.ch",
-   "execute if entity @s[tag=elec.drv] unless score @s elec.dir matches 1 run data modify storage elec:sch A append from storage elec:tok sch.b.ch",
-   "data modify storage elec:sch A append from storage elec:tok sch.b.desel")
+   "execute if score #mode elec matches 0 run data modify storage elec:sch O append from storage elec:tok k.h1[]",
+   "execute if score #mode elec matches 1.. run data modify storage elec:sch O append from storage elec:tok k.blank",
+   f"execute if score #mode elec matches 1.. as {COMP},tag=elec.sfoc,limit=1] run function elec:sch/o/sel",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "data modify storage elec:sch O append from storage elec:sch L[]",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "data modify storage elec:sch O append from storage elec:tok k.legend")
 
 # ---------------------------------------------------------------- supply path of the selected device (tags elec.spath)
 APIX, COFX, TRX = "tag=elec.api,tag=!elec.spath", "tag=elec.cof,tag=!elec.spath", "tag=elec.transfo,tag=!elec.spath"
@@ -251,14 +448,14 @@ fn("sch/tree",
 # virtual roots
 fn("sch/r_hta",
    "function elec:sch/v0",
-   'data modify storage elec:sch f merge value {id:"HTA",n1:"Réseau HTA (raccordement direct)",cmd:"/trigger elec.sca set 31"}',
+   'data modify storage elec:sch f merge value {id:"HTA",n1:"Réseau HTA (raccordement direct)",cmd:"/trigger elec.sca set 31",ic:"%s"}' % U.ICON["hta"],
    "function elec:sch/line",
    "scoreboard players add #sd elec 1",
    f"execute as {COMP},tag=elec.transfo,{NOTDONE},scores={{elec.src=0}}] run function elec:sch/n/tr",
    "scoreboard players remove #sd elec 1")
 fn("sch/r_pub",
    "function elec:sch/v0",
-   'data modify storage elec:sch f merge value {id:"BT",n1:"Réseau public BT (TT, Icc 3 kA)",st:"SOUS TENS.",sc:"red",cmd:"/trigger elec.sca set 30"}',
+   'data modify storage elec:sch f merge value {id:"BT",n1:"Réseau public BT (TT, Icc 3 kA)",st:"SOUS TENS.",sc:"%s",cmd:"/trigger elec.sca set 30",ic:"%s"}' % (SCOL["red"], U.ICON["pub"]),
    f"execute if entity {COMP},tag=elec.sfoc,tag=elec.cof,scores={{elec.tr=0}}] unless entity {COMP},tag=elec.sfoc,scores={{elec.up=1..}}] run data modify storage elec:sch f.col set value \"yellow\"",
    "function elec:sch/line",
    "scoreboard players add #sd elec 1",
@@ -266,7 +463,7 @@ fn("sch/r_pub",
    "scoreboard players remove #sd elec 1")
 fn("sch/r_orph",
    "function elec:sch/v0",
-   'data modify storage elec:sch f merge value {id:"?",n1:"Non raccordé (amont absent ou hors chargement)",col:"gray"}',
+   'data modify storage elec:sch f merge value {id:"?",n1:"Non raccordé (amont absent ou hors chargement)",col:"%s",ic:"%s"}' % (SCOL["gray"], U.ICON["cross"]),
    "function elec:sch/line",
    "scoreboard players add #sd elec 1",
    f"execute as {COMP},{NOTDONE},tag=elec.cof] run function elec:sch/n/cof",
@@ -276,9 +473,10 @@ fn("sch/r_orph",
    "scoreboard players remove #sd elec 1")
 fn("sch/r_empty",
    "function elec:sch/v0",
-   'data modify storage elec:sch f merge value {id:"—",n1:"Aucun appareil chargé autour de vous",col:"gray"}',
+   'data modify storage elec:sch f merge value {id:"—",n1:"Aucun appareil chargé autour de vous",col:"%s"}' % SCOL["gray"],
    "function elec:sch/line")
-fn("sch/v0", 'data modify storage elec:sch f set value {id:"",n1:"",st:"",sc:"gray",val:"",col:"white",cmd:""}')
+fn("sch/v0", "data modify storage elec:sch f set value " + snbt({"id": "", "n1": "", "st": "", "sc": SCOL["gray"], "val": "", "col": HX["id"], "cmd": "",
+                                                            "ic": U.sp(10), "ik": U.sp(20), "icc": "#FFFFFF", "gn": -1, "gc": HX["green"]}))
 
 # nodes (as the device)
 fn("sch/n/ps",
@@ -298,9 +496,9 @@ fn("sch/n/poste_if", "$execute if score #sp$(p) elec matches 1 run return 0", "$
 fn("sch/n/poste",
    "$scoreboard players set #sp$(p) elec 1",
    "function elec:sch/v0",
-   '$data modify storage elec:sch f merge value {id:"HTA$(p)",n1:"Poste HTA 20 kV"}',
-   '$execute if score hb$(p) elec.pw matches 1 run data modify storage elec:sch f merge value {st:"SOUS TENS.",sc:"red"}',
-   '$execute unless score hb$(p) elec.pw matches 1 run data modify storage elec:sch f merge value {st:"HORS TENS.",sc:"gray"}',
+   '$data modify storage elec:sch f merge value {id:"HTA$(p)",n1:"Poste HTA 20 kV",ic:"%s"}' % U.ICON["hta"],
+   '$execute if score hb$(p) elec.pw matches 1 run data modify storage elec:sch f merge value {st:"SOUS TENS.",sc:"%s"}' % SCOL["red"],
+   '$execute unless score hb$(p) elec.pw matches 1 run data modify storage elec:sch f merge value {st:"HORS TENS.",sc:"%s"}' % SCOL["gray"],
    '$execute if score #pp$(p) elec matches 1 run data modify storage elec:sch f.col set value "yellow"',
    "function elec:sch/line",
    "scoreboard players add #sd elec 1",
@@ -370,6 +568,13 @@ SHORT = {"api": "Automate", "pc": "Poste de programmation", "bpv": "BP vert", "b
          "progressif": "Démarreur progressif", "variateur": "Variateur de vitesse", "im": "Interrupteur arrivée",
          "qm": "Interrupteur-fusibles", "dm": "Disjoncteur HTA", "cm": "Mesure de tension", "acr": "Pupitre de téléconduite"}
 assert set(SHORT) | {"coffret", "tgbt", "armoire", "transfo"} == set(TYPES), set(TYPES) ^ set(SHORT)
+def ICONS_OF(t):
+    """icon (2 cells), icon of the card (4 cells), tint of a type of device"""
+    n = U.TYPE_ICON[t]
+    return {"ic": U.ICON[n], "ik": U.sp(3) + U.ICON2[n], "icc": U.TINT.get(t, "#FFFFFF")}
+
+
+assert set(TYPES) <= set(U.TYPE_ICON), set(TYPES) - set(U.TYPE_ICON)
 IDS = [("elec.source", "PS$(net)"), ("elec.transfo", "TR$(net)"), ("elec.cof", "R$(net)"), ("elec.api", "API$(net)")]
 fn("sch/desc",
    "function elec:sch/v0",
@@ -378,7 +583,8 @@ fn("sch/desc",
    # id
    "function elec:sch/id with entity @s data",
    # type, name
-   [f'execute if entity @s[tag=elec.{t}] run data modify storage elec:sch f.ty set value "{n}"' for t, n in SHORT.items()],
+   [f'execute if entity @s[tag=elec.{t}] run data modify storage elec:sch f merge value ' + snbt(dict(({"ty": SHORT[t]} if t in SHORT else {}), **ICONS_OF(t)))
+    for t in sorted(TYPES)],
    "execute if entity @s[tag=elec.cof] run function elec:sch/ty_cof",
    "execute if entity @s[tag=elec.transfo] run function elec:sch/ty_tr",
    "data modify storage elec:sch f.n1 set from storage elec:sch f.ty",
@@ -417,7 +623,7 @@ fn("sch/ty_tr2", '$data modify storage elec:sch f.ty set value "Transfo $(kva) k
 
 
 def ST(text, color):
-    return f'data modify storage elec:sch f merge value {{st:"{text}",sc:"{color}"}}'
+    return f'data modify storage elec:sch f merge value {{st:"{text}",sc:"{SCOL[color]}"}}'
 
 
 fn("sch/st",
@@ -441,6 +647,7 @@ fn("sch/st_cof",
    "execute if score @s elec.st matches 0 if score @s elec.lock matches 1.. run " + ST("CONSIGNÉ", "yellow"),
    "execute if score @s elec.st matches 2 run " + ST("DÉCLENCHÉ", "gold"),
    "execute if score @s elec.st matches 3 run " + ST("HS", "dark_red"),
+   "execute if score @s elec.cal matches 1.. run function elec:sch/u/gcof",
    "execute unless score @s elec.amp matches 1.. run return 0",
    "scoreboard players operation #x elec = @s elec.amp",
    "scoreboard players operation #x elec /= #10 elec",
@@ -449,6 +656,13 @@ fn("sch/st_cof",
    "scoreboard players operation #x elec %= #10 elec",
    "execute store result storage elec:sch u.b int 1 run scoreboard players get #x elec",
    "function elec:sch/v_amp with storage elec:sch u")
+fn("sch/u/gcof", "scoreboard players operation #g elec = @s elec.amp", "scoreboard players operation #g elec /= @s elec.cal", "function elec:sch/u/gset")
+fn("sch/u/gset",
+   "execute if score #g elec matches ..-1 run scoreboard players set #g elec 0",
+   "execute if score #g elec matches 11.. run scoreboard players set #g elec 10",
+   "execute store result storage elec:sch f.gn int 1 run scoreboard players get #g elec",
+   f'execute if score #g elec matches 7..9 run data modify storage elec:sch f.gc set value "{HX["gold"]}"',
+   f'execute if score #g elec matches 10 run data modify storage elec:sch f.gc set value "{HX["red"]}"')
 fn("sch/v_amp", '$data modify storage elec:sch f.val set value "$(a),$(b) A"')
 fn("sch/st_tr",
    "$execute store result score #x elec run scoreboard players get t$(net) elec.pw",
@@ -457,6 +671,9 @@ fn("sch/st_tr",
    "execute if score @s elec.st matches 0 run " + ST("OUVERT", "green"),
    "execute if score @s elec.st matches 2 run " + ST("DÉCLENCHÉ", "gold"),
    "execute if score @s elec.st matches 3 run " + ST("FUS. FONDUS", "gold"),
+   "scoreboard players operation #g elec = @s elec.pct",
+   "scoreboard players operation #g elec /= #10 elec",
+   "function elec:sch/u/gset",
    "execute unless score @s elec.pct matches 1.. run return 0",
    "execute store result storage elec:sch u.p int 1 run scoreboard players get @s elec.pct",
    "function elec:sch/v_pct with storage elec:sch u")
@@ -497,32 +714,12 @@ fn("sch/st_out",
    ST("ARRÊT", "gray"))
 
 # ---------------------------------------------------------------- octopus view (default)
-# The selected device in a box; above it its supply chain (clickable), below it its tentacles: one column per device
-# it feeds or controls (5 per row: id, name, state), each clickable to centre on it. "+" buttons attach a compatible
-# device nearby (the 6 nearest) in one click; in pick mode, "⚡" buttons list the devices it can be wired to.
-# Every line has the same width (OW characters): the dialog centres each line of the text.
-OW, CW, NCOL, BOXW = 62, 12, 5, 40
-NCAND = 6                        # "+" / "⚡" buttons at most (2 rows of 3)
-assert 2 + NCOL * CW == OW and OW < len(SPL)
-
-
-def conn(first, k):
-    return {"text": (first + "─" + "".join(("┐" if j == k - 1 else "┬") + ("─" * (CW - 1) if j < k - 1 else "") for j in range(k))).ljust(OW) + "\n",
-            "color": "dark_gray"}
-
-
-OTOK = {"ocm": [None] + [conn("├", k) for k in range(1, NCOL + 1)], "ocl": [None] + [conn("└", k) for k in range(1, NCOL + 1)],
-        "otm": {"text": "│ ", "color": "dark_gray"}, "otl": {"text": "  "},
-        "obt": {"text": ("┌" + "─" * (BOXW - 2) + "┐").ljust(OW) + "\n", "color": "aqua"},
-        "obb1": {"text": ("├" + "─" * (BOXW - 2) + "┘").ljust(OW) + "\n", "color": "aqua"},
-        "obb0": {"text": ("└" + "─" * (BOXW - 2) + "┘").ljust(OW) + "\n", "color": "aqua"}}
-OTOK["ocm"][0] = OTOK["ocl"][0] = {"text": ""}
-OTOK["orp"] = [{"text": " " * ((NCOL - k) * CW)} for k in range(NCOL + 1)]
-F["data/elec/function/init/ui.mcfunction"] += f"data modify storage elec:tok sch merge value {snbt(OTOK)}\n"
-
-
+# A breadcrumb of the supply chain (clickable), the selected device in a card (icon, name, state, value, load
+# gauge), its chips (wire, name, settings, terminal, up), then its tentacles: one row per device it feeds or
+# controls (clickable: centre on it), and "+" rows to attach a compatible device nearby in one click. In pick mode,
+# rows "⚡" list the devices it can be wired to (✔ = its present supply), with the public LV / MV networks.
 def ocell(src, width, color=None, color_from=None, ell=False):
-    """segment of the storage path src, cut (with "…" if ell) and padded to width characters (appended to P)"""
+    """segment of the storage path src, cut (with "…" if ell) and padded to width cells (appended to P)"""
     return ['data modify storage elec:sch s set value ""',
             f"data modify storage elec:sch s set from storage elec:sch {src}",
             f'data modify storage elec:sch c set value "{color}"' if color else f"data modify storage elec:sch c set from storage elec:sch {color_from}",
@@ -542,43 +739,48 @@ fn("sch/o/fit",
    'execute store success score #el elec run data modify storage elec:sch t set value " "',
    "execute if score #el elec matches 1 run scoreboard players add #w elec 1",
    "function elec:sch/seg",
-   'data modify storage elec:sch P append value {text:"…",color:"dark_gray"}',
+   f'data modify storage elec:sch P append value {{text:"…",color:"{DARK}"}}',
    "scoreboard players set #w elec 1",
    "execute if score #el elec matches 1 run scoreboard players set #w elec 0")
 fn("sch/o/fit2", "$data modify storage elec:sch t set string storage elec:sch s $(k) $(r)")
 
-
 fn("sch/v_oct",
-   "data modify storage elec:sch O set value []",
-   "data modify storage elec:sch OR set value []",
-   "data modify storage elec:sch RI set value []",
-   "data modify storage elec:sch RN set value []",
-   "data modify storage elec:sch RS set value []",
-   "data modify storage elec:sch CA set value []",
-   "scoreboard players set #rk elec 0",
+   "data modify storage elec:sch KR set value []",
+   "data modify storage elec:sch CR set value []",
    "scoreboard players set #nk elec 0",
    "scoreboard players set #nc elec 0",
-   # the direct supply (last of the chain), then the chain above the box
-   "data modify storage elec:sch UP set value {}",
-   "data modify storage elec:sch UP set from storage elec:sch U[-1]",
-   "scoreboard players set #upu elec -1",
-   "execute store result score #upu elec run data get storage elec:sch UP.uid",
-   "function elec:sch/o/chain",
-   # the box and the tentacles
    "execute if score #mode elec matches 0 run function elec:sch/o/root",
    f"execute if score #mode elec matches 1.. as {COMP},tag=elec.sfoc,limit=1] run function elec:sch/o/focus",
-   "execute if score #rk elec matches 1.. run function elec:sch/o/flush_l",
-   "execute if score #nk elec matches 1.. run data modify storage elec:sch O append from storage elec:tok sch.obb1",
-   "execute if score #nk elec matches 0 run function elec:sch/o/none",
-   "data modify storage elec:sch O append from storage elec:sch OR[]",
-   # header, buttons, legend
-   "function elec:sch/head",
-   'execute if score #mode elec matches 0 run data modify storage elec:sch H set value {text:"Cliquez un appareil pour le centrer : au-dessus son amont, en dessous ce qu\'il alimente.",color:"gray"}',
-   'execute if score #mode elec matches 1 run data modify storage elec:sch H.extra append value {text:"\\n+ : associer un appareil proche · clic : centrer sur un appareil",color:"gray"}',
-   'execute if score #mode elec matches 2 run data modify storage elec:sch H.extra append value {text:"\\nBoutons ⚡ ci-dessous, ou clic dans le schéma.",color:"gray"}',
-   "function elec:sch/o/acts",
-   "data modify storage elec:sch D.B[1].contents.extra set from storage elec:sch O",
-   'data modify storage elec:sch D.B[2].contents.text set value "Rouge : sous tension, fermé · Vert : ouvert · Or : déclenché · Jaune : amont"')
+   # sections
+   "execute if score #mode elec matches 2 run function elec:sch/o/s_pick",
+   "execute if score #mode elec matches 2 run data modify storage elec:sch O append from storage elec:tok k.blank",
+   "execute if score #mode elec matches 0 run function elec:sch/o/s_roots",
+   "execute if score #mode elec matches 1.. run function elec:sch/o/s_kids",
+   "execute if score #mode elec matches 1 if score #nc elec matches 1.. run function elec:sch/o/s_cand")
+fn("sch/o/s_kids", KHEAD("kids", "#nk"), "function elec:sch/o/s_rows")
+fn("sch/o/s_roots", KHEAD("roots", "#nk"), "function elec:sch/o/s_rows")
+fn("sch/o/s_rows",
+   "execute if score #nk elec matches 0 run return run data modify storage elec:sch O append from storage elec:tok k.none",
+   "data modify storage elec:sch KR[-1].extra[1] set from storage elec:tok k.g.end",
+   "data modify storage elec:sch O append from storage elec:sch KR[]")
+fn("sch/o/s_cand", "data modify storage elec:sch O append from storage elec:tok k.blank", KHEAD("cand", "#nc"),
+   "data modify storage elec:sch O append from storage elec:sch CR[]")
+fn("sch/o/s_pick",
+   # the public LV network for a board, the MV network for a transformer (✔ when it is the present supply)
+   f"execute if entity {COMP},tag=elec.sfoc,tag=elec.cof] run function elec:sch/o/v_pub",
+   f"execute if entity {COMP},tag=elec.sfoc,tag=elec.transfo] run function elec:sch/o/v_hta",
+   KHEAD("pick", "#nc"),
+   "data modify storage elec:sch O append from storage elec:sch CR[]")
+fn("sch/o/v_pub",
+   "scoreboard players add #nc elec 1",
+   "scoreboard players set #x elec 0",
+   f"execute if entity {COMP},tag=elec.sfoc,tag=elec.cof,scores={{elec.tr=0}}] unless entity {COMP},tag=elec.sfoc,scores={{elec.up=1..}}] run scoreboard players set #x elec 1",
+   "execute if score #x elec matches 0 run data modify storage elec:sch CR append from storage elec:tok k.pub[0]",
+   "execute if score #x elec matches 1 run data modify storage elec:sch CR append from storage elec:tok k.pub[1]")
+fn("sch/o/v_hta",
+   "scoreboard players add #nc elec 1",
+   f"execute if entity {COMP},tag=elec.sfoc,tag=elec.transfo,scores={{elec.src=0}}] run return run data modify storage elec:sch CR append from storage elec:tok k.hta[1]",
+   "data modify storage elec:sch CR append from storage elec:tok k.hta[0]")
 # an ancestor (as it): prepended to the chain U
 fn("sch/o/up",
    "function elec:sch/desc",
@@ -586,72 +788,147 @@ fn("sch/o/up",
    "data modify storage elec:sch U[0].id set from storage elec:sch f.id",
    "data modify storage elec:sch U[0].cmd set from storage elec:sch f.cmd",
    "data modify storage elec:sch U[0].uid set from storage elec:sch f.uid")
-# the chain: "PS1 ─▶ TR1 ─▶ R1 ─▶", wrapped at OW characters
-fn("sch/o/chain",
-   "execute unless data storage elec:sch U[0] run return 0",
-   "data modify storage elec:sch P set value []",
-   f"scoreboard players set #w elec {OW}",
-   "function elec:sch/o/ch1",
-   "function elec:sch/o/nl")
-fn("sch/o/ch1",
+# breadcrumb "⌂ › PS1 › TR1 › R1 › R2", wrapped at the end of the line
+fn("sch/o/crumb",
+   *START("mid"),
+   "data modify storage elec:sch P append from storage elec:tok k.home",
+   "scoreboard players remove #w elec 2",
+   "function elec:sch/o/cr1",
+   "data modify storage elec:sch U set value [{id:\"\",cmd:\"\"}]",
+   "data modify storage elec:sch U[0].id set from storage elec:sch fid",
+   "function elec:sch/o/cr1",
+   "data modify storage elec:sch P[-1].color set value \"#FFFFFF\"",
+   "function elec:sch/u/nl",
+   "data modify storage elec:sch O append from storage elec:sch LN")
+fn("sch/o/cr1",
    "execute unless data storage elec:sch U[0] run return 0",
    "execute store result score #l elec run data get storage elec:sch U[0].id",
-   "scoreboard players add #l elec 4",
-   "execute if score #l elec > #w elec run function elec:sch/o/chbr",
-   'data modify storage elec:sch P append value {text:"",color:"yellow"}',
+   "scoreboard players add #l elec 3",
+   "execute if score #l elec > #w elec run function elec:sch/o/crbr",
+   f'data modify storage elec:sch P append value {{text:" › ",color:"{DARK}"}}',
+   f'data modify storage elec:sch P append value {{text:"",color:"{HX["yellow"]}"}}',
    "data modify storage elec:sch P[-1].text set from storage elec:sch U[0].id",
    "data modify storage elec:sch e set from storage elec:sch U[0]",
    'execute unless data storage elec:sch e{cmd:""} run function elec:sch/o/chclick with storage elec:sch e',
-   'data modify storage elec:sch P append value {text:" ─▶ ",color:"dark_gray"}',
    "scoreboard players operation #w elec -= #l elec",
    "data remove storage elec:sch U[0]",
-   "function elec:sch/o/ch1")
+   "function elec:sch/o/cr1")
 fn("sch/o/chclick",
    '$data modify storage elec:sch P[-1] merge value {click_event:{action:"run_command",command:"$(cmd)"},hover_event:{action:"show_text",value:""}}',
    "data modify storage elec:sch P[-1].hover_event.value set from storage elec:sch hov")
-fn("sch/o/chbr", "function elec:sch/o/nl", 'data modify storage elec:sch P set value [{text:"  "}]', f"scoreboard players set #w elec {OW - 2}")
-# end of a line of P: pad to OW, new line, into O
-fn("sch/o/nl",
-   "function elec:sch/pad",
-   'data modify storage elec:sch P append value {text:"\\n"}',
-   'data modify storage elec:sch O append value {text:""}',
-   "data modify storage elec:sch O[-1].extra set from storage elec:sch P")
-# the box of the device (storage f)
-fn("sch/o/box",
-   "data modify storage elec:sch O append from storage elec:tok sch.obt",
-   'data modify storage elec:sch P set value [{text:"│ ",color:"aqua"}]',
-   ocell("f.id", 5, "aqua"), "function elec:sch/l_sp",
-   ocell("f.n1", 19, "white", ell=True), "function elec:sch/l_sp",
-   ocell("f.st", 10, color_from="f.sc"),
-   'data modify storage elec:sch P append value {text:" │",color:"aqua"}',
-   f"scoreboard players set #w elec {OW - BOXW}", "function elec:sch/o/nl",
-   'data modify storage elec:sch P set value [{text:"│ ",color:"aqua"}]',
-   ocell("f.n2", 25, "gray", ell=True), "function elec:sch/l_sp",
-   "execute store result score #l elec run data get storage elec:sch f.val",
-   "scoreboard players set #w elec 10", "scoreboard players operation #w elec -= #l elec", "function elec:sch/pad",
-   "scoreboard players set #w elec 10", 'data modify storage elec:sch s set from storage elec:sch f.val',
-   'data modify storage elec:sch c set value "aqua"', "function elec:sch/seg",
-   'data modify storage elec:sch P append value {text:" │",color:"aqua"}',
-   f"scoreboard players set #w elec {OW - BOXW}", "function elec:sch/o/nl")
-fn("sch/o/none",
-   "data modify storage elec:sch O append from storage elec:tok sch.obb0",
-   'data modify storage elec:sch P set value [{text:"  "}]',
-   'data modify storage elec:sch s set value "(rien en aval)"', 'data modify storage elec:sch c set value "dark_gray"',
-   f"scoreboard players set #w elec {OW - 2}", "function elec:sch/seg", "function elec:sch/o/nl")
-# no selection: the whole installation in the box, its roots as tentacles
+fn("sch/o/crbr", "function elec:sch/u/nl", "data modify storage elec:sch O append from storage elec:sch LN", *START("mid"),
+   'data modify storage elec:sch P append value {text:"  "}', "scoreboard players remove #w elec 2")
+# the card of a device (storage f): 2 lines
+fn("sch/o/card",
+   *START("card1"),
+   'data modify storage elec:sch P append value {text:"     "}',
+   ocell("f.id", 6, HX["id"]),
+   ocell("f.n1", 37, "#FFFFFF", ell=True),
+   "function elec:sch/u/dot",
+   'data modify storage elec:sch P append value {text:" "}',
+   ocell("f.st", 11, color_from="f.sc"),
+   "scoreboard players set #w elec 5",
+   "function elec:sch/u/nl",
+   "data modify storage elec:sch O append from storage elec:sch LN",
+   *START("card2"),
+   'data modify storage elec:sch P append value {text:"",font:"elec:ui",color:"#FFFFFF",shadow_color:0}',
+   "data modify storage elec:sch P[-1].text set from storage elec:sch f.ik",
+   'data modify storage elec:sch P append value {text:" "}',
+   ocell("f.n2", 29, HX["dim"], ell=True),
+   VAL(10, HX["text"]),
+   'data modify storage elec:sch P append value {text:"  "}',
+   "function elec:sch/u/gauge",
+   "scoreboard players set #w elec 12",
+   "function elec:sch/u/nl",
+   "data modify storage elec:sch O append from storage elec:sch LN")
+# no selection: the whole installation in the card, its roots as tentacles
 fn("sch/o/root",
-   'data modify storage elec:sch f set value {id:"",n1:"L\'installation",n2:"",st:"",sc:"gray",val:"",col:"aqua",cmd:""}',
-   "function elec:sch/o/box",
+   "data modify storage elec:sch O append from storage elec:tok k.h0[]",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "function elec:sch/v0",
+   f'data modify storage elec:sch f merge value {{n1:"L\'installation",ik:"{U.sp(3) + U.ICON2["home"]}"}}',
+   "function elec:sch/o/card",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
    f"execute as {COMP},tag=elec.source] run function elec:sch/o/kid",
    f"execute as {COMP},tag=elec.transfo,scores={{elec.src=0}}] run function elec:sch/o/kid_tr with entity @s data",
    f"execute as {COMP},tag=elec.cof,scores={{elec.tr=0}}] unless score @s elec.up matches 1.. run function elec:sch/o/kid",
    f"execute as {COMP},tag=elec.im,scores={{elec.lnk=..0}}] run function elec:sch/o/kid")
-# the selected device (as it): box, tentacles, buttons "+" or "⚡"
-fn("sch/o/focus",
+# the selected device (as it), both views: card, then its chips (selection) or what to click (pick mode)
+fn("sch/o/sel",
    "function elec:sch/desc",
-   'data modify storage elec:sch f.col set value "aqua"',
-   "function elec:sch/o/box",
    "data modify storage elec:sch fid set from storage elec:sch f.id",
+   "function elec:sch/o/card",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "execute if score #mode elec matches 1 run function elec:sch/o/chips",
+   "execute if score #mode elec matches 2 run function elec:sch/o/pickhead")
+fn("sch/o/chips",
+   *START("mid"),
+   f"execute {WIRABLE} run function elec:sch/o/c_wire",
+   "function elec:sch/o/c_name",
+   f"execute {SETTABLE} run function elec:sch/o/c_set",
+   "execute if entity @s[tag=elec.in] run function elec:sch/o/c_ch",
+   "execute if entity @s[tag=elec.out] unless score @s elec.dir matches 1 run function elec:sch/o/c_ch",
+   "execute if entity @s[tag=elec.drv] unless score @s elec.dir matches 1 run function elec:sch/o/c_ch",
+   "execute if data storage elec:sch UP.uid run function elec:sch/o/c_up with storage elec:sch UP",
+   "function elec:sch/u/nl",
+   "data modify storage elec:sch O append from storage elec:sch LN")
+for _k in CHIPS:
+    fn(f"sch/o/c_{_k}", f"data modify storage elec:sch P append from storage elec:tok k.c.{_k}",
+       'data modify storage elec:sch P append value {text:" "}', f"scoreboard players remove #w elec {CHIPC[_k] + 1}")
+# "▲ R1": up to the supply (its id in 6 cells)
+fn("sch/o/c_up",
+   "data modify storage elec:sch P append from storage elec:tok k.up",
+   '$data modify storage elec:sch P[-1] merge value {click_event:{action:"run_command",command:"/trigger elec.sch set $(uid)"},'
+   'hover_event:{action:"show_text",value:"Remonter à ce qui l\'alimente"}}',
+   "data modify storage elec:sch K set from storage elec:sch P[-1]",
+   'data modify storage elec:sch K merge value {text:"",color:"#ECEEF3",font:"elec:mono"}',
+   "data remove storage elec:sch K.shadow_color",
+   "data modify storage elec:sch K.text set from storage elec:sch UP.id",
+   "data modify storage elec:sch P append from storage elec:sch K",
+   "execute store result score #l elec run data get storage elec:sch K.text",
+   "scoreboard players set #x elec 6",
+   "scoreboard players operation #x elec -= #l elec",
+   "execute store result storage elec:sch m.k int 1 run scoreboard players get #x elec",
+   "function elec:sch/pad2 with storage elec:sch m",
+   f"scoreboard players remove #w elec {UPW}")
+# pick mode: "⚡ BRANCHER R2 : cliquez ce qui l'alimente", the hint for its kind, then Cancel / Leave it so
+fn("sch/o/pickhead",
+   *START("mid"),
+   "data modify storage elec:sch P append from storage elec:tok k.g.bolt",
+   'data modify storage elec:sch P append value {text:" "}',
+   "data modify storage elec:sch P append from storage elec:tok k.w1",
+   'data modify storage elec:sch P append value {text:" "}',
+   "scoreboard players set #w elec 6",
+   "data modify storage elec:sch s set from storage elec:sch fid",
+   'data modify storage elec:sch c set value "#7FE8FF"',
+   "function elec:sch/seg",
+   "scoreboard players operation #x elec = #w elec",
+   "data modify storage elec:sch P append from storage elec:tok k.w2",
+   f"scoreboard players set #w elec {NC - (2 + 1 + 1 + 6)}",
+   "scoreboard players operation #w elec += #x elec",
+   "execute store result score #x elec run data get storage elec:tok k.w1.text",
+   "scoreboard players operation #w elec -= #x elec",
+   "execute store result score #x elec run data get storage elec:tok k.w2.text",
+   "scoreboard players operation #w elec -= #x elec",
+   "function elec:sch/u/nl",
+   "data modify storage elec:sch O append from storage elec:sch LN",
+   [f"execute if entity @s[tag={t}] run return run function elec:sch/o/pk{i}" for i, (t, _h) in enumerate(HINTS)],
+   "function elec:sch/o/pkend")
+for _i in range(len(HINTS)):
+    fn(f"sch/o/pk{_i}", f"data modify storage elec:sch O append from storage elec:tok k.hint[{_i}][]", "function elec:sch/o/pkend")
+fn("sch/o/pkend",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   *START("mid"),
+   "execute if score #spk elec matches 1 run function elec:sch/o/c_cancel",
+   "execute if score #spk elec matches 2 run function elec:sch/o/c_keep",
+   "execute if score #spk elec matches 2 run function elec:sch/o/c_name",
+   "function elec:sch/u/nl",
+   "data modify storage elec:sch O append from storage elec:sch LN")
+fn("sch/o/focus",
+   "function elec:sch/o/crumb_as",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "function elec:sch/o/sel",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
    "execute if entity @s[tag=elec.source] run function elec:sch/o/k_ps with entity @s data",
    "execute if entity @s[tag=elec.im] run function elec:sch/o/k_im with entity @s data",
    "execute if entity @s[tag=elec.qmdm] run function elec:sch/o/k_qd with entity @s data",
@@ -677,6 +954,8 @@ fn("sch/o/focus",
    "execute if entity @s[tag=elec.cpi] run scoreboard players set #ck elec 8",
    f"execute if score #mode elec matches 1 as {COMP},distance=..48,tag=!elec.sfoc,tag=!elec.spath,tag=!elec.sdone,sort=nearest] run function elec:sch/o/cand",
    f"execute if score #mode elec matches 2 as {COMP},distance=..48,tag=!elec.sfoc,tag=!elec.sdone,sort=nearest] run function elec:sch/o/pcand")
+# breadcrumb: the id of the selected device first (as it)
+fn("sch/o/crumb_as", "function elec:sch/desc", "data modify storage elec:sch fid set from storage elec:sch f.id", "function elec:sch/o/crumb")
 # tentacles of each kind of supply (as it, macro: its data)
 fn("sch/o/k_ps",
    f"$execute as {COMP},tag=elec.transfo,scores={{elec.src=$(net)}}] run function elec:sch/o/kid_tr with entity @s data",
@@ -697,52 +976,42 @@ fn("sch/o/k_api",
    [f"$execute as {COMP},tag=elec.{k},scores={{elec.net=$(net),elec.ch={c}}}] unless score @s elec.dir matches 1 run function elec:sch/o/kid"
     for c in range(NIO) for k in ("out", "drv")])
 fn("sch/o/kid_tr", "$execute if score hx$(net) elec.pw matches 1 run return 0", "function elec:sch/o/kid")
-# one tentacle (as the device): id, name, state in the columns of the current row
+# one row of the panel for a device (storage f; storage bk = background, pre = prefix glyph) -> LN
+fn("sch/o/row",
+   "data modify storage elec:sch P set value []",
+   "data modify storage elec:sch P append from storage elec:sch bk",
+   "data modify storage elec:sch P append from storage elec:sch pre",
+   "function elec:sch/u/icon",
+   'data modify storage elec:sch P append value {text:" "}',
+   ocell("f.id", 6, HX["id"]),
+   ocell("f.n1", 26, HX["text"], ell=True),
+   'data modify storage elec:sch P append value {text:" "}',
+   "function elec:sch/u/dot",
+   'data modify storage elec:sch P append value {text:" "}',
+   ocell("f.st", 11, color_from="f.sc"),
+   VAL(15, HX["dim"]),
+   "function elec:sch/u/nl")
+# one tentacle (as the device): a row, zebra, clickable (centre on it)
 fn("sch/o/kid",
    "execute if entity @s[tag=elec.sdone] run return 0",
    "tag @s add elec.sdone",
+   f"execute if score #nk elec matches {MAXK}.. run return 0",
    "function elec:sch/desc",
-   f"execute if score #rk elec matches {NCOL} run function elec:sch/o/flush_m",
-   "scoreboard players add #rk elec 1",
    "scoreboard players add #nk elec 1",
-   'data modify storage elec:sch K set value {text:""}',
-   "function elec:sch/o/kclick with storage elec:sch f",
-   "data modify storage elec:sch P set value []", ocell("f.id", CW - 1, color_from="f.col"), "function elec:sch/o/kcol",
-   "data modify storage elec:sch RI append from storage elec:sch K",
-   "data modify storage elec:sch P set value []", ocell("f.n1", CW - 1, "white", ell=True), "function elec:sch/o/kcol",
-   "data modify storage elec:sch RN append from storage elec:sch K",
-   "data modify storage elec:sch P set value []", ocell("f.st", CW - 1, color_from="f.sc"), "function elec:sch/o/kcol",
-   "data modify storage elec:sch RS append from storage elec:sch K")
-fn("sch/o/kcol", 'data modify storage elec:sch P append value {text:" "}', "data modify storage elec:sch K.extra set from storage elec:sch P")
+   "scoreboard players operation #x elec = #nk elec",
+   "scoreboard players operation #x elec %= #2 elec",
+   "data modify storage elec:sch bk set from storage elec:tok k.bg.mid",
+   "execute if score #x elec matches 0 run data modify storage elec:sch bk set from storage elec:tok k.bg.alt",
+   "data modify storage elec:sch pre set from storage elec:tok k.g.tee",
+   "function elec:sch/o/row",
+   "data modify storage elec:sch KR append from storage elec:sch LN",
+   "function elec:sch/o/kclick with storage elec:sch f")
 fn("sch/o/kclick",
-   '$data modify storage elec:sch K merge value {click_event:{action:"run_command",command:"$(cmd)"},hover_event:{action:"show_text",value:""}}',
-   'data modify storage elec:sch K.hover_event.value set value {text:"",extra:["","  ","","\\n",""]}',
-   "data modify storage elec:sch K.hover_event.value.extra[0] set from storage elec:sch f.id",
-   "data modify storage elec:sch K.hover_event.value.extra[2] set from storage elec:sch f.n1",
-   "data modify storage elec:sch K.hover_event.value.extra[4] set from storage elec:sch hov")
-# a full row of tentacles: connector, then the lines of ids, names and states
-fn("sch/o/flush_m",
-   "execute store result storage elec:sch m.k int 1 run scoreboard players get #rk elec",
-   "function elec:sch/o/fm with storage elec:sch m",
-   "data modify storage elec:sch T set from storage elec:tok sch.otm",
-   "function elec:sch/o/rows")
-fn("sch/o/flush_l",
-   "execute store result storage elec:sch m.k int 1 run scoreboard players get #rk elec",
-   "function elec:sch/o/fl with storage elec:sch m",
-   "data modify storage elec:sch T set from storage elec:tok sch.otl",
-   "function elec:sch/o/rows")
-fn("sch/o/fm", "$data modify storage elec:sch OR append from storage elec:tok sch.ocm[$(k)]")
-fn("sch/o/fl", "$data modify storage elec:sch OR append from storage elec:tok sch.ocl[$(k)]")
-fn("sch/o/rows",
-   "execute store result storage elec:sch m.r int 1 run scoreboard players get #rk elec",
-   [['data modify storage elec:sch OR append value {text:""}',
-     f"data modify storage elec:sch OR[-1].extra set from storage elec:sch {r}",
-     "data modify storage elec:sch OR[-1].extra prepend from storage elec:sch T",
-     "function elec:sch/o/rpad with storage elec:sch m",
-     'data modify storage elec:sch OR[-1].extra append value {text:"\\n"}',
-     f"data modify storage elec:sch {r} set value []"] for r in ("RI", "RN", "RS")],
-   "scoreboard players set #rk elec 0")
-fn("sch/o/rpad", "$data modify storage elec:sch OR[-1].extra append from storage elec:tok sch.orp[$(r)]")
+   '$data modify storage elec:sch KR[-1] merge value {click_event:{action:"run_command",command:"$(cmd)"},hover_event:{action:"show_text",value:""}}',
+   'data modify storage elec:sch KR[-1].hover_event.value set value {text:"",extra:["","  ","","\\n",""]}',
+   "data modify storage elec:sch KR[-1].hover_event.value.extra[0] set from storage elec:sch f.id",
+   "data modify storage elec:sch KR[-1].hover_event.value.extra[2] set from storage elec:sch f.n1",
+   "data modify storage elec:sch KR[-1].hover_event.value.extra[4] set from storage elec:sch hov")
 # "+": a device nearby that the selected one can feed or control (as the device; #fk = kind of the selected one)
 fn("sch/o/cand",
    f"execute if score #nc elec matches {NCAND}.. run return 0",
@@ -762,20 +1031,19 @@ fn("sch/o/cand",
    "execute if score #ok elec matches 0 run return 0",
    "scoreboard players add #nc elec 1",
    "function elec:sch/desc",
-   'data modify storage elec:sch K set value {label:{text:"",extra:[{text:"+ ",color:"green"},{text:"",color:"aqua"},{text:" "},{text:"",color:"white"}]},width:110,'
-   'tooltip:{text:"",extra:["","  ","","\\n","Associer à ",""]},action:{type:"minecraft:run_command",command:""}}',
-   "function elec:sch/o/btn",
+   "data modify storage elec:sch bk set from storage elec:tok k.bg.mid",
+   "data modify storage elec:sch pre set from storage elec:tok k.g.plus",
+   "function elec:sch/o/row",
    "execute store result score #x elec run scoreboard players get @s elec.uid",
    "scoreboard players add #x elec 1000000",
    "execute store result storage elec:sch m.k int 1 run scoreboard players get #x elec",
-   "function elec:sch/o/btncmd with storage elec:sch m",
-   "data modify storage elec:sch CA append from storage elec:sch K")
-fn("sch/o/bcut",
-   "data modify storage elec:sch s set string storage elec:sch s 0 10",
-   "data modify storage elec:sch t set string storage elec:sch s 9 10",
-   'execute store success score #el elec run data modify storage elec:sch t set value " "',
-   "execute if score #el elec matches 0 run data modify storage elec:sch s set string storage elec:sch s 0 9")
-fn("sch/o/btncmd", '$data modify storage elec:sch K.action.command set value "trigger elec.sca set $(k)"')
+   "function elec:sch/o/candev with storage elec:sch m",
+   'data modify storage elec:sch LN.hover_event.value set value {text:"",extra:["","  ","","\\n","Associer à ",""]}',
+   "data modify storage elec:sch LN.hover_event.value.extra[0] set from storage elec:sch f.id",
+   "data modify storage elec:sch LN.hover_event.value.extra[2] set from storage elec:sch f.n1",
+   "data modify storage elec:sch LN.hover_event.value.extra[5] set from storage elec:sch fid",
+   "data modify storage elec:sch CR append from storage elec:sch LN")
+fn("sch/o/candev", '$data modify storage elec:sch LN merge value {click_event:{action:"run_command",command:"/trigger elec.sca set $(k)"},hover_event:{action:"show_text",value:""}}')
 # "⚡": a device the selected one can be wired to (as that device; #ck = kind of the selected one)
 fn("sch/o/pcand",
    f"execute if score #nc elec matches {NCAND}.. run return 0",
@@ -791,47 +1059,22 @@ fn("sch/o/pcand",
    "execute if score #ok elec matches 0 run return 0",
    "scoreboard players add #nc elec 1",
    "function elec:sch/desc",
-   'data modify storage elec:sch K set value {label:{text:"",extra:[{text:"⚡ ",color:"gold"},{text:"",color:"aqua"},{text:" "},{text:"",color:"white"}]},width:110,'
-   'tooltip:{text:"",extra:["","  ","","\\n","Brancher ","",""]},action:{type:"minecraft:run_command",command:""}}',
-   "function elec:sch/o/btn",
-   # the present supply: ✔
-   'execute if score @s elec.uid = #upu elec run data modify storage elec:sch K.label.extra[0] set value {text:"✔ ",color:"green"}',
-   'execute if score @s elec.uid = #upu elec run data modify storage elec:sch K.tooltip.extra[6] set value " (actuel)"',
-   "function elec:sch/o/pbcmd with storage elec:sch f",
-   "data modify storage elec:sch CA append from storage elec:sch K")
-fn("sch/o/pbcmd", '$data modify storage elec:sch K.action.command set value "trigger elec.sch set $(uid)"')
-# label "+ R2 Coffret 16 A" and tooltip of a button K (storage f: the device)
-fn("sch/o/btn",
-   "data modify storage elec:sch K.label.extra[1].text set from storage elec:sch f.id",
-   "data modify storage elec:sch s set from storage elec:sch f.n1",
-   "execute store result score #l elec run data get storage elec:sch s",
-   "execute if score #l elec matches 12.. run function elec:sch/o/bcut",
-   "data modify storage elec:sch K.label.extra[3].text set from storage elec:sch s",
-   'execute if score #l elec matches 12.. run data modify storage elec:sch K.label.extra append value {text:"…",color:"white"}',
-   "data modify storage elec:sch K.tooltip.extra[0] set from storage elec:sch f.id",
-   "data modify storage elec:sch K.tooltip.extra[2] set from storage elec:sch f.n1",
-   "data modify storage elec:sch K.tooltip.extra[5] set from storage elec:sch fid")
-# buttons of the octopus view
-fn("sch/o/acts",
-   "data modify storage elec:sch A set value []",
-   # pick mode: where to wire it
-   "execute if score #mode elec matches 2 run data modify storage elec:sch A append from storage elec:sch CA[]",
-   f"execute if score #mode elec matches 2 if entity {COMP},tag=elec.sfoc,tag=elec.cof] run data modify storage elec:sch A append from storage elec:tok sch.b.pub",
-   f"execute if score #mode elec matches 2 if entity {COMP},tag=elec.sfoc,tag=elec.transfo] run data modify storage elec:sch A append from storage elec:tok sch.b.hta",
-   "execute if score #mode elec matches 2 if score @s elec.spk matches 2 run data modify storage elec:sch A append from storage elec:tok sch.b.keep",
-   "execute if score #mode elec matches 2 if score @s elec.spk matches 1 run data modify storage elec:sch A append from storage elec:tok sch.b.cancel",
-   "execute if score #mode elec matches 2 if score @s elec.spk matches 2 run data modify storage elec:sch A append from storage elec:tok sch.b.name",
-   # selection: attach, wire, name, settings, terminal, up, home
-   "execute if score #mode elec matches 1 run data modify storage elec:sch A append from storage elec:sch CA[]",
-   f"execute if score #mode elec matches 1 as {COMP},tag=elec.sfoc,limit=1] run function elec:sch/acts_sel",
-   "execute if score #mode elec matches 1 run data remove storage elec:sch A[-1]",
-   "execute if score #mode elec matches 1 if data storage elec:sch UP.uid run function elec:sch/o/upbtn with storage elec:sch UP",
-   "execute if score #mode elec matches 1 run data modify storage elec:sch A append from storage elec:tok sch.b.home",
-   "data modify storage elec:sch A append from storage elec:tok sch.b.list",
-   "data modify storage elec:sch A append from storage elec:tok sch.b.refresh")
-fn("sch/o/upbtn",
-   '$data modify storage elec:sch A append value {label:{text:"▲ $(id)",color:"yellow"},width:110,tooltip:"Remonter à ce qui l\'alimente",'
-   'action:{type:"minecraft:run_command",command:"trigger elec.sch set $(uid)"}}')
+   "data modify storage elec:sch bk set from storage elec:tok k.bg.mid",
+   "data modify storage elec:sch pre set from storage elec:tok k.g.bolt",
+   # the present supply: ✔ on a highlighted row
+   "execute if score @s elec.uid = #upu elec run data modify storage elec:sch bk set from storage elec:tok k.bg.hi",
+   "execute if score @s elec.uid = #upu elec run data modify storage elec:sch pre set from storage elec:tok k.g.check",
+   "function elec:sch/o/row",
+   "function elec:sch/o/pcandev with storage elec:sch f",
+   'data modify storage elec:sch LN.hover_event.value set value {text:"",extra:["","  ","","\\n","Brancher ","",""]}',
+   "data modify storage elec:sch LN.hover_event.value.extra[0] set from storage elec:sch f.id",
+   "data modify storage elec:sch LN.hover_event.value.extra[2] set from storage elec:sch f.n1",
+   "data modify storage elec:sch LN.hover_event.value.extra[5] set from storage elec:sch fid",
+   'execute if score @s elec.uid = #upu elec run data modify storage elec:sch LN.hover_event.value.extra[6] set value " (actuel)"',
+   "execute if score @s elec.uid = #upu elec run data modify storage elec:sch CR prepend from storage elec:sch LN",
+   "execute unless score @s elec.uid = #upu elec run data modify storage elec:sch CR append from storage elec:sch LN")
+fn("sch/o/pcandev", '$data modify storage elec:sch LN merge value {click_event:{action:"run_command",command:"/trigger elec.sch set $(uid)"},hover_event:{action:"show_text",value:""}}')
+
 # "+" clicked: device #val - 1000000 wired to the selected one (an input / output takes the first free terminal)
 fn("sch/assoc",
    "scoreboard players operation #v elec = #val elec",
@@ -865,15 +1108,24 @@ fn("sch/c/autoch",
    "tag @e[type=minecraft:marker,tag=elec.comp] remove elec.socc",
    "function elec:sch/ch_set2")
 
-# ---------------------------------------------------------------- one line of the diagram (storage f, depth #sd)
+# ---------------------------------------------------------------- one row of the full list (storage f, depth #sd)
+# [tree prefix 2 x depth][icon][space][id name, type][space][dot][space][state 11][value 9]; the selected device
+# on a highlighted row, its supply path in yellow
 fn("sch/line",
    f"execute if score #sl elec matches {MAXL}.. run return 0",
    "scoreboard players add #sl elec 1",
-   f"execute if score #sl elec matches {MAXL} run return run data modify storage elec:sch L append value {{text:\"…\\n\",color:\"gray\"}}",
+   f"execute if score #sl elec matches {MAXL} run return run data modify storage elec:sch L append from storage elec:tok k.blank",
    "execute store result storage elec:sch f.d int 1 run scoreboard players get #sd elec",
    f"execute if score #sd elec matches {MAXD + 1}.. run data modify storage elec:sch f.d set value {MAXD}",
    "data modify storage elec:sch P set value []",
+   "scoreboard players operation #x elec = #sl elec",
+   "scoreboard players operation #x elec %= #2 elec",
+   "execute if score #x elec matches 1 run data modify storage elec:sch P append from storage elec:tok k.bg.mid",
+   "execute if score #x elec matches 0 run data modify storage elec:sch P append from storage elec:tok k.bg.alt",
+   "execute if data storage elec:sch f{mk:1b} run data modify storage elec:sch P[0] set from storage elec:tok k.bg.hi",
    "function elec:sch/l_pre with storage elec:sch f",
+   "function elec:sch/u/icon",
+   'data modify storage elec:sch P append value {text:" "}',
    # id
    'data modify storage elec:sch P append value {text:""}',
    "data modify storage elec:sch P[-1].text set from storage elec:sch f.id",
@@ -883,34 +1135,22 @@ fn("sch/line",
    "execute unless data storage elec:sch f{id:\"\"} run function elec:sch/l_sp",
    # name or type, then the type after a name if there is room
    "data modify storage elec:sch s set from storage elec:sch f.n1",
-   "data modify storage elec:sch c set from storage elec:sch f.col",
+   f'data modify storage elec:sch c set value "{HX["text"]}"',
+   "execute if data storage elec:sch f{mk:1b} run data modify storage elec:sch c set value \"#FFFFFF\"",
    "function elec:sch/seg",
    "execute if data storage elec:sch f.n2 if score #w elec matches 6.. run function elec:sch/seg2",
    "function elec:sch/pad",
    # state
-   f"scoreboard players set #w elec {SW}",
-   "function elec:sch/l_sp",
-   "data modify storage elec:sch s set from storage elec:sch f.st",
-   "data modify storage elec:sch c set from storage elec:sch f.sc",
-   "function elec:sch/seg",
-   "function elec:sch/pad",
+   'data modify storage elec:sch P append value {text:" "}',
+   "function elec:sch/u/dot",
+   'data modify storage elec:sch P append value {text:" "}',
+   ocell("f.st", 11, color_from="f.sc"),
    # value, right-aligned
-   "execute store result score #l elec run data get storage elec:sch f.val",
-   f"scoreboard players set #w elec {VW}",
-   "scoreboard players operation #w elec -= #l elec",
-   "function elec:sch/pad",
-   f"scoreboard players set #w elec {VW}",
-   "data modify storage elec:sch s set from storage elec:sch f.val",
-   'data modify storage elec:sch c set value "aqua"',
-   "function elec:sch/seg",
-   # same width on every line: the dialog centres each line of the text
-   'execute if data storage elec:sch f{mk:1b} run data modify storage elec:sch P append value {text:" ◀",color:"aqua"}',
-   'execute unless data storage elec:sch f{mk:1b} run data modify storage elec:sch P append value {text:"  "}',
-   'data modify storage elec:sch P append value {text:"\\n"}',
+   VAL(9, HX["dim"]),
+   "function elec:sch/u/nl",
    # the line: click and hover for the whole line
-   'data modify storage elec:sch L append value {text:""}',
-   "execute unless data storage elec:sch f{cmd:\"\"} run function elec:sch/l_click with storage elec:sch f",
-   "data modify storage elec:sch L[-1].extra set from storage elec:sch P")
+   "data modify storage elec:sch L append from storage elec:sch LN",
+   "execute unless data storage elec:sch f{cmd:\"\"} run function elec:sch/l_click with storage elec:sch f")
 fn("sch/l_pre",
    "$data modify storage elec:sch P append from storage elec:tok sch.pre[$(d)]",
    "$execute store result score #w elec run data get storage elec:tok sch.lw[$(d)]")
@@ -936,7 +1176,7 @@ fn("sch/cut2", "$data modify storage elec:sch s set string storage elec:sch s 0 
 fn("sch/seg2",
    "function elec:sch/l_sp",
    "data modify storage elec:sch s set from storage elec:sch f.n2",
-   'data modify storage elec:sch c set value "gray"',
+   f'data modify storage elec:sch c set value "{HX["dim"]}"',
    "function elec:sch/seg")
 fn("sch/pad",
    "execute unless score #w elec matches 1.. run return 0",
@@ -1187,9 +1427,13 @@ fn("sch/ch_open",
    "execute store result score #ok elec run function elec:sch/sel_ok",
    "execute if score #ok elec matches 0 run return run function elec:sch/open",
    f"execute as {COMP},tag={SELD}] run function elec:sch/ch_build",
+   f"execute as {COMP},tag={SELD}] run function elec:sch/u/devhead",
+   "data modify storage elec:sch g.hb set from storage elec:sch HB",
+   *KTITLE("api", "elec:sch g.tt"),
+   "data modify storage elec:sch g.T set from storage elec:sch TT",
    "function elec:sch/ch_show with storage elec:sch g")
 fn("sch/ch_build",
-   "data modify storage elec:sch g set value {}",
+   'data modify storage elec:sch g set value {tt:"Borne I / Q"}',
    "execute store result storage elec:sch g.net int 1 run scoreboard players get @s elec.net",
    "execute store result storage elec:sch g.ch int 1 run scoreboard players get @s elec.ch",
    'data modify storage elec:sch g.t set value "Borne d\'entrée de l\'automate"',
@@ -1210,8 +1454,9 @@ fn("sch/ch_occ",
    '$data modify storage elec:sch A[$(c)].label.color set value "gold"',
    "$data modify storage elec:sch A[$(c)].tooltip set from storage elec:sch f.n1")
 fn("sch/ch_show",
-   '$dialog show @s {type:"minecraft:multi_action",title:"$(t) API$(net)",pause:false,columns:4,'
-   'body:{type:"minecraft:plain_message",width:300,contents:{text:"Vert souligné : borne actuelle · Or : déjà câblée (survolez pour voir l\'appareil).",color:"gray"}},'
+   '$dialog show @s {type:"minecraft:multi_action",title:$(T),pause:false,columns:4,'
+   'body:[$(hb),{type:"minecraft:plain_message",width:300,contents:{text:"$(t) API$(net)",color:"#FFCC1A"}},'
+   '{type:"minecraft:plain_message",width:300,contents:{text:"Vert souligné : borne actuelle · Or : déjà câblée (survolez pour voir l\'appareil).",color:"gray"}}],'
    'actions:$(A),exit_action:{label:"◀ Schéma",action:{type:"minecraft:run_command",command:"trigger elec.sca set 1"}}}')
 fn("sch/ch_set",
    "execute store result score #ok elec run function elec:sch/sel_ok",
@@ -1246,12 +1491,17 @@ fn("sch/name_dlg",
    "data modify storage elec:sch g set value {I:{type:\"minecraft:text\",key:\"n\",label:\"Nom\",width:220,max_length:" + str(NAMELEN) + "}}",
    "data modify storage elec:sch g.A set from storage elec:tok sch.nacts",
    f"execute as {COMP},tag={SELD}] if data entity @s data.name run data modify storage elec:sch g.I.initial set string entity @s data.name",
+   f"execute as {COMP},tag={SELD}] run function elec:sch/u/devhead",
+   "data modify storage elec:sch g.hb set from storage elec:sch HB",
+   'data modify storage elec:sch g.tt set value "Nommer l\'appareil"',
+   *KTITLE("pen", "elec:sch g.tt"),
+   "data modify storage elec:sch g.T set from storage elec:sch TT",
    "function elec:sch/name_show with storage elec:sch g")
 fn("sch/name_show",
-   '$dialog show @s {type:"minecraft:multi_action",title:"Nommer l\'appareil",pause:false,columns:1,inputs:[$(I)],'
-   'body:{type:"minecraft:plain_message",width:300,contents:{text:"Opérateur : tapez le nom puis « Valider ».\\n'
+   '$dialog show @s {type:"minecraft:multi_action",title:$(T),pause:false,columns:1,inputs:[$(I)],'
+   'body:[$(hb),{type:"minecraft:plain_message",width:300,contents:{text:"Opérateur : tapez le nom puis « Valider ».\\n'
    'Tout joueur : renommez une étiquette (name tag) à l\'enclume, puis clic droit sur l\'appareil avec. '
-   'Un appareil renommé à l\'enclume avant d\'être posé garde son nom.",color:"gray"}},'
+   'Un appareil renommé à l\'enclume avant d\'être posé garde son nom.",color:"gray"}}],'
    'actions:$(A),'
    'exit_action:{label:"◀ Schéma",action:{type:"minecraft:run_command",command:"trigger elec.sca set 1"}}}')
 # operators (the dialog runs the function with the typed text)
@@ -1341,18 +1591,113 @@ fn("sch/stat_name",
 
 # ---------------------------------------------------------------- links: settings dialogs, menu
 fn("ui/cfg_show",
-   '$dialog show @s {type:"minecraft:multi_action",title:"$(title)",pause:false,columns:8,'
-   'body:[{type:"minecraft:plain_message",width:290,contents:{text:"$(hint)\\nEn vert souligné : réglage actuel.",color:"gray"}},'
+   '$dialog show @s {type:"minecraft:multi_action",title:$(T),pause:false,columns:8,'
+   'body:[$(hb),{type:"minecraft:plain_message",width:290,contents:{text:"$(hint)\\nEn vert souligné : réglage actuel.",color:"gray"}},'
    '{type:"minecraft:plain_message",width:290,contents:{text:"⚡ Branchement et nom : schéma de l\'installation ▸",color:"aqua",underlined:true,'
    'click_event:{action:"run_command",command:"/trigger elec.sca set 9"}}}],'
    'actions:$(acts),exit_action:{label:"Fermer"}}')
 # the menu button (trigger elec.sca set 1) is in lang.py, which writes the menu
 
+# ---------------------------------------------------------------- the other dialogs in the kit
+# Header of the dialogs about one device (settings, terminal, name): the panel with its card (as the device)
+fn("sch/u/devhead",
+   "data modify storage elec:sch O set value []",
+   "data modify storage elec:sch O append from storage elec:tok k.top",
+   "data modify storage elec:sch O append from storage elec:tok k.blank",
+   "function elec:sch/desc",
+   "function elec:sch/o/card",
+   "data modify storage elec:sch O append from storage elec:tok k.bot",
+   'data modify storage elec:sch HB set value {type:"minecraft:plain_message",width:350,contents:{text:""}}',
+   "data modify storage elec:sch HB.contents.extra set from storage elec:sch O")
+
+
+# catalogue: two columns per line, a section per family; click = the item, hover = its name and description
+CAT_GROUPS = [
+    (("TABLEAUX", "BOARDS"), ["coffret", "tgbt", "armoire"]),
+    (("AUTOMATISME", "AUTOMATION"), ["api", "pc", "bpv", "bpr", "au", "com", "cap", "mee"]),
+    (("SORTIES ET CHARGES", "OUTPUTS AND LOADS"), ["vv", "vr", "vo", "lampe", "moteur", "conv", "mse", "radiateur", "borne"]),
+    (("DÉMARREURS", "STARTERS"), ["dmot", "etoile", "progressif", "variateur"]),
+    (("HTA ET SOURCES", "MV AND SOURCES"), ["source", "transfo", "im", "qm", "dm", "cm", "cpi", "acr"]),
+    (("OUTILS", "TOOLS"), list(TOOLS) + ["notice"]),
+]
+assert sorted(t for _, g in CAT_GROUPS for t in g) == sorted(ALL_ITEMS), set(ALL_ITEMS) ^ {t for _, g in CAT_GROUPS for t in g}
+CATN = {"api": ("Automate (API)", "PLC"), "pc": ("PC AutoLadder", "AutoLadder PC"),
+        "coffret": ("Coffret modulaire 400 V", "Modular board 400 V"), "tgbt": ("TGBT 100 à 630 A", "MLVS 100 to 630 A"),
+        "armoire": ("Armoire 4 départs", "Cabinet, 4 feeders"), "bpv": ("BP vert (NO)", "Green PB (NO)"),
+        "bpr": ("BP rouge (NF)", "Red PB (NC)"), "au": ("Arrêt d'urgence", "Emergency stop"),
+        "com": ("Commutateur 2 positions", "2-position selector"), "cap": ("Détecteur inductif", "Inductive sensor"),
+        "mee": ("Module d'entrée redstone", "Redstone input module"), "vv": ("Voyant vert", "Green light"),
+        "vr": ("Voyant rouge", "Red light"), "vo": ("Voyant orange", "Orange light"), "lampe": ("Luminaire LED", "LED light fitting"),
+        "moteur": ("Moteur 400 V", "Motor 400 V"), "conv": ("Tapis convoyeur", "Conveyor belt"),
+        "mse": ("Module de sortie redstone", "Redstone output module"), "radiateur": ("Radiateur 2 kW", "Heater 2 kW"),
+        "borne": ("Borne de recharge 22 kW", "EV charger 22 kW"), "dmot": ("Départ-moteur direct", "DOL motor starter"),
+        "etoile": ("Démarreur étoile-triangle", "Star-delta starter"), "progressif": ("Démarreur progressif", "Soft starter"),
+        "variateur": ("Variateur de vitesse", "Variable speed drive"), "source": ("Poste source 63/20 kV", "Primary substation"),
+        "transfo": ("Transformateur 20 kV/400 V", "Transformer 20 kV/400 V"), "im": ("Cellule interrupteur", "Switch cell"),
+        "qm": ("Cellule inter-fusibles", "Fused switch cell"), "dm": ("Cellule disjoncteur", "Circuit-breaker cell"),
+        "cm": ("Cellule mesure", "Metering cell"), "cpi": ("Contrôleur d'isolement", "Insulation monitor"),
+        "acr": ("Pupitre de téléconduite", "Remote control desk"), "tournevis": ("Tournevis 1000 V", "Insulated screwdriver"),
+        "schema": ("Outil Schéma", "Diagram tool"), "vat": ("VAT", "Voltage tester"), "multimetre": ("Multimètre", "Multimeter"),
+        "gants": ("Gants isolants", "Insulating gloves"), "cadenas": ("Cadenas", "Padlock"),
+        "pince": ("Pince ampèremétrique", "Clamp meter"), "notice": ("Notice", "Manual")}
+CATW = NC // 2                                   # 33 cells a column: space, icon, space, name 28, space
+assert all(len(a) <= CATW - 5 and len(b) <= CATW - 5 for a, b in CATN.values())
+
+
+def catalogue(lang):
+    fr = lang == "fr"
+
+    def x(f):
+        return f if fr else (_tr(f) or f)        # texts without words ("⚠ 20 kV") have no entry
+
+    def cell(t):
+        d = TYPES.get(t) or TOOLS.get(t) or {"name": "Notice électricien", "lore": []}
+        full = x(d["name"]) if t != "notice" else ("Notice électricien" if fr else "Electrician's manual")
+        lore = [x(s) for s in d.get("lore", [])]
+        assert full and all(lore), t
+        hover = {"text": "", "extra": [{"text": full, "color": HX["yellow"]}] + [{"text": "\n" + s, "color": HX["dim"]} for s in lore]}
+        icon = U.ICON[U.TYPE_ICON.get(t, t)]
+        name = CATN[t][0 if fr else 1]
+        comp = {"text": "", "extra": [{"text": " "}, UIC(icon, U.TINT.get(t, "#FFFFFF")), {"text": " "},
+                                      {"text": name.ljust(CATW - 5), "color": HX["text"]}, {"text": " "}],
+                **events(f"/trigger elec.ui set {200 + ALL_ITEMS.index(t)}", hover)}
+        return comp, CATW
+
+    lines = [Ln("top").done(), Ln("mid").done()]
+    lines += para("Cliquez un objet pour le recevoir · survolez-le pour lire sa description." if fr else
+                  "Click an item to get it · hover it to read its description.", HX["dim"], "net")
+    for (hf, he), items in CAT_GROUPS:
+        lines.append(Ln("mid").done())
+        lines.append(Ln("head").t(hf if fr else he, HX["yellow"]).t(" · ", DARK).t(str(len(items)), HX["dim"]).done())
+        for r in range(0, len(items), 2):
+            ln = Ln("alt" if (r // 2) % 2 else "mid").c(cell(items[r]))
+            if r + 1 < len(items):
+                ln.c(cell(items[r + 1]))
+            lines.append(ln.done())
+    lines += [Ln("mid").done(), Ln("bot").done()]
+    title = {"text": "", "extra": [UIC(U.ICON2["tournevis"] + U.sp(4)), {"text": "CATALOGUE", "font": U.BIG, "color": HX["yellow"]}]}
+    return {"type": "minecraft:notice", "title": title,
+            "external_title": {"text": "⚡ Catalogue électricien" if fr else "⚡ Electrician catalogue"}, "pause": False,
+            "body": [{"type": "minecraft:plain_message", "width": 350, "contents": {"text": "", "extra": lines}}],
+            "action": {"label": "Fermer" if fr else "Close"}}
+
+
+js("data/elec/dialog/catalogue.json", catalogue("fr"))
+js("data/elec/dialog/en/catalogue.json", catalogue("en"))
+
+# settings of a device (screwdriver): the device in the panel, the title in the big letters, the vanilla buttons
+patch("ui/cfg_open", "function elec:ui/cfg_show with storage elec:ui d",
+      f"execute as {COMP},tag=elec.cfgc,limit=1] run function elec:sch/u/devhead\n"
+      "data modify storage elec:ui d.hb set from storage elec:sch HB\n" +
+      "\n".join(KTITLE("gear", "elec:ui d.title")) + "\n"
+      "data modify storage elec:ui d.T set from storage elec:sch TT\n"
+      "function elec:ui/cfg_show with storage elec:ui d")
+
 # ---------------------------------------------------------------- notice
 _i = NOTICE.index(next(p for p in NOTICE if p.startswith("§l3. Câblage")))
 NOTICE[_i + 1:_i + 1] = ["§lSchéma§r\nOutil Schéma, clic droit : l'appareil au centre, son amont au-dessus, ce qu'il alimente "
                          "en dessous. Clic : recentrer.\n+ : brancher dessus un appareil proche.\n⚡ Brancher : choisir son amont.\n"
-                         "✎ Nommer · ☰ Vue complète."]
+                         "Nommer · Réglages · onglet Liste."]
 js("data/elec/loot_table/item/notice.json", {"pools": [{"rolls": 1, "entries": [
     {"type": "minecraft:item", "name": "minecraft:written_book", "modifier": [
         {"type": "minecraft:set_components", "components": {"minecraft:written_book_content": {

@@ -74,7 +74,9 @@ class Pass:
         return o
 
     def json_copies(self, folder, registry):
-        files = [p for p in self.F if p.startswith(f"data/elec/{folder}/") and p.endswith(".json")]
+        # a file with an English copy written by hand (its own layout per language) keeps that copy
+        files = [p for p in self.F if p.startswith(f"data/elec/{folder}/") and p.endswith(".json")
+                 and not p.startswith(f"data/elec/{folder}/en/")]
         # the ids first, so that dialogs pointing to other dialogs point to their English copy
         for p in files:
             obj = json.loads(self.F[p])
@@ -82,7 +84,7 @@ class Pass:
                 registry.add(p[len(f"data/elec/{folder}/"):-5])
         for p in files:
             rel = p[len(f"data/elec/{folder}/"):-5]
-            if rel in registry:
+            if rel in registry and f"data/elec/{folder}/en/{rel}.json" not in self.F:
                 obj = self.tr_json(json.loads(self.F[p]))
                 self.F[f"data/elec/{folder}/en/{rel}.json"] = json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
 

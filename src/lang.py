@@ -50,19 +50,31 @@ fn("lang/body_mod",
 # pause screen: one neutral menu (a dialog tag cannot follow the language)
 js("data/minecraft/tags/dialog/pause_screen_additions.json", {"values": ["elec:menu"]})
 js("data/minecraft/tags/dialog/quick_actions.json", {"values": ["elec:menu"]})
-js("data/elec/dialog/menu.json", {
-    "type": "minecraft:multi_action",
-    "title": {"text": "⚡ Électricien Réaliste", "color": "gold"},
-    "external_title": {"text": "⚡ Électricien Réaliste"},
-    "body": [{"type": "minecraft:plain_message", "contents": {"text": "Catalogue  ·  Schéma / Diagram  ·  Langue / Language", "color": "gray"}}],
-    "pause": False, "columns": 1,
-    "actions": [
-        {"label": {"text": "Catalogue", "color": "gold"}, "width": 200, "action": {"type": "minecraft:run_command", "command": "trigger elec.ui set 300"}},
-        {"label": {"text": "Schéma / Diagram", "color": "aqua"}, "width": 200, "action": {"type": "minecraft:run_command", "command": "trigger elec.sca set 1"}},
-        {"label": "English", "width": 200, "action": {"type": "minecraft:run_command", "command": "function elec:lang/en"}},
-        {"label": "Français", "width": 200, "action": {"type": "minecraft:run_command", "command": "function elec:lang/fr"}},
-    ],
-    "exit_action": {"label": "✖"}})
+# the menu, in the electric UI kit (sch.py): one panel, neutral (French / English)
+def _menu():
+    def chip(label, kind, icon, cmd, tip, w=150, color=None):
+        comps, w = U.chip(label, kind, icon, w, color)
+        return {"text": "", "extra": comps, **events(cmd, tip)}, w // U.CW
+    lines = [Ln("top").done(), Ln("mid").done()]
+    lines += para("Catalogue · Schéma / Diagram · Langue / Language", HX["dim"], "net")
+    lines.append(Ln("mid").done())
+    lines.append(Ln("mid").t("", cells=2).c(chip("Catalogue", "off", "tournevis", "/trigger elec.ui set 300",
+                                                    "Mode Créatif : tous les appareils et outils / Creative mode: every device and tool",
+                                                    color=HX["yellow"]))
+                 .t(" ").c(chip("Schéma / Diagram", "go", "schema", "/trigger elec.sca set 1", "Schéma de l'installation / Installation diagram")).done())
+    lines.append(Ln("mid").done())
+    lines.append(Ln("mid").t("", cells=2).c(chip("Français", "off", None, "/function elec:lang/fr", "Opérateurs / Operators"))
+                 .t(" ").c(chip("English", "off", None, "/function elec:lang/en", "Opérateurs / Operators")).done())
+    lines.append(Ln("bot").done())
+    return {"type": "minecraft:notice",
+            "title": {"text": "", "extra": [UIC(U.ICON2["net"] + U.sp(4)), {"text": "ÉLECTRICIEN", "font": U.BIG, "color": HX["yellow"]}]},
+            "external_title": {"text": "⚡ Électricien Réaliste"}, "pause": False,
+            "body": [{"type": "minecraft:plain_message", "width": 350, "contents": {"text": "", "extra": lines}}],
+            "action": {"label": "Fermer / Close"}}
+
+
+js("data/elec/dialog/menu.json", _menu())
+js("data/elec/dialog/en/menu.json", _menu())          # neutral: the same in both languages
 T_UI = "data/elec/function/ui/t_ui.mcfunction"
 F[T_UI] = F[T_UI].replace("function elec:ui/findpc\n",
                           "execute if score #val elec matches 300 run return run function elec:ui/cat_open\nfunction elec:ui/findpc\n", 1)

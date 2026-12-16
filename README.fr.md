@@ -50,21 +50,24 @@ Chaque automate a 16 entrées (I1 à I16) et 16 sorties (Q1 à Q16), plus 8 bits
 
 ## Le schéma de l'installation
 
+- **Une interface dessinée** : tous les écrans du pack (schéma, réglages des appareils, choix des bornes,
+  noms, catalogue, menu) partagent le même tableau de bord sombre à bandeau de chantier jaune et noir, avec
+  une icône pour chaque appareil, un voyant d'état coloré, des jauges de charge et de vrais boutons.
 - **La vue pieuvre** : clic droit sur un appareil avec l'outil **Schéma** (ou Échap → ⚡ Électricien Réaliste →
-  Schéma). L'appareil est au centre, dans un cadre avec son nom et son état ; au-dessus, sa chaîne
-  d'alimentation (poste source → transformateur → TGBT → coffret…) ; en dessous, ses tentacules : tout ce qu'il
-  alimente ou commande, avec leur nom et leur état. Clique un tentacule ou un maillon de la chaîne pour le
-  centrer, **▲** pour remonter à son amont, **⌂ Installation** pour voir les sources et les coffrets du réseau
-  public.
-- **Associer en un clic** : sous la pieuvre, des boutons **+** proposent les 6 appareils les plus proches que
-  l'appareil du centre peut alimenter ou commander : un coffret sous un coffret ou un transformateur, un
-  automate ou une charge sous un coffret, un bouton ou un voyant sous un automate (sur sa première borne
-  libre)… Un clic, c'est branché.
-- **Vue complète** : **☰ Vue complète** montre tous les appareils chargés en schéma unifilaire, une ligne par
-  appareil : poste source → poste HTA et ses cellules → transformateur → TGBT → coffrets → automate → entrées
-  et sorties, avec les charges câblées en direct sous leur coffret. Chaque ligne affiche l'état (sous tension,
-  ouvert, déclenché, consigné, fusibles fondus…) et le courant des tableaux ou la charge des transformateurs.
-  L'alimentation de l'appareil sélectionné passe en jaune.
+  Schéma). L'appareil est au centre, dans une carte avec son icône, son nom, son état et sa jauge de charge ;
+  au-dessus, le fil d'Ariane de son alimentation (⌂ › poste source › transformateur › TGBT…) ; en dessous, ses
+  tentacules (**ALIMENTE**) : tout ce qu'il alimente ou commande, avec leur nom et leur état. Clique un
+  tentacule ou un maillon du fil d'Ariane pour le centrer, **▲** pour remonter à son amont, **⌂** pour voir les
+  sources et les coffrets du réseau public.
+- **Associer en un clic** : sous la pieuvre, la rubrique **À BRANCHER ICI** propose avec des boutons **+** les
+  8 appareils les plus proches que l'appareil du centre peut alimenter ou commander : un coffret sous un
+  coffret ou un transformateur, un automate ou une charge sous un coffret, un bouton ou un voyant sous un
+  automate (sur sa première borne libre)… Un clic, c'est branché.
+- **Onglet Liste** : tous les appareils chargés en schéma unifilaire, une ligne par appareil : poste source →
+  poste HTA et ses cellules → transformateur → TGBT → coffrets → automate → entrées et sorties, avec les
+  charges câblées en direct sous leur coffret. Chaque ligne affiche l'état (sous tension, ouvert, déclenché,
+  consigné, fusibles fondus…) et le courant des tableaux ou la charge des transformateurs. L'appareil
+  sélectionné est surligné.
 - **Branche depuis le schéma** : **⚡ Brancher**, puis choisis l'amont parmi les boutons **⚡** (l'actuel est
   coché ✔) ou clique-le dans le schéma. Un coffret
   se branche sur un TGBT ou un autre coffret, un transformateur ou le réseau public BT ; un automate sur son
@@ -224,7 +227,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=513d8a9ebf556e3c7a1cccfa4c1061afbe8c4c3d
+resource-pack-sha1=ac4d0cfeea54a28ae544ef93ae3db7600b57d386
 require-resource-pack=true
 ```
 

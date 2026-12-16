@@ -628,6 +628,10 @@ SAMPLE.update({"lk": "11", "ck": "1012", "nx": "hb2", "lp": "2", "ua": "20", "ub
 SAMPLE.update({"B": '[{type:"minecraft:plain_message",width:330,contents:{text:"x",extra:[{text:"y",font:"elec:mono"}]}}]',
                "A": "[" + BTN + "," + BTN + "]", "cmd": "/trigger elec.sch set 12", "uid": "12", "cn": "2",
                "I": '{type:"minecraft:text",key:"n",label:"Nom",width:220,max_length:24}'})
+# electric UI kit (1.6): dialog title, close label, gauge segments lit
+SAMPLE.update({"T": '{text:"",extra:[{text:"x",font:"elec:ui"},{text:"SCHÉMA",font:"elec:big",color:"#FFCC1A"}]}',
+               "X": '"Fermer"', "gn": "5",
+               "hb": '{type:"minecraft:plain_message",width:350,contents:{text:"",extra:[{text:"x",font:"elec:mono"}]}}'})
 
 
 def subst(line, fname):
