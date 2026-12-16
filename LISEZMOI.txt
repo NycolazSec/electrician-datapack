@@ -37,13 +37,14 @@ NOTATION (Zelio)
 
 SCHÉMA DE L'INSTALLATION
    Outil Schéma (clic droit sur un appareil), ou Échap -> « ⚡ Électricien Réaliste » -> Schéma.
-   Vue pieuvre : l'appareil au centre avec son état, au-dessus sa chaîne d'alimentation, en dessous
-   ses tentacules (tout ce qu'il alimente ou commande). Clic sur un tentacule : le centrer ; « ▲ » :
-   remonter à son amont ; « ⌂ Installation » : les sources et les coffrets du réseau public.
-   Boutons « + » : les 6 appareils les plus proches qu'il peut alimenter ou commander, branchés en
+   Onglet Pieuvre : l'appareil au centre dans une carte (icône, nom, état, jauge de charge),
+   au-dessus le fil d'Ariane de son alimentation, en dessous ses tentacules (tout ce qu'il alimente
+   ou commande). Clic sur un tentacule : le centrer ; « ▲ » : remonter à son amont ; « ⌂ » : les
+   sources et les coffrets du réseau public.
+   Boutons « + » : les 8 appareils les plus proches qu'il peut alimenter ou commander, branchés en
    un clic (une entrée / sortie prend la première borne libre de l'automate).
-   « ☰ Vue complète » : schéma unifilaire de toute l'installation, une ligne par appareil, avec son
-   état (sous tension, ouvert, déclenché, consigné...) et son courant ; l'alimentation en jaune.
+   Onglet Liste : schéma unifilaire de toute l'installation, une ligne par appareil, avec son
+   état (sous tension, ouvert, déclenché, consigné...) et son courant ; l'appareil choisi surligné.
    « ⚡ Brancher » puis un bouton « ⚡ » (amont actuel coché ✔) ou clic dans le schéma sur ce qui
    l'alimente ou le commande : coffret -> TGBT / coffret /
    transfo / réseau public, automate -> coffret (son PC et ses E/S le suivent), BP / voyant ->

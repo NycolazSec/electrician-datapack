@@ -1142,8 +1142,8 @@ EN.update({
     # notice
     "§l#. Câblage§r\nÀ la pose, le schéma s'ouvre : cliquez l'automate puis la borne (I#..I# ou Q#..Q#). Plus tard : outil Schéma, ⚡ Brancher.\n\nBP rouge et AU sont NF : l'entrée vaut # au repos.":
         '§l#. Wiring§r\nWhen you place a device, the diagram opens: click the PLC then the terminal (I#..I# or Q#..Q#). Later: Diagram tool, ⚡ Wire.\n\nRed PB and E-stop are NC: the input is # at rest.',
-    "§lSchéma§r\nOutil Schéma, clic droit : l'appareil au centre, son amont au-dessus, ce qu'il alimente en dessous. Clic : recentrer.\n+ : brancher dessus un appareil proche.\n⚡ Brancher : choisir son amont.\n✎ Nommer · ☰ Vue complète.":
-        '§lDiagram§r\nDiagram tool, right-click: the device in the centre, its supply above, what it feeds below. Click: centre on it.\n+ : attach a device nearby.\n⚡ Wire: choose its supply.\n✎ Name · ☰ Full list.',
+    "§lSchéma§r\nOutil Schéma, clic droit : l'appareil au centre, son amont au-dessus, ce qu'il alimente en dessous. Clic : recentrer.\n+ : brancher dessus un appareil proche.\n⚡ Brancher : choisir son amont.\nNommer · Réglages · onglet Liste.":
+        '§lDiagram§r\nDiagram tool, right-click: the device in the centre, its supply above, what it feeds below. Click: centre on it.\n+ : attach a device nearby.\n⚡ Connect: choose its supply.\nName · Settings · List tab.',
     "§lSans automate§r\nSchéma : sélectionnez la lampe, le radiateur, le moteur…, ⚡ Brancher, puis cliquez le tableau.\nL'appareil fonctionne dès que le disjoncteur du coffret de son réseau est fermé : pas besoin d'API.":
         "§lWithout a PLC§r\nDiagram: select the lamp, the heater, the motor…, ⚡ Wire, then click the board.\nThe device runs as soon as the breaker of its network's board is closed: no PLC needed.",
     "§lTGBT et coffrets§r\nSchéma : sélectionnez le coffret, ⚡ Brancher, puis cliquez le TGBT.\nLe coffret est alimenté par ce TGBT, qui porte sa charge.\nUne surcharge ne coupe que le coffret : sélectivité.\nUn coffret n'a pas besoin d'automate.":

@@ -1052,6 +1052,8 @@ icon.save(os.path.join(ROOT, "pack.png"))
 shutil.copy(os.path.join(ROOT, "pack.png"), BUILD + "/pack.png")
 import glyphs
 glyphs.save_font(ROOT)
+import uikit
+uikit.save(ROOT)              # electric UI kit: fonts elec:ui (panels, icons, chips) and elec:big (titles)
 # elec:mono: Unifont glyphs forced to 8 columns (the vanilla game ships unifont.zip), so the installation
 # diagram (schema dialog) lines up in columns. Box drawing, arrows and shapes get the same advance.
 MONO = [(" ", "~"), ("\u00a0", "\u017f"), ("\u2000", "\u206f"), ("\u2190", "\u21ff"), ("\u2500", "\u259f"),

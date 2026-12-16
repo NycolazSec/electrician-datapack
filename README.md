@@ -49,19 +49,23 @@ Each PLC has 16 inputs (I1 to I16) and 16 outputs (Q1 to Q16), plus 8 internal b
 
 ## The installation diagram
 
+- **A drawn interface**: every screen of the pack (diagram, device settings, terminal choice, names,
+  catalogue, menu) shares the same dark dashboard with a yellow and black hazard banner, an icon for each
+  device, a coloured state light, load gauges and real buttons.
 - **The octopus view**: right-click a device with the **Diagram** tool (or Esc → ⚡ Électricien Réaliste →
-  Diagram). The device sits in the centre, in a box with its name and state; above it, its supply chain
-  (primary substation → transformer → MLVS → board…); below it, its tentacles: everything it feeds or
-  controls, with their names and states. Click a tentacle or a link of the chain to centre on it, **▲** to go
-  up to its supply, **⌂ Installation** to see the sources and the boards on the public network.
-- **Attach in one click**: under the octopus, **+** buttons offer the 6 nearest devices the centre device can
-  feed or control: a board under a board or a transformer, a PLC or a load under a board, a push button or a
-  pilot light under a PLC (on its first free terminal)… One click wires it.
-- **Full list**: **☰ Full list** shows every loaded device as a single-line diagram, one line per device:
-  primary substation → MV substation and its cells → transformer → MLVS → boards → PLC → inputs and outputs,
-  with the loads wired direct under their board. Each line shows the state (live, open, tripped, locked out,
-  fuses blown…) and the current of the boards or the load of the transformers. The supply path of the
-  selected device turns yellow.
+  Diagram). The device sits in the centre, in a card with its icon, name, state and load gauge; above it, the
+  breadcrumb of its supply (⌂ › primary substation › transformer › MLVS…); below it, its tentacles
+  (**FEEDS**): everything it feeds or controls, with their names and states. Click a tentacle or a link of the
+  breadcrumb to centre on it, **▲** to go up to its supply, **⌂** to see the sources and the boards on the
+  public network.
+- **Attach in one click**: under the octopus, the **ATTACH HERE** section offers, with **+** buttons, the 8
+  nearest devices the centre device can feed or control: a board under a board or a transformer, a PLC or a
+  load under a board, a push button or a pilot light under a PLC (on its first free terminal)… One click wires
+  it.
+- **List tab**: every loaded device as a single-line diagram, one line per device: primary substation → MV
+  substation and its cells → transformer → MLVS → boards → PLC → inputs and outputs, with the loads wired
+  direct under their board. Each line shows the state (live, open, tripped, locked out, fuses blown…) and the
+  current of the boards or the load of the transformers. The selected device is highlighted.
 - **Wire from the diagram**: **⚡ Wire**, then pick the supply among the **⚡** buttons (the present one is
   ticked ✔) or click it in the diagram. A board goes on an
   MLVS or another board, a transformer or the public LV network; a PLC on its board (its PC and its inputs /
@@ -214,7 +218,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=513d8a9ebf556e3c7a1cccfa4c1061afbe8c4c3d
+resource-pack-sha1=ac4d0cfeea54a28ae544ef93ae3db7600b57d386
 require-resource-pack=true
 ```
 

@@ -37,13 +37,13 @@ NOTATION (Zelio)
 
 INSTALLATION DIAGRAM
    Diagram tool (right-click a device), or Esc -> "⚡ Électricien Réaliste" -> Diagram.
-   Octopus view: the device in the centre with its state, its supply chain above, below it its
-   tentacles (everything it feeds or controls). Click a tentacle to centre on it, "▲" goes up to its
-   supply, "⌂ Installation" shows the sources and the public boards.
-   "+" buttons: the 6 nearest devices it can feed or control, wired in one click (an input / output
+   Octopus tab: the device in the centre in a card (icon, name, state, load gauge), the breadcrumb
+   of its supply above, below it its tentacles (everything it feeds or controls). Click a tentacle
+   to centre on it, "▲" goes up to its supply, "⌂" shows the sources and the public boards.
+   "+" buttons: the 8 nearest devices it can feed or control, wired in one click (an input / output
    takes the first free terminal of the PLC).
-   "☰ Full list": single-line diagram of the whole installation, one line per device, with its state
-   (live, open, tripped, locked out...) and its current; the supply path in yellow.
+   List tab: single-line diagram of the whole installation, one line per device, with its state
+   (live, open, tripped, locked out...) and its current; the selected device highlighted.
    "⚡ Wire" then a "⚡" button (present supply ticked ✔) or click in the diagram what feeds or
    controls it: board -> MLVS / board / transformer / public network, PLC -> board (its PC and its
    inputs / outputs follow), PB / light -> PLC then terminal I1..I16 / Q1..Q16, load -> PLC output
