@@ -145,6 +145,34 @@ de neutre.
   persiste. Un appareil cadenassé sur place refuse toute manœuvre à distance. Un poste source situé dans un
   chunk non chargé continue d'alimenter le réseau et reste manœuvrable à distance.
 
+## Poste source HTB, secours et gros équipements d'hôpital
+
+- **Poste source HTB 63 kV / 20 kV** grandeur nature : sectionneur 63 kV (ne coupe pas le courant, verrouillé
+  tant que le disjoncteur est fermé), disjoncteur 63 kV (déclenche à 120 % pendant 10 s), transformateur
+  63 / 20 kV 36 MVA dont la charge de la ville suit l'heure du jeu, régleur en charge (17 prises de 1,5 %,
+  l'AUTO tient la consigne à ±1 %), jeu de barres 20 kV avec U, I, P, Q et cos φ, et batterie de condensateurs
+  3 × 3 Mvar (l'AUTO tient tan φ ≤ 0,4).
+- **Groupe électrogène diesel** 100 / 250 / 500 kVA, secours du transformateur de même numéro : démarre en
+  fumant noir, prêt à débiter en 7 s environ, refroidissement à vide de 30 s avant l'arrêt, consommation de
+  gazole selon la charge, compteur d'heures. Déclenche sur surcharge (5 s à 120 %), court-circuit, réservoir
+  vide ou arrêt d'urgence (Maj + clic droit).
+- **Inverseur de sources automatique** I · 0 · II : après 1 s sans Normal, il démarre le groupe et bascule
+  les tableaux de son transformateur dessus dès qu'il est prêt, puis revient sur le Normal 10 s après son
+  retour stable. Maj + clic droit : essai (coupure simulée) ; MANU pour manœuvrer la poignée soi-même.
+- **Onduleur (ASI)** on-line double conversion 10 / 20 / 40 kVA sur un tableau : tient le tableau sur
+  batterie, sans coupure, le temps que le groupe démarre (10 min à pleine charge), bipe sur batterie, se
+  recharge sur le secteur.
+- **Gros équipements d'hôpital** triphasés 400 V, dans la rubrique **ÉQUIPEMENTS HÔPITAL** du catalogue : groupe
+  froid à condensation par air 100 kVA, centrale de traitement d'air 25 kVA, IRM 1,5 tesla 80 kVA, scanner 60 kVA,
+  stérilisateur à vapeur 45 kVA, four mixte 40 kVA, baie serveurs 8 kVA et ascenseur de lits 18 kVA. À la pose,
+  chacun est câblé en direct sur le tableau le plus proche et démarre dès que son disjoncteur est fermé (il peut
+  aussi marcher sur une sortie d'automate). Il occupe sa vraie emprise, jusqu'à 3 × 2 blocs, et son écran indique
+  en marche (kVA, ampères par phase), à l'arrêt ou hors tension.
+- **Des numéros de réseau uniques** : le pack tient un registre des numéros pris (tableaux, automates,
+  transformateurs, postes sources) ; un nouvel appareil ne reprend jamais un numéro utilisé par une installation
+  dans des chunks non chargés. `/function elec:reg/liste` les affiche ; `/function elec:reg/raz` refait la liste
+  à partir des appareils chargés.
+
 ## Électricité industrielle
 
 - **Départs moteurs** : un démarreur se câble sur une sortie Q de l'automate, et le moteur sur la même sortie ;
@@ -227,7 +255,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=ac4d0cfeea54a28ae544ef93ae3db7600b57d386
+resource-pack-sha1=880bb7116934702c30c0208f38c02018dcbadbe8
 require-resource-pack=true
 ```
 

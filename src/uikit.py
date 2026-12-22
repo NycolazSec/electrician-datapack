@@ -186,6 +186,26 @@ ICONS = {
     "cross": ["rr....rr", "rrr..rrr", ".rrrrrr.", "..rrrr..", "..rrrr..", ".rrrrrr.", "rrr..rrr", "rr....rr"],
     "check": ["........", ".......e", "......ee", "e....ee.", "ee..ee..", ".eeee...", "..ee....", "........"],
     "tag": ["wwww....", "w..ww...", "w.w.ww..", "w...www.", "ww...www", ".ww...ww", "..ww..w.", "...www.."],
+    # primary substation, HV side
+    "sect": ["...g....", "...g....", "..ggg...", "......y.", ".....y..", "....y...", "...y....", "..ggg..."],
+    "disj": ["...gg...", "...gg...", ".rrrrrr.", ".rr..rr.", ".r.rr.r.", ".rr..rr.", ".rrrrrr.", "...gg..."],
+    "trhtb": [".rrrr...", "r....r..", "r..yyyy.", "r.y.r..y", ".ryrr..y", "..y....y", "...yyyy.", "........"],
+    "regl": [".e....r.", "eee...r.", ".e....r.", ".e....r.", ".e....r.", ".e....r.", ".e...rrr", ".e....r."],
+    "jdb": ["........", "cccccccc", "........", "cccccccc", "........", "cccccccc", "..g..g..", "..g..g.."],
+    "condo": ["...gg...", "...gg...", "bbbbbbbb", "........", "bbbbbbbb", "...gg...", "...gg...", "........"],
+    # hospital backup power
+    "ge": [".....d..", ".....d..", "EEEEEEEE", "EdEgg.dE", "EdEggydE", "EdEEEEdE", "kkkkkkkk", "k......k"],
+    "ais": [".gggggg.", ".gkkkkg.", ".gkeokg.", ".gggggg.", ".gkkkkg.", ".gkywkg.", ".gkkkkg.", ".gggggg."],
+    "asi": [".kkkkkk.", ".kbbbbk.", ".kbbbbk.", ".keeeek.", ".kddddk.", ".kyyyyk.", ".kddddk.", ".kkkkkk."],
+    # big hospital loads
+    "gfroid": ["kgk.kgk.", "GGGGGGGG", "GbGbGbGb", "GbGbGbGb", "GGGGGGGG", "GddddeyG", "GddddddG", "kk....kk"],
+    "cta": [".LL..LL.", ".LL..LL.", "GGGGGGGG", "GgGgGgGG", "GgGgGgGe", "GgGgGgGG", "GGGGGGGG", "dddddddd"],
+    "irm": ["..wwww..", ".wwwwww.", "wwbkkbww", "wwkkkkww", "wwkkkkww", "wwbkkbww", ".wwwwww.", "..gggg.."],
+    "scanner": [".gwwwwg.", "gwwwwwwg", "wwkkkkww", "wkkkkkkw", "gggggggg", "wwkkkkww", "gwwwwwwg", ".gwwwwg."],
+    "sterilo": ["gggggggg", "gwwwwwgb", "gwkkkwgb", "gwkkkwgg", "gwkkkwge", "gwwwwwgg", "gggggggg", "dddddddd"],
+    "four": ["gggggggg", "gkkkkkbg", "gkoookgg", "gkoookyg", "gkkkkkgg", "gggggggg", "g.g..g.g", "g.g..g.g"],
+    "baie": [".kkkkkk.", ".kGGGek.", ".kGGGek.", ".kGGGbk.", ".kGGGek.", ".kGGGbk.", ".kGGGek.", ".kkkkkk."],
+    "ascenseur": ["...gg...", "...gg...", "..dddd..", ".dGGGGd.", ".dGkkGd.", ".dGGGGd.", "..dddd..", "GGGGGGGG"],
     # tools
     "tournevis": ["......yy", ".....yyy", "....yyy.", "...Gy...", "..G.....", ".G......", "G.......", "........"],
     "schema": ["..yyyy..", "..y..y..", "..yyyy..", "...yy...", ".yyyyyy.", ".y....y.", "yyy..yyy", "y.y..y.y"],
@@ -201,7 +221,10 @@ TYPE_ICON = {"source": "source", "transfo": "transfo", "coffret": "coffret", "tg
              "api": "api", "pc": "pc", "bpv": "btn", "bpr": "btn", "au": "au", "com": "com", "cap": "cap", "mee": "mee",
              "vv": "light", "vr": "light", "vo": "light", "lampe": "lampe", "moteur": "moteur", "conv": "conv",
              "mse": "mse", "radiateur": "radiateur", "borne": "borne", "cpi": "cpi", "dmot": "drv", "etoile": "drv",
-             "progressif": "drv", "variateur": "drv", "im": "hta", "qm": "hta", "dm": "hta", "cm": "hta", "acr": "acr"}
+             "progressif": "drv", "variateur": "drv", "im": "hta", "qm": "hta", "dm": "hta", "cm": "hta", "acr": "acr",
+             "sht": "sect", "dht": "disj", "tht": "trhtb", "rch": "regl", "jdb": "jdb", "bcd": "condo",
+             "ge": "ge", "ais": "ais", "asi": "asi", "gfroid": "gfroid", "cta": "cta", "irm": "irm", "scanner": "scanner",
+             "sterilo": "sterilo", "four": "four", "baie": "baie", "ascenseur": "ascenseur"}
 TINT = {"bpv": HEX["green"], "bpr": HEX["red"], "vv": HEX["green"], "vr": HEX["red"], "vo": HEX["orange"]}
 
 

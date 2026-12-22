@@ -660,3 +660,577 @@ def _hta_parts(kind):
 
 PARTS.update({k: _hta_parts(k) for k in HTA_CELLS})
 PARTS["acr"] = [P("text", tag="elec.scr", c=(0, 0.42, -0.1935), scale=0.16, text='{text:"ACR"}', bg=-16246740, lw=230)]
+
+# ================================================================ primary substation, HV side (1.7)
+# The HV yard of a primary substation n°S (1..8): its devices belong to the substation of the same number.
+# Chain: 63 kV line -> disconnector -> circuit breaker -> HV/MV transformer (on-load tap changer) -> 20 kV busbar
+# (capacitor bank) -> MV feeder of the substation (the "source" device). Every device is 2 blocks high.
+TYPES.update({
+    "sht": dict(name="Sectionneur HTB 63 kV", color="red", cat="htb", mount="stand", solid="minecraft:barrier", volt="vhtb",
+                lore=["Isole électriquement le poste source du réseau 63 kV",
+                      "Ne coupe pas le courant : se manœuvre à vide",
+                      "Verrouillé tant que le disjoncteur HTB est fermé",
+                      "Clic droit : ouvrir / fermer · cadenas : consigner"]),
+    "dht": dict(name="Disjoncteur HTB 63 kV", color="red", cat="htb", mount="stand", solid="minecraft:barrier", volt="vhtb",
+                lore=["Coupe les courants de défaut et de surcharge",
+                      "Déclenche si le transformateur dépasse 120 % pendant 10 s",
+                      "Clic droit : I / O · réarmement après déclenchement"]),
+    "tht": dict(name="Transformateur HTB/HTA 63 kV / 20 kV 36 MVA", color="red", cat="htb", mount="stand", solid="minecraft:barrier", volt="vhtb",
+                lore=["Abaisse la tension de 63 kV à 20 kV",
+                      "Alimente la ville et le départ HTA du poste source",
+                      "La charge de la ville suit l'heure du jeu",
+                      "Clic droit : mesures · Tournevis : charge de la ville"]),
+    "rch": dict(name="Régleur en charge (régulation de tension)", color="gold", cat="htb", mount="stand", solid="minecraft:barrier", volt=None,
+                lore=["17 prises de 1,5 % sur le transformateur HTB/HTA",
+                      "AUTO : tient la consigne à ±1 % (5 s puis 2 s)",
+                      "MANU : clic droit prise +, Maj + clic droit prise −",
+                      "Tournevis : AUTO / MANU, consigne"]),
+    "jdb": dict(name="Jeu de barres 20 kV", color="red", cat="htb", mount="stand", solid="minecraft:barrier", volt="vhta",
+                lore=["Répartit l'énergie vers les départs HTA",
+                      "Affiche U, I, P, Q et cos φ du poste source",
+                      "Clic droit : mesures"]),
+    "bcd": dict(name="Batterie de condensateurs 20 kV (3 × 3 Mvar)", color="aqua", cat="htb", mount="stand", solid="minecraft:barrier", volt="vhta",
+                lore=["Compense la puissance réactive de la ville",
+                      "Relève le cos φ et baisse le courant",
+                      "AUTO : vise tan φ ≤ 0,4 · 3 gradins de 3 Mvar",
+                      "MANU : clic droit gradin +, Maj + clic droit gradin −"]),
+})
+HTB_DEV = ("sht", "dht", "tht", "rch", "jdb", "bcd")
+ORDER += list(HTB_DEV)
+# Real-size models, after photos of 63/20 kV primary substations: galvanised lattice steelwork, brown porcelain
+# post insulators with sheds, grey composite insulators on the 20 kV side, forced-air oil coolers.
+# They are drawn at world size (1 = one block, floor y = -0.5, front +z) and shown by an item display scaled by
+# BODY_SCALE: the model file holds them divided by that factor (gen_rp.model_json), within its ±1.5 bounds.
+BODY_SCALE = {"sht": 2, "dht": 2, "tht": 2, "jdb": 2, "bcd": 2}
+# blocks they fill around the marker: columns x, columns z (towards the front), layers from the floor
+FOOT = {"sht": ((-1, 0, 1), (0,), 4), "dht": ((-1, 0, 1), (0,), 4), "jdb": ((-1, 0, 1), (0,), 4),
+        "bcd": ((-1, 0, 1), (0,), 3), "tht": ((-1, 0, 1), (-1, 0, 1), 3), "rch": ((0,), (0,), 2)}
+HIT_H = {"sht": 3.3, "dht": 3.3, "jdb": 3.3, "bcd": 3.0, "tht": 3.0, "rch": 1.6}   # height of their click boxes
+_LAT = ("treillis", "full")
+
+
+def lattice(x, z, y0, y1, wx, wz=None, seg=0.5):
+    """galvanised lattice column: see-through braced panels on its four sides, corner angles, cap plate"""
+    wz = wz or wx
+    n = max(1, round((y1 - y0) / seg))
+    h = (y1 - y0) / n
+    els = [E((x, y0 + h * (i + 0.5), z), (wx, h, wz), {"front": _LAT, "back": _LAT, "px": _LAT, "nx": _LAT}) for i in range(n)]
+    els += [E((x + sx * (wx / 2 - 0.015), (y0 + y1) / 2, z + sz * (wz / 2 - 0.015)), (0.04, y1 - y0, 0.04), "galva")
+            for sx in (-1, 1) for sz in (-1, 1)]
+    return els + [E((x, y1 + 0.015, z), (wx + 0.04, 0.03, wz + 0.04), "galva")]
+
+
+def lattice_h(x0, x1, y, z, h, wz):
+    """horizontal lattice beam along x"""
+    n = max(1, round((x1 - x0) / (h * 2)))
+    L = (x1 - x0) / n
+    els = [E((x0 + L * (i + 0.5), y, z), (L, h, wz), {"front": _LAT, "back": _LAT, "up": _LAT, "down": _LAT}) for i in range(n)]
+    return els + [E(((x0 + x1) / 2, y + sy * (h / 2 - 0.015), z + sz * (wz / 2 - 0.015)), (x1 - x0, 0.04, 0.04), "galva")
+                  for sy in (-1, 1) for sz in (-1, 1)]
+
+
+def ins(x, z, y0, h, d, core="porcelaine", shed="porc_ail", pitch=0.075):
+    """post insulator from y0 to y0 + h: core and alternating large / small sheds (two squares at 45°: round look)"""
+    n = max(2, round(h / pitch))
+    els = [E((x, y0 + h / 2, z), (d * 0.5, h, d * 0.5), core)]
+    for i in range(n):
+        y = y0 + (i + 0.5) * h / n
+        w = d if i % 2 == 0 else d * 0.8
+        els += [E((x, y, z), (w, 0.026, w), shed), E((x, y, z), (w, 0.016, w), shed, rot=("y", 45))]
+    return els
+
+
+def _plate(c, s, tex, face="front"):
+    return E(c, s, {"all": "blanc" if tex == "danger" else "gris", face: (tex, "full")})
+
+
+# ---- disconnector: centre-break, two rotating columns per pole; the arms swing 90° to open (parts)
+SHT_PH = (-1.0, 0.0, 1.0)                      # x of the 3 poles
+SHT_ZC, SHT_Y, SHT_L, SHT_OPEN = 0.45, 2.52, 0.47, 90
+
+
+def sht_arm(i, opened):
+    """arm i (pole i // 2, column at -z then +z): centre, size, angle around Y; closed = towards the centre"""
+    zc = -SHT_ZC if i % 2 == 0 else SHT_ZC
+    d0 = 1 if zc < 0 else -1
+    a = (SHT_OPEN if zc < 0 else -SHT_OPEN) if opened else 0
+    r = _m.radians(a)
+    return ((SHT_PH[i // 2] + d0 * _m.sin(r) * SHT_L / 2, SHT_Y, zc + d0 * _m.cos(r) * SHT_L / 2), (0.05, 0.05, SHT_L), a)
+
+
+def _sht():
+    els = []
+    for x in SHT_PH:
+        els += [E((x, -0.47, 0), (0.42, 0.06, 0.42), "beton")] + lattice(x, 0, -0.44, 1.44, 0.26)
+        els += [E((x, 1.5, 0), (0.12, 0.08, 1.2), "galva"),                          # pole base frame
+                E((x, 1.5, -0.66), (0.05, 0.04, 0.12), "galva")]                     # coupling lever
+        for zc in (-SHT_ZC, SHT_ZC):
+            els += [E((x, 1.58, zc), (0.14, 0.08, 0.14), "gris_fonce")]               # rotating bearing
+            els += ins(x, zc, 1.62, 0.8, 0.16)
+            els += [E((x, 2.45, zc), (0.12, 0.06, 0.12), "alu_fonte"),                # rotating head
+                    E((x, 2.45, zc * 1.32), (0.07, 0.035, 0.12), "alu_fonte")]        # line terminal pad
+    return els + [
+        E((0, 1.5, -0.72), (2.06, 0.035, 0.035), "galva"),                            # inter-pole coupling tube
+        E((0, 0.62, 0.21), (0.34, 0.5, 0.16), {"all": "gris", "front": ("sect_meca", "full")}),   # motor drive
+        E((0.1, 1.11, 0.16), (0.035, 0.6, 0.035), "galva"),                           # drive rod
+        _plate((0, 0.05, 0.1385), (0.16, 0.14, 0.003), "danger")]
+
+
+# ---- SF6 live-tank circuit breaker: 3 poles on a common frame, spring operating mechanism cabinet
+DHT_PH = (-1.0, 0.0, 1.0)
+DHT_WIN = (-0.15, 1.18, 0.303)                 # I/O window of the mechanism cabinet (lens; mark to its right)
+
+
+def _dht():
+    els = []
+    for lx in (-0.55, 0.55):
+        els += [E((lx, -0.47, 0), (0.4, 0.06, 0.4), "beton")] + lattice(lx, 0, -0.44, 1.36, 0.24)
+    els += [E((0, 1.45, 0), (2.5, 0.14, 0.28), "galva"),                              # common frame
+            E((0, 1.55, -0.06), (2.3, 0.06, 0.08), "gris"),                           # linkage housing
+            E((0, 0.97, 0.14), (0.5, 0.72, 0.32), {"all": "gris", "front": ("dj_armoire", "full")}),
+            E((0, 1.355, 0.1), (0.3, 0.05, 0.12), "galva"),
+            _plate((0.55, 0.3, 0.1365), (0.14, 0.12, 0.003), "danger")]
+    for x in DHT_PH:
+        els += [E((x, 1.6, 0), (0.24, 0.16, 0.24), "alu_fonte"),                       # pole base / crank case
+                E((x + 0.07, 1.6, 0.126), (0.06, 0.06, 0.012), {"all": "noir", "front": ("cadran", "full")})]   # SF6 density
+        els += ins(x, 0, 1.68, 0.76, 0.19)                                             # support insulator
+        els += [E((x, 2.47, 0), (0.17, 0.06, 0.17), "alu_fonte")]
+        els += ins(x, 0, 2.5, 0.62, 0.21)                                              # interrupting chamber
+        els += [E((x, 3.17, 0), (0.17, 0.1, 0.26), "alu_fonte"),
+                E((x, 3.17, 0.16), (0.08, 0.03, 0.06), "alu_fonte"),
+                E((x, 3.17, -0.16), (0.08, 0.03, 0.06), "alu_fonte")]
+    return els
+
+
+# ---- 63/20 kV 36 MVA transformer: tank on rails, forced-air coolers with 3 fans, control cabinet,
+# 63 kV bushings, 20 kV and neutral bushings, conservator (oil gauge, Buchholz relay, breather), tap changer head
+def _tht():
+    els = [E((0, -0.46, 0), (2.9, 0.08, 1.9), "beton")]
+    els += [E((0, -0.39, zz), (2.7, 0.06, 0.08), "metal_fonce") for zz in (-0.5, 0.5)]
+    els += [E((xx, -0.31, zz), (0.16, 0.12, 0.14), "noir") for xx in (-0.95, 0.95) for zz in (-0.5, 0.5)]
+    els += [E((0, -0.26, 0), (2.3, 0.08, 1.3), "cuve"),
+            E((0, 0.6, 0), (2.2, 1.64, 1.2), "cuve"),
+            E((0, 1.445, 0), (2.28, 0.05, 1.28), "cuve"),
+            E((0, 1.49, 0), (2.2, 0.04, 1.2), "cuve")]
+    els += [E((xx, 0.6, 0.62), (0.06, 1.64, 0.04), "cuve") for xx in (-0.8, -0.4, 0.45)]
+    els += [E((xx, 0.6, -0.62), (0.06, 1.64, 0.04), "cuve") for xx in (-0.8, -0.4, 0, 0.4, 0.8)]
+    els += [E((xx * 1.12, 0.6, zz), (0.04, 1.64, 0.06), "cuve") for xx in (-1, 1) for zz in (-0.3, 0.3)]
+    els += [E((-0.3, 0.55, 0.78), (1.6, 0.66, 0.34), "cuve"),                           # oil / air cooler
+            E((-0.3, 1.0, 0.7), (1.5, 0.08, 0.1), "cuve"), E((-0.3, 0.12, 0.7), (1.5, 0.08, 0.1), "cuve")]
+    for fx in (-0.82, -0.3, 0.22):
+        els += [E((fx, 0.55, 0.955), (0.5, 0.5, 0.01), {"all": "cuve", "front": ("ventilo", "full")}),
+                E((fx, 0.55, 0.97), (0.07, 0.07, 0.03), "noir")]
+    els += [E((0.82, 0.42, 0.74), (0.46, 0.9, 0.28), {"all": "gris", "front": ("armoire_tr", "full")}),   # control cabinet
+            E((0.82, 0.885, 0.75), (0.5, 0.03, 0.32), "gris_fonce"),
+            _plate((0.75, 1.17, 0.6025), (0.3, 0.2, 0.005), "plaque_tht"),
+            _plate((0.02, 1.17, 0.6025), (0.16, 0.14, 0.005), "danger")]
+    for bx in (-0.6, 0.0, 0.6):                                                          # 63 kV bushings
+        els += [E((bx, 1.6, -0.1), (0.22, 0.18, 0.22), "cuve"), E((bx, 1.71, -0.1), (0.17, 0.04, 0.17), "alu_fonte")]
+        els += ins(bx, -0.1, 1.73, 1.05, 0.18)
+        els += [E((bx, 2.82, -0.1), (0.1, 0.08, 0.1), "alu_fonte"), E((bx, 2.91, -0.1), (0.04, 0.1, 0.04), "alu_fonte")]
+    for hx in (-0.45, -0.15, 0.15):                                                      # 20 kV bushings
+        els += ins(hx, 0.38, 1.51, 0.36, 0.12) + [E((hx, 1.9, 0.38), (0.05, 0.06, 0.05), "alu_fonte")]
+    els += ins(0.42, 0.38, 1.51, 0.26, 0.1) + [E((0.42, 1.79, 0.38), (0.04, 0.05, 0.04), "alu_fonte")]   # neutral
+    els += [E((0, 2.3, -0.5), (1.7, 0.30, 0.38), "cuve"), E((0, 2.3, -0.5), (1.7, 0.38, 0.30), "cuve"),   # conservator
+            E((-0.865, 2.3, -0.5), (0.03, 0.26, 0.26), "cuve"), E((0.865, 2.3, -0.5), (0.03, 0.26, 0.26), "cuve"),
+            E((0.884, 2.3, -0.5), (0.008, 0.12, 0.12), {"all": "noir", "px": ("cadran", "full")}),        # oil level
+            E((0.6, 1.81, -0.5), (0.06, 0.6, 0.2), "cuve"), E((-0.6, 1.81, -0.5), (0.06, 0.6, 0.2), "cuve"),
+            E((0.25, 1.81, -0.4), (0.05, 0.6, 0.05), "cuve"), E((0.25, 1.8, -0.4), (0.12, 0.1, 0.12), "gris"),  # Buchholz
+            E((-0.99, 2.3, -0.5), (0.24, 0.04, 0.04), "cuve"), E((-1.13, 1.72, -0.5), (0.04, 1.16, 0.04), "cuve"),
+            E((-1.13, 1.03, -0.5), (0.1, 0.22, 0.1), "silicagel"),                                       # breather
+            E((0.75, 1.58, 0.15), (0.3, 0.14, 0.3), "cuve"), E((0.75, 1.67, 0.15), (0.22, 0.04, 0.22), "cuve"),  # tap changer head
+            E((0.75, 1.56, 0.36), (0.08, 0.08, 0.08), "gris"),
+            E((-0.8, 1.55, 0.3), (0.14, 0.08, 0.14), "gris")]                                           # pressure relief
+    return els
+
+
+# ---- 20 kV busbar: lattice gantry, tubular bars on composite post insulators, insulating covers,
+# droppers to the cable sealing ends of the MV cables going down to the ground
+def _jdb():
+    els = []
+    for lx in (-1.15, 1.15):
+        els += [E((lx, -0.47, 0), (0.36, 0.06, 0.9), "beton")] + lattice(lx, 0, -0.44, 2.55, 0.24, 0.8)
+    for zz in (-0.3, 0.3):
+        els += lattice_h(-1.03, 1.03, 2.65, zz, 0.2, 0.16)
+    els += lattice_h(-1.03, 1.03, 1.38, 0.3, 0.16, 0.16)
+    for px in (-0.6, 0.0, 0.6):
+        for zz in (-0.3, 0.3):
+            els += ins(px, zz, 2.75, 0.3, 0.13, core="silicone", shed="silicone", pitch=0.06)
+            els += [E((px, 3.07, zz), (0.08, 0.04, 0.08), "alu_fonte")]
+        els += [E((px, 3.12, 0), (0.07, 0.07, 0.9), "alu"),
+                E((px, 3.12, -0.46), (0.12, 0.12, 0.1), "capot"),
+                E((px, 2.55, 0.42), (0.035, 1.1, 0.035), "alu"),
+                E((px, 3.12, 0.42), (0.05, 0.05, 0.08), "alu_fonte"),
+                E((px, 1.44, 0.4), (0.14, 0.04, 0.14), "galva")]
+        els += ins(px, 0.42, 1.46, 0.5, 0.11, core="terminaison", shed="terminaison", pitch=0.07)
+        els += [E((px, 1.99, 0.42), (0.1, 0.07, 0.1), "capot"),
+                E((px, 0.4, 0.42), (0.07, 1.8, 0.07), "cable"),
+                E((px, -0.12, 0.42), (0.11, 0.76, 0.11), "terminaison")]
+    return els + [_plate((1.15, 0.2, 0.4065), (0.14, 0.12, 0.003), "danger")]
+
+
+# ---- 20 kV capacitor bank: insulated rack, one tier of 10 capacitor units per step, damping reactors on top
+BCD_WIN = (0.094, -0.235, 0.4615)              # step display on the plate of the rack
+
+
+def _bcd():
+    els = [E((0, -0.46, 0), (2.5, 0.08, 0.9), "beton"), E((0, -0.4, 0), (2.4, 0.04, 0.8), "galva")]
+    for ix in (-1.0, 1.0):
+        for iz in (-0.28, 0.28):
+            els += ins(ix, iz, -0.38, 0.42, 0.13, core="silicone", shed="silicone", pitch=0.06)
+    els += [E((xx, 1.3, zz), (0.05, 2.5, 0.05), "galva") for xx in (-1.12, 1.12) for zz in (-0.34, 0.34)]
+    for y in (0.06, 0.88, 1.70):
+        els += [E((0, y + 0.02, 0), (2.3, 0.04, 0.74), "galva")]
+        for cz in (-0.17, 0.17):
+            for cx in (-0.8, -0.4, 0.0, 0.4, 0.8):
+                els += [E((cx, y + 0.33, cz), (0.3, 0.58, 0.16), "condo"),
+                        E((cx, y + 0.67, cz), (0.035, 0.1, 0.035), "porcelaine_bt")]
+            els += [E((0, y + 0.72, cz), (1.7, 0.025, 0.025), "alu")]
+    els += [E((0, 2.55, 0), (2.3, 0.04, 0.74), "galva")]
+    for rx in (-0.6, 0.0, 0.6):
+        els += ins(rx, 0, 2.57, 0.14, 0.1, core="silicone", shed="silicone", pitch=0.05)
+        els += [E((rx, 2.86, 0), (0.28, 0.3, 0.28), "bobine"), E((rx, 2.86, 0), (0.28, 0.26, 0.28), "bobine", rot=("y", 45))]
+    return els + [_plate((0, -0.2, 0.44), (0.5, 0.25, 0.04), "gradins")]
+
+
+# ---- motor-drive unit of the on-load tap changer: cabinet on its stand, drive shaft and bevel gear
+RCH_WIN = (0, 0.83, 0.1825)
+
+
+def _rch():
+    return [
+        E((0, -0.47, 0), (0.7, 0.06, 0.5), "beton"),
+        E((-0.24, -0.2, -0.05), (0.06, 0.5, 0.06), "galva"), E((0.24, -0.2, -0.05), (0.06, 0.5, 0.06), "galva"),
+        E((0, 0.02, -0.05), (0.6, 0.04, 0.1), "galva"),
+        E((0, 0.55, 0), (0.62, 0.92, 0.36), {"all": "gris", "front": ("regleur_ed", "full")}),
+        E((0, 1.025, 0), (0.68, 0.03, 0.42), "gris_fonce"),
+        E((0, 1.215, -0.08), (0.05, 0.37, 0.05), "metal"),
+        E((0, 1.4, -0.08), (0.11, 0.1, 0.11), "gris"),
+        E((0, 1.4, -0.32), (0.04, 0.04, 0.38), "metal"),
+        E((0.16, 0.04, 0.0), (0.06, 0.1, 0.06), "noir"),
+        E((0.16, -0.22, 0.0), (0.04, 0.46, 0.04), "cable")]
+
+
+for _k, _f in (("sht", _sht), ("dht", _dht), ("tht", _tht), ("jdb", _jdb), ("bcd", _bcd), ("rch", _rch)):
+    MODELS[_k] = _f()
+for _k in HTB_DEV:
+    DISPLAY[_k] = DISPLAY["tgbt"]
+_STAT = lambda y=1.62: P("text", tag="elec.stat", c=(0, y, 0), scale=0.26, text='{text:""}', bg=-14671840, lw=300, billboard="vertical")
+PARTS.update({
+    "sht": [_STAT(3.0)] + [P("block", tag=f"elec.b{i + 1}", block="minecraft:iron_block", c=sht_arm(i, False)[0],
+                              s=sht_arm(i, False)[1], interp=6) for i in range(6)],
+    "dht": [_STAT(3.45), P("block", tag="elec.lens", block="minecraft:red_concrete", c=DHT_WIN, s=(0.06, 0.06, 0.006)),
+            P("text", tag="elec.mark", c=(DHT_WIN[0] + 0.13, DHT_WIN[1] - 0.03, DHT_WIN[2] + 0.001), scale=0.2, text='{text:""}', bg=0, lw=80)],
+    "tht": [_STAT(3.25)],
+    "rch": [_STAT(1.85), P("text", tag="elec.mark", c=RCH_WIN, scale=0.2, text='{text:""}', bg=0, lw=200)],
+    "jdb": [_STAT(3.4)],
+    "bcd": [_STAT(3.25), P("text", tag="elec.mark", c=BCD_WIN, scale=0.2, text='{text:""}', bg=0, lw=70)],
+})
+
+# ================================================================ hospital backup power (1.7)
+# The emergency supply of a hospital, after the usual French installations (NF C 15-211, medical locations):
+#   transformer n°N --(I)--> automatic transfer switch (ais) --(II)-- diesel generating set (ge) n°N
+#   the boards fed by transformer N follow the switch; a UPS (asi) bridges the gap on the board it backs up.
+# Generic designs, no brand: sound-proofed generating set on its fuel tank, changeover switch cabinet, UPS tower.
+TYPES.update({
+    "ge": dict(name="Groupe électrogène diesel 400 V (capoté)", color="dark_green", cat="sec", mount="stand",
+               solid="minecraft:barrier", volt=None,
+               lore=["Secours du transformateur de même numéro",
+                     "100 à 500 kVA · 1500 tr/min · 400 V 50 Hz",
+                     "Prêt à débiter en 7 s · réservoir de gazole intégré",
+                     "AUTO : démarre à la demande de l'inverseur",
+                     "Clic droit : marche / arrêt (MANU) · Maj : arrêt d'urgence"]),
+    "ais": dict(name="Inverseur de sources automatique (Normal / Secours)", color="gold", cat="sec", mount="stand",
+                solid="minecraft:barrier", volt=None,
+                lore=["Bascule les tableaux du transformateur de même numéro",
+                      "sur le groupe électrogène en cas de coupure",
+                      "Positions I (Normal) · 0 · II (Secours)",
+                      "Retour au Normal après 10 s de tension stable",
+                      "Maj + clic droit : essai · Tournevis : AUTO / MANU"]),
+    "asi": dict(name="Onduleur (ASI) on-line double conversion", color="aqua", cat="sec", mount="stand",
+                solid="minecraft:barrier", volt=None,
+                lore=["Alimentation sans interruption d'un tableau",
+                      "10 à 40 kVA · 10 min d'autonomie à pleine charge",
+                      "Tient le tableau le temps que le groupe démarre",
+                      "Clic droit : marche / arrêt · bip : sur batterie"]),
+})
+SEC_DEV = ("ge", "ais", "asi")
+ORDER += list(SEC_DEV)
+BODY_SCALE["ge"] = 2
+FOOT.update({"ge": ((-1, 0, 1), (0,), 2), "ais": ((0,), (0,), 2), "asi": ((0,), (0,), 2)})
+HIT_H.update({"ge": 1.9, "ais": 1.9, "asi": 1.75})
+
+
+# ---- generating set: sound-proofed canopy on its double-walled fuel tank, controller and emergency stop on the
+# front door, radiator outlet louvres (+x) and air intake (-x) at the ends, exhaust silencer and stack on the roof
+GE_CTRL = (-0.95, 0.95, 0.546)                 # controller window (screen: mark, lamp: lens)
+GE_STACK = (1.06, 1.9, -0.25)                  # top of the exhaust stack (smoke)
+
+
+def _ge():
+    side = ("ge_flanc", "full")
+    els = [E((0, -0.31, 0), (2.94, 0.38, 1.12), {"all": "ge_cuve", "front": ("ge_cuve_f", "full"), "back": ("ge_cuve_f", "full")}),
+           E((0, -0.105, 0), (2.98, 0.03, 1.15), "noir"),
+           E((0, 0.62, 0), (2.9, 1.44, 1.08), {"all": "ge_capot", "front": side, "back": side,
+                                                "px": ("ge_grille", "full"), "nx": ("ge_grille", "full")}),
+           E((0, 1.36, 0), (2.96, 0.04, 1.14), "ge_capot_f")]
+    els += [E((x, 1.41, z), (0.07, 0.06, 0.02), "noir") for x in (-1.0, 1.0) for z in (-0.3, 0.3)]          # lifting eyes
+    els += [E((0.55, 1.56, -0.25), (0.9, 0.2, 0.2), "ge_echap"),                                            # silencer
+            E((0.55, 1.56, -0.25), (0.9, 0.2, 0.2), "ge_echap", rot=("x", 45)),
+            E((0.55, 1.56, -0.25), (0.94, 0.12, 0.12), "noir")]
+    els += [E((x, 1.43, -0.25), (0.05, 0.08, 0.16), "noir") for x in (0.25, 0.85)]                          # brackets
+    els += [E((1.06, 1.72, -0.25), (0.1, 0.34, 0.1), "ge_echap"),                                           # stack
+            E((1.06, 1.9, -0.25), (0.14, 0.025, 0.14), "noir"),
+            E((-0.2, 1.42, 0.25), (0.5, 0.08, 0.3), "ge_capot_f")]                                          # roof air outlet hood
+    els += [E(GE_CTRL, (0.42, 0.3, 0.012), {"all": "noir", "front": ("ge_ctrl", "full")}),
+            E((-0.6, 0.98, 0.548), (0.11, 0.11, 0.006), "jaune"),                                            # emergency stop
+            E((-0.6, 0.98, 0.562), (0.07, 0.07, 0.03), "rouge"),
+            E((-0.6, 0.98, 0.552), (0.035, 0.035, 0.012), "noir")]
+    els += [E((x, 0.55, 0.553), (0.03, 0.11, 0.02), "noir") for x in (-0.52, 0.42, 1.36)]                    # door handles
+    els += [E((1.2, -0.25, 0.565), (0.11, 0.11, 0.008), {"all": "noir", "front": ("cadran", "full")}),       # fuel gauge
+            E((1.38, -0.08, 0.3), (0.1, 0.04, 0.1), "jaune"),                                                # filler cap
+            E((-1.47, -0.2, 0.4), (0.02, 0.06, 0.12), "cuivre"),                                             # earth terminal
+            _plate((0.0, 1.15, 0.5415), (0.14, 0.12, 0.003), "danger"),
+            _plate((-0.25, 1.15, 0.5415), (0.22, 0.12, 0.003), "plaque_ge")]
+    return els
+
+
+# ---- automatic transfer switch: floor-standing cabinet, controller on the door, window on the motorised
+# changeover switch (rotary handle I - 0 - II, a part) and the two "source available" lamps
+AIS_Z = 0.2                                    # front of the door
+AIS_HDL = (0.0, 0.475, AIS_Z + 0.012)          # centre of the rotary handle
+AIS_ANG = {1: 55, 0: 0, 2: -55}                # handle angle (around the front axis) for I, 0, II
+AIS_HL = 0.13                                  # length of the handle, from the hub
+
+
+def ais_hdl(pos):
+    """rotary handle of the changeover switch in position pos (1 = I, 0, 2 = II): centre, size, angle around Z"""
+    a = AIS_ANG[pos]
+    r = _m.radians(a)
+    return ((AIS_HDL[0] - _m.sin(r) * AIS_HL / 2, AIS_HDL[1] + _m.cos(r) * AIS_HL / 2, AIS_HDL[2]), (0.035, AIS_HL, 0.025), a)
+AIS_LCD = (-0.01, 1.125, AIS_Z + 0.003)
+AIS_LAMP = (-0.183, -0.02, AIS_Z + 0.004)      # lamp "Normal available"; "Standby available" at -x
+
+
+def _ais():
+    return [
+        E((0, -0.45, -0.1), (0.92, 0.1, 0.58), "noir"),
+        E((0, 0.475, -0.1), (0.9, 1.75, 0.6), {"all": "gris", "front": ("ais_porte", "full")}),
+        E((0, 1.37, -0.1), (0.94, 0.04, 0.64), "gris_fonce"),
+        E((0.39, 0.7, AIS_Z + 0.015), (0.03, 0.14, 0.03), "noir"),                                          # door handle
+        E(AIS_HDL[:2] + (AIS_Z + 0.006,), (0.13, 0.13, 0.012), "gris_fonce"),                               # handle boss
+        E((AIS_LAMP[0], AIS_LAMP[1], AIS_Z + 0.006), (0.08, 0.08, 0.012), "metal"),                         # lamp bezels
+        E((-AIS_LAMP[0], AIS_LAMP[1], AIS_Z + 0.006), (0.08, 0.08, 0.012), "metal"),
+        _plate((0.0, -0.3, AIS_Z + 0.0015), (0.14, 0.12, 0.003), "danger")]
+
+
+# ---- UPS: double-conversion tower, touch screen and mimic diagram at the top, air intake grille, battery
+# compartment below
+ASI_Z = 0.35
+ASI_LCD = (0.0, 1.0, ASI_Z + 0.003)
+ASI_LED = (0.0, 0.83, ASI_Z + 0.004)
+
+
+def _asi():
+    return [
+        E((x, -0.48, z), (0.06, 0.04, 0.06), "noir") for x in (-0.24, 0.24) for z in (-0.38, 0.28)] + [
+        E((0, 0.36, -0.05), (0.6, 1.68, 0.8), {"all": "asi_cote", "front": ("asi_face", "full")}),
+        E((0, 1.215, -0.05), (0.62, 0.03, 0.82), "noir_mat"),
+        E((0.24, -0.2, ASI_Z + 0.012), (0.03, 0.1, 0.02), "gris_fonce")]
+
+
+for _k, _f in (("ge", _ge), ("ais", _ais), ("asi", _asi)):
+    MODELS[_k] = _f()
+    DISPLAY[_k] = DISPLAY["tgbt"]
+_STAT2 = lambda y: P("text", tag="elec.stat", c=(0, y, 0), scale=0.22, text='{text:""}', bg=-14671840, lw=300, billboard="vertical")
+PARTS.update({
+    "ge": [_STAT2(2.35),
+           P("text", tag="elec.mark", c=(GE_CTRL[0] - 0.035, GE_CTRL[1] + 0.03, GE_CTRL[2] + 0.0075), scale=0.1, text='{text:""}', bg=0, lw=260),
+           P("block", tag="elec.lens", block="minecraft:gray_concrete", c=(GE_CTRL[0] + 0.155, GE_CTRL[1] - 0.09, GE_CTRL[2] + 0.007),
+             s=(0.035, 0.035, 0.006))],
+    "ais": [_STAT2(1.75),
+            P("block", tag="elec.hdl", block="minecraft:black_concrete", c=ais_hdl(1)[0], s=ais_hdl(1)[1], rotz=ais_hdl(1)[2], interp=4),
+            P("text", tag="elec.mark", c=AIS_LCD, scale=0.1, text='{text:""}', bg=0, lw=220),
+            P("block", tag="elec.lens", block="minecraft:gray_concrete", c=AIS_LAMP, s=(0.05, 0.05, 0.006)),
+            P("block", tag="elec.lens2", block="minecraft:gray_concrete", c=(-AIS_LAMP[0],) + AIS_LAMP[1:], s=(0.05, 0.05, 0.006))],
+    "asi": [_STAT2(1.65),
+            P("text", tag="elec.mark", c=ASI_LCD, scale=0.1, text='{text:""}', bg=0, lw=200),
+            P("block", tag="elec.lens", block="minecraft:gray_concrete", c=ASI_LED, s=(0.3, 0.02, 0.006))],
+})
+
+
+# ================================================================ big hospital loads (1.7)
+# Three-phase 400 V loads of a hospital, wired like any load: on a PLC output, or direct on the board of their
+# network (the default when placed). Their apparent power is that of real equipment of the kind (generic designs,
+# no brand): it is what makes a 400 kVA hospital with a few devices instead of hundreds of heaters.
+GROS_VA = {"gfroid": 100000, "cta": 25000, "irm": 80000, "scanner": 60000, "sterilo": 45000, "four": 40000,
+           "baie": 8000, "ascenseur": 18000}
+_amps = lambda va: round(va / (3 ** 0.5 * 400))
+TYPES.update({
+    "gfroid": dict(name="Groupe froid à condensation par air 100 kVA", color="aqua", cat="out", mount="stand",
+                   solid="minecraft:barrier", volt="v400",
+                   lore=["Eau glacée 7 / 12 °C pour la climatisation", f"400 V triphasé · 100 kVA ({_amps(100000)} A par phase)",
+                         "2 compresseurs scroll · 6 ventilateurs", "Câblé en direct sur un tableau (schéma)"]),
+    "cta": dict(name="Centrale de traitement d'air double flux 25 kVA", color="aqua", cat="out", mount="stand",
+                solid="minecraft:barrier", volt="v400",
+                lore=["Air neuf filtré soufflé, air vicié repris", f"400 V triphasé · 25 kVA ({_amps(25000)} A par phase)",
+                      "Ventilateurs à variateur · filtres F7 et F9"]),
+    "irm": dict(name="IRM 1,5 tesla 80 kVA", color="light_purple", cat="out", mount="stand", solid="minecraft:barrier", volt="v400",
+                lore=["Imagerie par résonance magnétique", f"400 V triphasé · 80 kVA en acquisition ({_amps(80000)} A)",
+                      "Aimant supraconducteur refroidi à l'hélium", "⚠ Champ magnétique : aucun objet en fer"]),
+    "scanner": dict(name="Scanner (tomodensitomètre) 60 kVA", color="light_purple", cat="out", mount="stand",
+                    solid="minecraft:barrier", volt="v400",
+                    lore=["Tube à rayons X tournant à 3 tours par seconde", f"400 V triphasé · 60 kVA ({_amps(60000)} A par phase)",
+                          "⚠ Rayons X : salle plombée"]),
+    "sterilo": dict(name="Stérilisateur à vapeur (autoclave) 45 kVA", color="white", cat="out", mount="stand",
+                    solid="minecraft:barrier", volt="v400",
+                    lore=["Cycle 134 °C · générateur de vapeur électrique", f"400 V triphasé · 45 kVA ({_amps(45000)} A par phase)",
+                          "Double porte : côté sale, côté propre"]),
+    "four": dict(name="Four mixte de cuisine centrale 40 kVA", color="white", cat="out", mount="stand",
+                 solid="minecraft:barrier", volt="v400",
+                 lore=["20 niveaux · vapeur et air pulsé", f"400 V triphasé · 40 kVA ({_amps(40000)} A par phase)"]),
+    "baie": dict(name="Baie informatique (serveurs) 8 kVA", color="dark_aqua", cat="out", mount="stand",
+                 solid="minecraft:barrier", volt="v400",
+                 lore=["42 U : serveurs, stockage, réseau", f"400 V triphasé · 8 kVA ({_amps(8000)} A par phase)",
+                       "À secourir par un onduleur"]),
+    "ascenseur": dict(name="Machinerie d'ascenseur 18 kVA", color="gray", cat="out", mount="stand",
+                      solid="minecraft:barrier", volt="v400",
+                      lore=["Treuil sans réducteur et armoire de manœuvre", "Ascenseur de lits 2 500 kg",
+                            f"400 V triphasé · 18 kVA ({_amps(18000)} A par phase)"]),
+})
+GROS_DEV = tuple(GROS_VA)
+ORDER += list(GROS_DEV)
+for _t in ("gfroid", "cta", "irm", "scanner"):
+    BODY_SCALE[_t] = 2
+FOOT.update({"gfroid": ((-1, 0, 1), (0, -1), 2), "cta": ((-1, 0, 1), (0,), 2), "irm": ((-1, 0, 1), (0, -1), 2),
+             "scanner": ((-1, 0, 1), (0, -1), 2), "sterilo": ((0, 1), (0,), 2), "four": ((0,), (0,), 2),
+             "baie": ((0,), (0,), 2), "ascenseur": ((0, 1), (0,), 2)})
+HIT_H.update({"gfroid": 1.95, "cta": 1.95, "irm": 2.0, "scanner": 1.95, "sterilo": 1.95, "four": 1.9, "baie": 1.95, "ascenseur": 1.9})
+GROS_STAT_Y = {"gfroid": 1.95, "cta": 1.85, "irm": 2.1, "scanner": 1.95, "sterilo": 1.8, "four": 1.75, "baie": 1.75, "ascenseur": 1.7}
+GROS_CX = {"sterilo": 0.5, "ascenseur": 0.5}       # centre of the two-block devices (x), for the status display
+
+
+# ---- air-cooled chiller: skid, compressor and pump section below, V-shaped finned coils above, 6 fans on top,
+# control box and main isolator on the front, chilled water connections at one end
+GF_CTRL = (0.95, 0.08, 0.497)
+
+
+def _gfroid():
+    zc = -0.5
+    els = [E((0, -0.46, zc), (2.96, 0.08, 1.96), "metal_fonce"),
+           E((0, -0.02, zc), (2.9, 0.8, 1.9), {"all": "gf_tole", "front": ("gf_bas", "full"), "back": ("gf_bas", "full"),
+                                               "px": ("gf_bout", "full"), "nx": ("gf_bout", "full")}),
+           E((0, 0.83, zc), (2.86, 0.9, 1.84), {"all": "gf_tole", "front": ("gf_batt", "full"), "back": ("gf_batt", "full"),
+                                                "px": ("gf_batt", "full"), "nx": ("gf_batt", "full")}),
+           E((0, 1.3, zc), (2.94, 0.04, 1.94), "gf_tole")]
+    els += [E((x, 0.83, z), (0.07, 0.9, 0.07), "gf_tole") for x in (-1.44, 1.44) for z in (zc - 0.935, zc + 0.935)]
+    els += [E((x, 1.39, z), (0.9, 0.14, 0.9), {"all": "gf_tole", "up": ("gf_ventilo", "full")})
+            for x in (-0.96, 0.0, 0.96) for z in (zc - 0.47, zc + 0.47)]
+    els += [E(GF_CTRL, (0.72, 0.56, 0.03), {"all": "gf_tole", "front": ("gf_ctrl", "full")}),
+            E((0.35, 0.12, 0.507), (0.18, 0.22, 0.012), "jaune"),                          # main isolator
+            E((0.35, 0.12, 0.52), (0.06, 0.16, 0.03), "rouge"),
+            _plate((-0.9, 0.2, 0.4815), (0.14, 0.12, 0.003), "danger")]
+    els += [E((-1.52, 0.0, z), (0.1, 0.18, 0.18), "noir") for z in (zc - 0.35, zc + 0.35)]     # insulated water pipes
+    els += [E((-1.56, 0.0, z), (0.03, 0.26, 0.26), "metal") for z in (zc - 0.35, zc + 0.35)]   # flanges
+    return els
+
+
+# ---- air handling unit: casing of insulated panels on a plinth, access doors (filters, fans, coils, heat
+# recovery wheel), supply and return ducts on top, drive box at the end
+def _cta():
+    els = [E((0, -0.45, 0), (2.96, 0.1, 0.92), "metal_fonce"),
+           E((0, 0.36, 0), (2.92, 1.52, 0.88), {"all": "cta_tole", "front": ("cta_face", "full"), "back": ("cta_face", "full"),
+                                                "px": ("cta_bout", "full"), "nx": ("cta_bout", "full")})]
+    for x in (-0.95, 0.95):
+        els += [E((x, 1.16, 0), (0.86, 0.08, 0.72), "noir"),                                # flexible collars
+                E((x, 1.34, 0), (0.78, 0.3, 0.64), "alu")]                                   # rectangular ducts
+    els += [E((x, 0.42, 0.455), (0.03, 0.16, 0.03), "noir") for x in (-1.12, -0.38, 0.38, 1.12)]
+    els += [E((1.49, 0.55, 0.12), (0.05, 0.46, 0.4), {"all": "gris", "px": ("cta_var", "full")})]
+    return els
+
+
+# ---- 1.5 T MRI scanner: magnet housing with rounded edges, front bezel around the bore, patient table
+IRM_ZF = -0.33                                 # front of the bezel
+
+
+def _irm():
+    zc = -0.92
+    cap = {"all": "irm_capot", "front": ("irm_face", "full"), "back": ("irm_dos", "full")}
+    return [E((0, 0.62, zc), (2.5, 2.24, 1.1), cap),
+            E((0, 0.62, zc - 0.01), (2.72, 1.8, 1.04), "irm_capot"),
+            E((0, 0.62, zc - 0.01), (2.24, 2.24, 1.04), "irm_capot"),
+            E((0, 0.62, IRM_ZF - 0.02), (1.6, 1.6, 0.04), {"all": "irm_capot", "front": ("irm_anneau", "full")}),
+            E((0, -0.13, 0.15), (0.5, 0.74, 0.6), "irm_capot"),                              # table pedestal
+            E((0, 0.3, -0.3), (0.62, 0.12, 1.5), {"all": "blanc", "up": ("irm_matelas", "full")}),
+            E((0, 0.22, -0.3), (0.5, 0.04, 1.4), "gris")]
+
+
+# ---- CT scanner: gantry ring on its feet, patient table going through the bore
+TDM_ZF = -0.345
+
+
+def _scanner():
+    zc = -0.75
+    cap = {"all": "tdm_capot", "front": ("tdm_face", "full"), "back": ("tdm_face", "full")}
+    return [E((0, 0.5, zc), (2.3, 1.98, 0.8), cap),
+            E((0, 0.55, zc), (1.98, 2.1, 0.76), "tdm_capot"),
+            E((0, -0.47, zc), (1.7, 0.06, 1.0), "gris_fonce"),
+            E((0, -0.15, 0.15), (0.45, 0.7, 0.7), "tdm_capot"),
+            E((0, 0.27, -0.25), (0.5, 0.1, 1.5), {"all": "blanc", "up": ("irm_matelas", "full")}),
+            E((0, 0.2, -0.25), (0.42, 0.04, 1.4), "gris")]
+
+
+# ---- steam steriliser: stainless chamber cabinet with its vertical sliding door, control column, kick plate
+def _sterilo():
+    return [E((0.5, -0.45, 0), (1.96, 0.1, 0.98), "gris_fonce"),
+            E((0.25, 0.5, 0), (1.44, 1.86, 0.96), {"all": "inox", "front": ("ster_porte", "full"), "back": ("ster_porte", "full")}),
+            E((1.23, 0.5, -0.02), (0.48, 1.86, 0.92), {"all": "inox", "front": ("ster_ctrl", "full")}),
+            E((0.5, 1.45, 0), (1.98, 0.04, 0.98), "inox"),
+            E((0.85, 0.55, 0.495), (0.04, 0.3, 0.04), "metal_fonce")]
+
+
+# ---- combi oven: stand with tray rails, oven with its glass door and control panel
+def _four():
+    return [E((0, -0.3, 0), (0.9, 0.4, 0.84), {"all": "inox", "front": ("four_bas", "full")}),
+            E((0, 0.65, 0), (0.92, 1.5, 0.86), {"all": "inox", "front": ("four_face", "full")}),
+            E((0.18, 0.62, 0.445), (0.04, 0.5, 0.04), "metal_fonce"),
+            E((-0.25, 1.45, -0.25), (0.1, 0.1, 0.1), "metal_fonce")]
+
+
+# ---- server rack: 42 U cabinet, perforated front door showing the servers, rear door, roof, feet
+def _baie():
+    return [E((x, -0.48, z), (0.06, 0.04, 0.06), "noir") for x in (-0.26, 0.26) for z in (-0.4, 0.4)] + [
+        E((0, 0.47, 0), (0.62, 1.9, 0.94), {"all": "noir_mat", "front": ("baie_face", "full"), "back": ("baie_dos", "full")}),
+        E((0, 1.44, 0), (0.64, 0.04, 0.96), "noir"),
+        E((0.27, 0.5, 0.475), (0.02, 0.2, 0.02), "metal")]
+
+
+# ---- lift machine room: gearless machine (motor, traction sheave, brake) on its bedplate, ropes going up
+# to the car, controller cabinet beside it
+def _ascenseur():
+    els = [E((0, -0.45, 0), (0.94, 0.1, 0.8), "metal_fonce"),
+           E((0, 0.0, -0.12), (0.62, 0.8, 0.5), {"all": "asc_moteur"}),
+           E((0, 0.0, 0.22), (0.72, 0.72, 0.18), {"all": "metal_fonce", "front": ("asc_poulie", "full"), "back": ("asc_poulie", "full")}),
+           E((0, 0.44, -0.12), (0.34, 0.1, 0.3), "rouge"),
+           E((1.0, 0.45, -0.1), (0.86, 1.86, 0.5), {"all": "gris", "front": ("asc_armoire", "full")})]
+    els += [E((x, 0.86, 0.3), (0.02, 1.28, 0.02), "metal") for x in (-0.2, -0.07, 0.07, 0.2)]
+    return els
+
+
+for _k, _f in (("gfroid", _gfroid), ("cta", _cta), ("irm", _irm), ("scanner", _scanner), ("sterilo", _sterilo),
+               ("four", _four), ("baie", _baie), ("ascenseur", _ascenseur)):
+    MODELS[_k] = _f()
+    DISPLAY[_k] = DISPLAY["tgbt"]
+_STAT3 = lambda t: P("text", tag="elec.stat", c=(GROS_CX.get(t, 0), GROS_STAT_Y[t], 0 if t not in ("gfroid", "irm", "scanner") else -0.5),
+                     scale=0.22, text='{text:""}', bg=-14671840, lw=300, billboard="vertical")
+GROS_LENS = {"gfroid": ((GF_CTRL[0] + 0.25, GF_CTRL[1] + 0.18, GF_CTRL[2] + 0.017), (0.05, 0.05, 0.006)),
+             "cta": ((1.25, 0.95, 0.445), (0.05, 0.05, 0.006)),
+             "irm": ((0, 1.2, IRM_ZF + 0.004), (0.5, 0.03, 0.006)),
+             "scanner": ((0, 1.25, TDM_ZF + 0.004), (0.6, 0.03, 0.006)),
+             "sterilo": ((1.23, 1.05, 0.443), (0.05, 0.05, 0.006)),
+             "four": ((0.36, 1.2, 0.434), (0.04, 0.04, 0.006)),
+             "baie": ((0.2, 0.5, 0.4715), (0.02, 1.2, 0.006)),
+             "ascenseur": ((1.25, 1.2, 0.153), (0.05, 0.05, 0.006))}
+for _t in GROS_DEV:
+    _c, _s = GROS_LENS[_t]
+    PARTS[_t] = [_STAT3(_t), P("block", tag="elec.lens", block="minecraft:gray_concrete", c=_c, s=_s)]

@@ -6,7 +6,7 @@ from paths import BUILD, REF
 import json, os, sys, random, math, shutil, zlib
 sys.path.insert(0, os.path.dirname(__file__))
 from PIL import Image, ImageDraw
-from geom import MODELS, TYPES, TOOLS, DISPLAY
+from geom import MODELS, TYPES, TOOLS, DISPLAY, BODY_SCALE
 
 ROOT = sys.argv[1] if len(sys.argv) > 1 else BUILD + "/ElectricienRealiste_RP"
 shutil.rmtree(os.path.join(ROOT, "assets"), ignore_errors=True)   # the build folder is reused: no stale files
@@ -548,6 +548,480 @@ for name, lines in (("plaque_tr", ["20kV", "400V", "50kVA"]), ("plaque_ps", ["63
     for i, l in enumerate(lines):
         txt(img, 2, 2 + i * 7, l, (30, 30, 34, 255))
     save(img, name)
+# ---- primary substation, HV side (1.7)
+flat("cuivre", (198, 116, 60), 6)
+img, d = new(32, 24, (196, 200, 206, 255))
+d.rectangle([0, 0, 31, 23], outline=(120, 124, 130))
+for i, l in enumerate(["63kV", "20kV", "36MVA"]):
+    txt(img, 2, 2 + i * 7, l, (30, 30, 34, 255))
+save(img, "plaque_tht")
+img, d = new(32, 32, (214, 216, 218, 255))                       # capacitor can: welded steel, ribs
+for y in range(2, 32, 5):
+    d.line([0, y, 31, y], fill=(176, 178, 182))
+    d.line([0, y + 1, 31, y + 1], fill=(232, 234, 236))
+d.rectangle([0, 0, 31, 31], outline=(150, 152, 156))
+save(noise(img, 2, 77), "condo")
+img, d = new(32, 32, (176, 180, 184, 255))                       # breaker mechanism: SF6 gauge, position window, label
+noise(img, 3, 78)
+d.rectangle([0, 0, 31, 31], outline=(110, 114, 120))
+d.ellipse([19, 4, 28, 13], fill=(240, 240, 236), outline=(40, 40, 44))
+d.line([23, 9, 26, 6], fill=(200, 30, 30))
+d.arc([20, 5, 27, 12], 200, 290, fill=(40, 150, 60))
+box(d, 3, 4, 14, 13, (30, 32, 36), light=(70, 72, 78))
+txt(img, 4, 18, "SF6", (30, 30, 34, 255))
+d.rectangle([3, 25, 28, 28], fill=(60, 62, 68))
+screw(d, 4, 2, 1)
+screw(d, 27, 29, 1)
+save(img, "dj_face")
+img, d = new(32, 32, (176, 180, 184, 255))                       # disconnector drive: crank and lock
+noise(img, 3, 79)
+d.rectangle([0, 0, 31, 31], outline=(110, 114, 120))
+d.ellipse([10, 6, 21, 17], fill=(60, 62, 68), outline=(30, 30, 34))
+d.line([15, 11, 15, 3], fill=(230, 190, 30))
+d.rectangle([12, 21, 19, 27], fill=(200, 40, 40))
+d.rectangle([14, 19, 17, 21], outline=(80, 80, 84))
+save(img, "sect_meca")
+img, d = new(32, 64, (190, 194, 198, 255))                       # tap changer cabinet: display, tap dial, buttons, grille
+noise(img, 3, 80)
+d.rectangle([0, 0, 31, 63], outline=(120, 124, 130))
+box(d, 3, 6, 28, 19, (22, 30, 28), light=(90, 96, 100), dark=(230, 232, 234))
+cx, cy = 16, 32
+d.ellipse([cx - 8, cy - 8, cx + 8, cy + 8], fill=(240, 240, 236), outline=(40, 40, 44))
+for k in range(17):
+    a = math.radians(225 - k * 270 / 16)
+    d.point([round(cx + 6.5 * math.cos(a)), round(cy - 6.5 * math.sin(a))], fill=(30, 30, 34))
+d.line([cx, cy, cx, cy - 6], fill=(200, 30, 30))
+for x, col in ((7, (44, 138, 70)), (16, (236, 188, 24)), (25, (184, 30, 30))):
+    d.ellipse([x - 2, 44, x + 2, 48], fill=col, outline=(40, 40, 44))
+for y in range(52, 61, 2):
+    d.line([6, y, 25, y], fill=(110, 114, 120))
+d.rectangle([28, 28, 29, 38], fill=(50, 52, 56))
+save(img, "regleur_face")
+# ---- primary substation: equipment modelled on real 63/20 kV substations (galvanised lattice steelwork,
+# brown porcelain post insulators with sheds, grey composite insulators, forced-air oil coolers)
+img, d = new(32, 32)                                             # lattice panel (cut-out): angles, battens, X bracing
+GALV, GALV_D, GALV_L = (162, 168, 170, 255), (118, 124, 128, 255), (198, 204, 206, 255)
+for x0 in (0, 29):
+    d.rectangle([x0, 0, x0 + 2, 31], fill=GALV)
+    d.line([x0, 0, x0, 31], fill=GALV_L)
+    d.line([x0 + 2, 0, x0 + 2, 31], fill=GALV_D)
+for y0 in (0, 30):
+    d.rectangle([0, y0, 31, y0 + 1], fill=GALV)
+for a, b in (((2, 2), (29, 29)), ((29, 2), (2, 29))):
+    d.line([a, b], fill=GALV, width=2)
+d.rectangle([13, 14, 18, 17], fill=GALV_D)                         # gusset plate at the crossing
+save(noise(img, 3, 90), "treillis")
+img, d = new(32, 32, (164, 169, 171, 255))                       # hot-dip galvanised steel: spangle
+rnd = random.Random(91)
+for _ in range(40):
+    x, y = rnd.randrange(32), rnd.randrange(32)
+    d.rectangle([x, y, x + rnd.randint(1, 3), y + rnd.randint(1, 3)], fill=shade((164, 169, 171), 1 + rnd.choice((-0.06, 0.06))))
+save(noise(img, 3, 92), "galva")
+img, d = new(32, 32, (122, 58, 30, 255))                         # glazed porcelain shed: gloss band
+d.rectangle([0, 0, 31, 9], fill=(150, 78, 44))
+d.rectangle([0, 24, 31, 31], fill=(92, 42, 20))
+save(noise(img, 2, 93), "porc_ail")
+flat("silicone", (138, 146, 150), 4)                             # composite insulator (grey silicone)
+flat("cuve", (184, 189, 190), 3)                                 # transformer tank paint (light grey)
+flat("beton", (170, 168, 162), 9)
+flat("cable", (30, 30, 32), 3)
+flat("capot", (196, 84, 80), 4)                                  # red insulating covers on MV connections
+flat("terminaison", (232, 222, 216), 3)                          # cable sealing end / sleeve
+img, d = new(32, 32, (176, 180, 182, 255))                       # cast aluminium heads
+noise(img, 6, 94)
+save(img, "alu_fonte")
+img, d = new(32, 32, (184, 189, 190, 255))                       # cooler fan: guard rings, spokes, hub
+d.rectangle([0, 0, 31, 31], outline=(140, 146, 148))
+d.ellipse([1, 1, 30, 30], fill=(44, 46, 50), outline=(120, 124, 128))
+for r in (13, 10, 7, 4):
+    d.ellipse([16 - r, 16 - r, 15 + r, 15 + r], outline=(150, 154, 158))
+for k in range(8):
+    a = math.radians(k * 45 + 10)
+    d.line([16, 16, round(16 + 13 * math.cos(a)), round(16 + 13 * math.sin(a))], fill=(130, 134, 138))
+d.ellipse([13, 13, 18, 18], fill=(70, 72, 76), outline=(150, 154, 158))
+save(img, "ventilo")
+img, d = new(32, 64, (196, 199, 198, 255))                       # double-door control cabinet
+noise(img, 3, 95)
+d.rectangle([0, 0, 31, 63], outline=(130, 134, 136))
+d.line([16, 1, 16, 62], fill=(130, 134, 136))
+for x in (13, 19):
+    d.rectangle([x, 26, x + 1, 36], fill=(60, 62, 66))
+d.rectangle([3, 4, 13, 9], fill=(236, 188, 24))
+txt(img, 4, 5, "TR", (30, 30, 34, 255))
+for y in range(50, 60, 2):
+    d.line([4, y, 12, y], fill=(140, 144, 146))
+    d.line([20, y, 28, y], fill=(140, 144, 146))
+save(img, "armoire_tr")
+img, d = new(16, 32, (200, 120, 30, 255))                        # breather: silica gel behind glass
+for y in range(2, 30, 2):
+    for x in range(2 + (y // 2) % 2, 14, 2):
+        d.point([x, y], fill=(232, 160, 48))
+d.rectangle([0, 0, 15, 31], outline=(150, 154, 158))
+d.rectangle([0, 0, 15, 2], fill=(150, 154, 158))
+d.rectangle([0, 29, 15, 31], fill=(150, 154, 158))
+save(img, "silicagel")
+img, d = new(16, 16, (240, 240, 236, 255))                       # dial (oil level, SF6 density)
+d.ellipse([1, 1, 14, 14], fill=(244, 244, 240), outline=(40, 40, 44))
+d.arc([3, 3, 12, 12], 200, 270, fill=(200, 40, 40))
+d.arc([3, 3, 12, 12], 270, 340, fill=(40, 150, 60))
+d.line([8, 8, 11, 4], fill=(30, 30, 34))
+save(img, "cadran")
+img, d = new(32, 32, (70, 74, 76, 255))                          # air-core reactor: windings and spacer bars
+for y in range(0, 32, 3):
+    d.line([0, y, 31, y], fill=(98, 102, 104))
+for x in (3, 15, 27):
+    d.rectangle([x, 0, x + 1, 31], fill=(196, 200, 202))
+save(noise(img, 3, 96), "bobine")
+img, d = new(32, 48, (180, 184, 186, 255))                       # breaker operating mechanism cabinet
+noise(img, 3, 97)
+d.rectangle([0, 0, 31, 47], outline=(112, 116, 120))
+d.rectangle([2, 2, 29, 45], outline=(140, 144, 146))
+box(d, 3, 5, 20, 14, (26, 28, 32), light=(70, 72, 78), dark=(220, 222, 224))   # I/O position window (parts on top)
+box(d, 22, 5, 28, 14, (236, 188, 24))                                           # spring charged indicator
+d.polygon([(23, 13), (25, 6), (27, 13)], fill=(30, 30, 34))
+d.rectangle([4, 17, 15, 20], fill=(250, 250, 246))                              # operations counter
+for i in range(4):
+    d.rectangle([5 + i * 3, 18, 6 + i * 3, 19], fill=(30, 30, 34))
+d.ellipse([19, 16, 28, 25], fill=(244, 244, 240), outline=(40, 40, 44))         # SF6 density gauge
+d.arc([20, 17, 27, 24], 200, 270, fill=(200, 40, 40))
+d.arc([20, 17, 27, 24], 270, 340, fill=(40, 150, 60))
+d.line([23, 21, 26, 18], fill=(30, 30, 34))
+txt(img, 4, 23, "SF6", (30, 30, 34, 255))
+d.rectangle([26, 29, 28, 36], fill=(60, 62, 66))                                # door handle (padlockable)
+d.rectangle([5, 31, 18, 35], fill=(236, 188, 24))                               # warning label
+d.rectangle([6, 32, 17, 34], fill=(30, 30, 34))
+for y in range(39, 44, 2):
+    d.line([5, y, 26, y], fill=(130, 134, 136))
+save(img, "dj_armoire")
+img, d = new(32, 48, (186, 190, 192, 255))                       # motor-drive unit of the on-load tap changer
+noise(img, 3, 98)
+d.rectangle([0, 0, 31, 47], outline=(112, 116, 120))
+d.rectangle([3, 3, 28, 31], fill=(150, 168, 176), outline=(90, 96, 100))       # inspection window
+d.rectangle([5, 5, 26, 11], fill=(18, 24, 22))                                  # tap / AUTO display (text on top)
+cx, cy = 16, 20
+d.ellipse([cx - 7, cy - 7, cx + 7, cy + 7], fill=(244, 244, 240), outline=(40, 40, 44))
+for k in range(17):
+    a = math.radians(225 - k * 270 / 16)
+    d.point([round(cx + 5.5 * math.cos(a)), round(cy - 5.5 * math.sin(a))], fill=(30, 30, 34))
+d.line([cx, cy, cx + 3, cy - 4], fill=(200, 30, 30))
+d.rectangle([9, 28, 22, 30], fill=(250, 250, 246))                              # operations counter
+d.rectangle([5, 34, 22, 38], fill=(236, 188, 24))                               # rating label
+d.rectangle([6, 35, 21, 37], fill=(40, 40, 44))
+d.rectangle([26, 33, 28, 41], fill=(60, 62, 66))                                # handle
+d.ellipse([7, 40, 11, 44], fill=(70, 72, 76), outline=(40, 40, 44))             # hand crank socket
+save(img, "regleur_ed")
+img, d = new(32, 16, (190, 194, 196, 255))                       # capacitor step indicator plate
+d.rectangle([0, 0, 31, 15], outline=(112, 116, 120))
+d.rectangle([14, 3, 29, 12], fill=(18, 24, 22))
+txt(img, 2, 5, "Q", (30, 30, 34, 255))
+d.rectangle([7, 5, 10, 10], fill=(236, 188, 24))
+save(img, "gradins")
+
+# ---- hospital backup power (1.7): generating set, automatic transfer switch, UPS (generic designs, no brand)
+GE_COL, GE_DK = (70, 96, 78), (50, 70, 56)
+flat("ge_capot", GE_COL, 4)
+flat("ge_capot_f", GE_DK, 4)
+flat("ge_cuve", (46, 48, 52), 4)
+flat("ge_echap", (128, 116, 104), 9)
+flat("asi_cote", (52, 55, 60), 3)
+img, d = new(64, 32, GE_COL + (255,))                            # long side of the canopy: three doors
+noise(img, 3, 101)
+for u0, u1 in ((1, 20), (22, 41), (43, 62)):
+    d.rectangle([u0, 1, u1, 28], outline=GE_DK)
+    d.line([u0 + 1, 2, u1 - 1, 2], fill=shade(GE_COL, 1.15))
+    for v in (5, 22):                                            # hinges
+        d.rectangle([u0, v, u0 + 1, v + 2], fill=(30, 32, 34))
+for u0 in (24, 45):                                              # acoustic louvres of the doors
+    for v in range(19, 27, 2):
+        d.line([u0 + 2, v, u0 + 15, v], fill=(34, 44, 38))
+        d.line([u0 + 2, v + 1, u0 + 15, v + 1], fill=shade(GE_COL, 1.12))
+box(d, 5, 4, 17, 13, (24, 26, 28))                                # recess of the controller
+d.rectangle([0, 29, 63, 31], fill=GE_DK)
+save(img, "ge_flanc")
+img, d = new(32, 32, GE_DK + (255,))                             # end louvres: radiator outlet / air intake
+d.rectangle([2, 2, 29, 29], fill=(26, 28, 30))
+for v in range(3, 29, 3):
+    d.line([3, v, 28, v], fill=shade(GE_COL, 0.95))
+    d.line([3, v + 1, 28, v + 1], fill=shade(GE_COL, 1.2))
+d.rectangle([0, 0, 31, 31], outline=(34, 44, 38))
+save(noise(img, 2, 102), "ge_grille")
+img, d = new(64, 8, (46, 48, 52, 255))                           # fuel tank: fork pockets, label, bund line
+for u0 in (8, 44):
+    d.rectangle([u0, 3, u0 + 9, 6], fill=(22, 22, 24))
+    d.rectangle([u0, 3, u0 + 9, 3], fill=(236, 188, 24))
+d.rectangle([28, 1, 53, 7], fill=(236, 188, 24))
+txt(img, 30, 2, "DIESEL", (30, 30, 34, 255))
+d.line([0, 0, 63, 0], fill=(70, 72, 76))
+save(img, "ge_cuve_f")
+img, d = new(32, 24, (40, 42, 46, 255))                          # controller: screen, keys, key switch, lamp bezel
+box(d, 2, 2, 25, 16, (14, 30, 22), light=(70, 72, 78), dark=(150, 154, 158))
+for i, col in enumerate(((40, 170, 70), (200, 40, 40), (60, 110, 200), (170, 170, 176), (170, 170, 176))):
+    d.rectangle([2 + i * 5, 18, 5 + i * 5, 21], fill=col, outline=(20, 20, 22))
+d.ellipse([26, 3, 31, 8], fill=(170, 172, 176), outline=(20, 20, 22))
+d.line([28, 4, 29, 7], fill=(30, 30, 34))
+d.ellipse([25, 16, 30, 21], fill=(120, 124, 128))
+save(img, "ge_ctrl")
+img, d = new(32, 16, (236, 236, 230, 255))                       # rating plate
+d.rectangle([0, 0, 31, 15], outline=(120, 124, 128))
+txt(img, 2, 2, "400V", (30, 30, 34, 255))
+txt(img, 2, 9, "50HZ", (30, 30, 34, 255))
+for v in (3, 6, 9, 12):
+    d.line([19, v, 29, v], fill=(150, 150, 150))
+save(img, "plaque_ge")
+img, d = new(32, 64, (196, 199, 198, 255))                       # transfer switch cabinet door
+noise(img, 3, 103)
+d.rectangle([0, 0, 31, 63], outline=(130, 134, 136))
+d.rectangle([2, 2, 29, 61], outline=(160, 164, 166))
+for v in (6, 52):                                                # hinges
+    d.rectangle([0, v, 1, v + 4], fill=(90, 94, 98))
+box(d, 5, 3, 26, 17, (40, 42, 46), light=(90, 94, 98))           # controller module
+d.rectangle([7, 5, 24, 11], fill=(16, 34, 40))                    # display (mark on top)
+for i, col in enumerate(((40, 170, 70), (236, 150, 32), (200, 40, 40))):
+    d.rectangle([8 + i * 6, 14, 10 + i * 6, 15], fill=col)
+box(d, 6, 20, 25, 45, (150, 168, 176), light=(210, 220, 224), dark=(96, 104, 110))   # window on the switch
+d.rectangle([8, 22, 23, 43], fill=(34, 36, 40))                   # changeover switch body
+txt(img, 9, 29, "I", (236, 238, 240, 255))
+txt(img, 15, 23, "0", (236, 238, 240, 255))
+txt(img, 19, 29, "II", (236, 238, 240, 255))
+txt(img, 9, 38, "N", (120, 220, 120, 255))
+txt(img, 21, 38, "S", (240, 170, 60, 255))
+for u, col in ((9, (120, 220, 120)), (22, (240, 170, 60))):      # lamp labels
+    d.rectangle([u - 2, 54, u + 3, 55], fill=col)
+d.rectangle([14, 49, 17, 57], fill=(60, 62, 66))                  # padlockable key selector
+save(img, "ais_porte")
+img, d = new(32, 96, (40, 42, 46, 255))                          # UPS front: screen, status bar, mimic, grille, battery door
+noise(img, 2, 104)
+d.rectangle([0, 0, 31, 95], outline=(24, 25, 28))
+d.rectangle([0, 0, 31, 2], fill=(150, 154, 158))
+box(d, 5, 4, 26, 19, (10, 18, 26), light=(20, 22, 24), dark=(90, 94, 98))   # touch screen (mark on top)
+d.rectangle([7, 20, 24, 22], fill=(16, 16, 18))                   # status LED bar (lens on top)
+for i, col in enumerate(((60, 110, 200), (236, 188, 24), (40, 170, 70), (170, 170, 176))):   # mimic: in, batt, out, bypass
+    d.rectangle([5 + i * 6, 26, 8 + i * 6, 28], fill=col)
+    if i < 3:
+        d.line([9 + i * 6, 27, 10 + i * 6, 27], fill=(150, 154, 158))
+for v in range(33, 59, 2):                                       # perforated air intake
+    for u in range(4 + (v // 2) % 2, 28, 2):
+        d.point([u, v], fill=(14, 15, 17))
+d.line([1, 61, 30, 61], fill=(18, 18, 20))
+for v in range(66, 88, 4):                                       # battery compartment vents
+    d.line([6, v, 25, v], fill=(22, 23, 26))
+d.rectangle([9, 89, 22, 92], fill=(236, 188, 24))
+d.rectangle([10, 90, 21, 91], fill=(30, 30, 34))
+save(img, "asi_face")
+
+# ---- big hospital loads (1.7): chiller, air handling unit, MRI, CT, steriliser, combi oven, server rack, lift
+# (generic designs, no brand, no words: a text on a texture cannot follow the language of the server)
+img, d = new(32, 32, (190, 194, 198, 255))                       # brushed stainless steel
+rnd = random.Random(201)
+for v in range(32):
+    d.line([0, v, 31, v], fill=shade((190, 194, 198), 0.94 + rnd.random() * 0.12))
+save(noise(img, 2, 202), "inox")
+GF_COL = (214, 218, 216)
+flat("gf_tole", GF_COL, 3)
+img, d = new(64, 32, GF_COL + (255,))                            # compressor section: louvred access panels
+noise(img, 2, 203)
+for u0, u1 in ((1, 20), (22, 41), (43, 62)):
+    d.rectangle([u0, 1, u1, 29], outline=shade(GF_COL, 0.78))
+    for v in range(5, 27, 3):
+        d.line([u0 + 3, v, u1 - 3, v], fill=shade(GF_COL, 0.62))
+        d.line([u0 + 3, v + 1, u1 - 3, v + 1], fill=shade(GF_COL, 1.06))
+    d.rectangle([u1 - 3, 13, u1 - 2, 17], fill=(60, 62, 66))     # quarter-turn locks
+d.rectangle([0, 30, 63, 31], fill=(120, 124, 128))
+save(img, "gf_bas")
+img, d = new(64, 32, (120, 112, 100, 255))                       # finned coil seen through its guard mesh
+for u in range(0, 64, 2):
+    d.line([u, 0, u, 31], fill=(150, 140, 124))
+for v in range(2, 32, 6):
+    d.line([0, v, 63, v], fill=(176, 112, 70))                   # copper tubes
+for u in range(0, 64, 8):
+    d.line([u, 0, u, 31], fill=(70, 72, 76))                     # guard wires
+for v in range(0, 32, 8):
+    d.line([0, v, 63, v], fill=(70, 72, 76))
+d.rectangle([0, 0, 63, 31], outline=GF_COL)
+save(noise(img, 3, 204), "gf_batt")
+img, d = new(32, 16, GF_COL + (255,))                            # end panel: chilled water in / out
+noise(img, 2, 205)
+d.rectangle([0, 0, 31, 15], outline=shade(GF_COL, 0.75))
+for u, col in ((8, (60, 110, 200)), (24, (200, 60, 50))):
+    d.rectangle([u - 3, 11, u + 3, 13], fill=col)                # labels: supply (blue), return (red)
+save(img, "gf_bout")
+img, d = new(32, 32, GF_COL + (255,))                            # fan from above: guard, hub, three blades
+d.ellipse([1, 1, 30, 30], fill=(36, 38, 42), outline=(90, 94, 98))
+for k in range(3):
+    a = math.radians(k * 120 + 20)
+    for r in range(3, 13):
+        w = 2 + r // 4
+        for t in range(-w, w + 1):
+            x = round(15.5 + r * math.cos(a + t * 0.04) + t * 0.4 * math.sin(a))
+            y = round(15.5 + r * math.sin(a + t * 0.04) - t * 0.4 * math.cos(a))
+            d.point([x, y], fill=(110, 116, 122))
+d.ellipse([12, 12, 19, 19], fill=(150, 154, 158), outline=(60, 62, 66))
+for r in (6, 10, 14):
+    d.ellipse([15.5 - r, 15.5 - r, 15.5 + r, 15.5 + r], outline=(150, 154, 158))
+d.line([1, 15, 30, 15], fill=(150, 154, 158))
+d.line([15, 1, 15, 30], fill=(150, 154, 158))
+save(img, "gf_ventilo")
+img, d = new(32, 24, (200, 204, 202, 255))                       # control box: display, keys, status lamp bezel
+d.rectangle([0, 0, 31, 23], outline=(120, 124, 128))
+box(d, 3, 3, 20, 12, (16, 30, 36), light=(80, 84, 90), dark=(170, 174, 178))
+txt(img, 5, 5, "7.0", (120, 220, 255, 255))
+for i, col in enumerate(((40, 170, 70), (200, 40, 40), (170, 170, 176), (170, 170, 176))):
+    d.rectangle([3 + i * 5, 16, 6 + i * 5, 19], fill=col, outline=(40, 40, 44))
+d.ellipse([23, 3, 29, 9], fill=(70, 72, 76))
+d.rectangle([24, 14, 28, 20], fill=(236, 188, 24))
+save(img, "gf_ctrl")
+CTA_COL = (204, 208, 206)
+flat("cta_tole", CTA_COL, 3)
+img, d = new(64, 32, CTA_COL + (255,))                           # four access doors: filters, fans, coils, recovery
+noise(img, 2, 206)
+for i, (u0, u1) in enumerate(((1, 15), (17, 31), (33, 47), (49, 62))):
+    d.rectangle([u0, 1, u1, 29], outline=shade(CTA_COL, 0.75))
+    d.line([u0 + 1, 2, u1 - 1, 2], fill=shade(CTA_COL, 1.08))
+    for v in (5, 24):
+        d.rectangle([u0, v, u0 + 1, v + 2], fill=(60, 62, 66))   # hinges
+    if i == 1:                                                    # fan section: porthole
+        d.ellipse([u0 + 3, 6, u1 - 3, 18], fill=(40, 44, 50), outline=(120, 124, 128))
+        d.line([u0 + 7, 12, u1 - 7, 12], fill=(110, 116, 122))
+    if i == 0:                                                    # filter pressure gauge
+        d.ellipse([u0 + 4, 7, u0 + 10, 13], fill=(240, 240, 236), outline=(60, 60, 64))
+        d.line([u0 + 7, 10, u0 + 9, 8], fill=(200, 30, 30))
+    d.rectangle([u0 + 4, 21, u1 - 4, 23], fill=[(236, 188, 24), (60, 110, 200), (200, 60, 50), (40, 170, 70)][i])
+d.rectangle([0, 30, 63, 31], fill=(120, 124, 128))
+save(img, "cta_face")
+img, d = new(32, 32, CTA_COL + (255,))                           # end: fresh air intake louvre
+d.rectangle([3, 3, 28, 28], fill=(60, 64, 70))
+for v in range(5, 28, 3):
+    d.line([4, v, 27, v], fill=(150, 154, 158))
+d.rectangle([0, 0, 31, 31], outline=shade(CTA_COL, 0.75))
+save(noise(img, 2, 207), "cta_bout")
+img, d = new(16, 16, (60, 64, 70, 255))                          # drive: display and keys
+d.rectangle([3, 2, 12, 6], fill=(16, 30, 36))
+txt(img, 4, 2, "50", (120, 220, 120, 255))
+for i, col in enumerate(((40, 170, 70), (200, 40, 40))):
+    d.rectangle([4 + i * 5, 9, 6 + i * 5, 11], fill=col)
+save(img, "cta_var")
+IRM_COL = (238, 240, 240)
+flat("irm_capot", IRM_COL, 2)
+img, d = new(64, 64, IRM_COL + (255,))                           # front cover: seams, blue band, side panels
+noise(img, 2, 208)
+d.rectangle([0, 50, 63, 54], fill=(70, 130, 200))
+d.line([0, 49, 63, 49], fill=(200, 204, 206))
+for u in (10, 53):
+    d.line([u, 0, u, 48], fill=(214, 218, 220))
+for i, col in enumerate(((40, 170, 70), (236, 188, 24), (200, 40, 40))):    # table control keys
+    d.rectangle([3, 30 + i * 5, 7, 33 + i * 5], fill=col, outline=(120, 124, 128))
+    d.rectangle([56, 30 + i * 5, 60, 33 + i * 5], fill=col, outline=(120, 124, 128))
+save(img, "irm_face")
+img, d = new(64, 64, IRM_COL + (255,))                           # rear: service doors, quench pipe label
+noise(img, 2, 209)
+for u0, u1 in ((4, 30), (34, 60)):
+    d.rectangle([u0, 6, u1, 58], outline=(196, 200, 202))
+d.ellipse([22, 22, 41, 41], fill=(60, 64, 70), outline=(150, 154, 158))
+d.rectangle([24, 60, 39, 62], fill=(236, 188, 24))
+save(img, "irm_dos")
+img, d = new(32, 32, IRM_COL + (255,))                           # bezel around the bore: light ring, dark tunnel
+d.ellipse([1, 1, 30, 30], fill=(228, 232, 234), outline=(200, 204, 206))
+d.ellipse([5, 5, 26, 26], fill=(110, 170, 230))
+d.ellipse([7, 7, 24, 24], fill=(26, 28, 34))
+d.ellipse([10, 10, 21, 21], fill=(14, 15, 18))
+save(img, "irm_anneau")
+img, d = new(16, 32, (150, 176, 196, 255))                       # mattress of the patient table
+d.rectangle([0, 0, 15, 31], outline=(110, 130, 150))
+for v in (8, 16, 24):
+    d.line([1, v, 14, v], fill=(130, 156, 176))
+save(noise(img, 2, 210), "irm_matelas")
+TDM_COL = (232, 234, 236)
+flat("tdm_capot", TDM_COL, 2)
+img, d = new(64, 64, TDM_COL + (255,))                           # gantry: large bore, status strip, gantry keys
+noise(img, 2, 211)
+d.ellipse([10, 10, 53, 53], fill=(210, 214, 218), outline=(180, 184, 188))
+d.ellipse([15, 15, 48, 48], fill=(30, 32, 38))
+d.ellipse([19, 19, 44, 44], fill=(18, 19, 22))
+for u in (4, 56):
+    for i, col in enumerate(((40, 170, 70), (236, 188, 24), (200, 40, 40), (60, 110, 200))):
+        d.rectangle([u, 22 + i * 5, u + 3, 25 + i * 5], fill=col, outline=(120, 124, 128))
+d.rectangle([24, 57, 39, 59], fill=(236, 188, 24))                # radiation warning plate
+d.rectangle([25, 58, 38, 58], fill=(30, 30, 34))
+save(img, "tdm_face")
+img, d = new(32, 64, (190, 194, 198, 255))                       # steriliser door: vertical sliding door, gauge
+rnd = random.Random(212)
+for v in range(64):
+    d.line([0, v, 31, v], fill=shade((190, 194, 198), 0.95 + rnd.random() * 0.1))
+d.rectangle([3, 4, 28, 58], outline=(120, 124, 128))
+d.line([4, 5, 27, 5], fill=(224, 226, 228))
+d.ellipse([11, 10, 20, 19], fill=(240, 240, 236), outline=(60, 62, 66))        # pressure gauge
+d.line([15, 15, 18, 12], fill=(200, 30, 30))
+d.rectangle([9, 24, 22, 27], fill=(236, 188, 24))                # hot surface plate
+d.rectangle([10, 25, 21, 26], fill=(30, 30, 34))
+d.rectangle([0, 60, 31, 63], fill=(96, 100, 104))
+save(noise(img, 1, 213), "ster_porte")
+img, d = new(16, 64, (180, 184, 188, 255))                       # steriliser control column: touch screen, keys
+d.rectangle([2, 6, 13, 20], fill=(16, 26, 36), outline=(70, 74, 80))
+d.rectangle([4, 8, 11, 10], fill=(40, 170, 90))
+d.rectangle([4, 12, 9, 13], fill=(120, 200, 255))
+d.rectangle([4, 15, 11, 16], fill=(120, 200, 255))
+for i, col in enumerate(((40, 170, 70), (200, 40, 40))):
+    d.rectangle([3 + i * 6, 25, 6 + i * 6, 28], fill=col, outline=(60, 62, 66))
+d.rectangle([3, 34, 12, 35], fill=(40, 42, 46))                  # printer slot
+d.rectangle([3, 42, 12, 51], fill=(236, 188, 24), outline=(150, 120, 20))      # emergency stop: yellow plate,
+d.ellipse([4, 43, 11, 50], fill=(190, 30, 30), outline=(120, 16, 16))          # big round red button
+d.point([6, 45], fill=(240, 120, 110))
+save(noise(img, 2, 214), "ster_ctrl")
+img, d = new(32, 48, (190, 194, 198, 255))                       # combi oven: glass door, racks, control strip
+box(d, 2, 3, 22, 44, (30, 32, 36), light=(220, 222, 224), dark=(120, 124, 128))
+for v in range(7, 43, 4):
+    d.line([4, v, 20, v], fill=(80, 84, 90))                     # tray racks behind the glass
+d.rectangle([6, 34, 18, 36], fill=(230, 140, 60))                # food on a tray
+d.rectangle([25, 4, 30, 14], fill=(16, 26, 36), outline=(70, 74, 80))          # touch screen
+d.rectangle([26, 6, 29, 7], fill=(230, 140, 60))
+d.ellipse([25, 18, 30, 23], fill=(70, 74, 80), outline=(40, 40, 44))           # central knob
+d.rectangle([25, 40, 30, 42], fill=(236, 188, 24))
+save(noise(img, 2, 215), "four_face")
+img, d = new(32, 16, (170, 174, 178, 255))                       # oven stand: tray rails
+for v in range(3, 14, 3):
+    d.line([2, v, 29, v], fill=(120, 124, 128))
+d.rectangle([0, 0, 1, 15], fill=(120, 124, 128))
+d.rectangle([30, 0, 31, 15], fill=(120, 124, 128))
+save(noise(img, 2, 216), "four_bas")
+img, d = new(16, 48, (24, 24, 27, 255))                          # server rack, front door: servers behind the mesh
+for v in range(3, 44, 3):
+    d.rectangle([2, v, 13, v + 1], fill=(56, 58, 64))
+    d.point([3, v], fill=(60, 220, 90) if (v // 3) % 3 else (80, 160, 255))
+    d.point([5, v], fill=(60, 220, 90))
+for v in range(0, 48, 2):
+    for u in range(1 + (v // 2) % 2, 15, 2):
+        d.point([u, v], fill=(14, 14, 16))
+d.rectangle([0, 0, 15, 47], outline=(40, 40, 44))
+save(img, "baie_face")
+img, d = new(16, 48, (24, 24, 27, 255))                          # rear door: perforated, cable bundles
+for v in range(0, 48, 2):
+    for u in range((v // 2) % 2, 16, 2):
+        d.point([u, v], fill=(40, 42, 46))
+d.rectangle([5, 4, 7, 43], fill=(40, 90, 160))
+d.rectangle([9, 4, 10, 43], fill=(230, 200, 40))
+d.rectangle([0, 0, 15, 47], outline=(40, 40, 44))
+save(img, "baie_dos")
+flat("asc_moteur", (70, 96, 104), 4)
+img, d = new(32, 32, (100, 104, 110, 255))                       # traction sheave: grooves, hub
+d.ellipse([1, 1, 30, 30], fill=(120, 124, 130), outline=(60, 62, 66))
+for r in range(6, 15, 2):
+    d.ellipse([15.5 - r, 15.5 - r, 15.5 + r, 15.5 + r], outline=(84, 88, 94))
+d.ellipse([11, 11, 20, 20], fill=(60, 62, 66))
+d.ellipse([14, 14, 17, 17], fill=(160, 164, 168))
+save(img, "asc_poulie")
+img, d = new(32, 64, (196, 199, 198, 255))                       # lift controller cabinet door
+noise(img, 3, 217)
+d.rectangle([0, 0, 31, 63], outline=(130, 134, 136))
+for v in (6, 54):
+    d.rectangle([0, v, 1, v + 4], fill=(90, 94, 98))
+box(d, 6, 6, 25, 16, (20, 30, 36), light=(90, 94, 98))           # display: floor and direction
+txt(img, 9, 8, "3", (255, 150, 32, 255))
+d.polygon([(18, 13), (21, 9), (24, 13)], fill=(255, 150, 32))
+d.rectangle([12, 22, 19, 26], fill=(60, 62, 66))                 # key switch: inspection
+d.rectangle([5, 34, 26, 39], fill=(236, 188, 24))                # warning label
+d.rectangle([6, 35, 25, 38], fill=(30, 30, 34))
+d.rectangle([26, 28, 28, 36], fill=(60, 62, 66))                 # door handle
+save(img, "asc_armoire")
 img, d = new(32, 48, (240, 242, 240, 255))
 d.rectangle([0, 0, 31, 47], outline=(180, 184, 180))
 d.rectangle([5, 6, 26, 20], fill=(20, 26, 34))
@@ -958,8 +1432,11 @@ def r3(v):
 def model_json(name, elements):
     textures = {}
     els = []
+    k = BODY_SCALE.get(name, 1)
     for e in elements:
         (cx, cy, cz), (sx, sy, sz) = e["c"], e["s"]
+        if k != 1:      # drawn at world size, shown by an item display scaled by k (see BODY_SCALE in geom.py)
+            cx, cy, cz, sx, sy, sz = cx / k, (cy + 0.5) / k - 0.5, cz / k, sx / k, sy / k, sz / k
         x0, x1 = cx - sx / 2, cx + sx / 2
         y0, y1 = cy - sy / 2, cy + sy / 2
         z0, z1 = cz - sz / 2, cz + sz / 2
@@ -978,7 +1455,14 @@ def model_json(name, elements):
             textures[tname] = f"elec:block/{tname}"
             uv = (list(tx[1]) if isinstance(tx[1], (list, tuple)) else [0, 0, 16, 16]) if full else auto_uv(mf, f, t)
             faces[mf] = {"uv": uv, "texture": "#" + tname}
-        els.append({"from": f, "to": t, "faces": faces})
+        assert all(-16 <= v <= 32 for v in f + t), f"{name}: element outside the model bounds {f} {t}"
+        el = {"from": f, "to": t, "faces": faces}
+        if e.get("rot"):
+            # local -> model is a half turn around Y (x and z change sign): angles around x and z change sign
+            ax, ang = e["rot"]
+            el["rotation"] = {"origin": [r3(8 - 16 * cx), r3(8 + 16 * cy), r3(8 - 16 * cz)], "axis": ax,
+                              "angle": ang if ax == "y" else -ang}
+        els.append(el)
     textures["particle"] = textures[next(iter(textures))] if textures else "elec:block/blanc"
     out = {"parent": "minecraft:block/block", "ambientocclusion": False, "textures": textures, "elements": els}
     if name in DISPLAY:

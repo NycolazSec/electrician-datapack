@@ -139,6 +139,31 @@ The screwdriver keeps the settings: rating, curve, Ir, breaking capacity, transf
   site refuses any remote operation. A primary substation in an unloaded chunk keeps feeding the grid and can
   still be operated remotely.
 
+## HV primary substation, hospital backup power and big loads
+
+- **HV primary substation 63 kV / 20 kV**, life-size: 63 kV disconnector (cannot break current, locked while
+  the breaker is closed), 63 kV circuit breaker (trips at 120 % for 10 s), 63 / 20 kV 36 MVA transformer whose
+  town load follows the time of day, on-load tap changer (17 taps of 1.5 %, AUTO holds the set point within
+  ±1 %), 20 kV busbar with U, I, P, Q and power factor, and a 3 × 3 Mvar capacitor bank (AUTO keeps tan φ ≤ 0.4).
+- **Diesel generating set** 100 / 250 / 500 kVA, the backup of the transformer with the same number: cranks
+  with black smoke, ready to take load in about 7 s, cools down off load for 30 s before stopping, burns fuel
+  according to its load, counts its running hours. Trips on overload (5 s at 120 %), short circuit, empty
+  tank or emergency stop (Shift + right-click).
+- **Automatic transfer switch** I · 0 · II: after 1 s without the Normal supply it starts the set and switches
+  the boards of its transformer over to it once the set is ready, then goes back to the Normal 10 s after
+  the Normal has stayed stable. Shift + right-click runs a test (simulated power cut); MANU to move the
+  handle yourself.
+- **UPS** on-line double conversion 10 / 20 / 40 kVA on a board: holds the board on its battery with no
+  break while the set starts (10 min at full load), beeps on battery, recharges on mains.
+- **Big hospital loads**, three-phase 400 V, in the **HOSPITAL EQUIPMENT** group of the catalogue: air-cooled
+  chiller 100 kVA, air handling unit 25 kVA, MRI 1.5 tesla 80 kVA, CT scanner 60 kVA, steam steriliser 45 kVA,
+  combi oven 40 kVA, server rack 8 kVA and bed lift 18 kVA. Placed, each one is wired direct on the nearest
+  board and runs as soon as its breaker is closed (it can also run from a PLC output). It fills its real
+  footprint, up to 3 × 2 blocks, and its screen shows running (kVA, amps per phase), stopped or no voltage.
+- **Network numbers stay unique**: the pack keeps a registry of the numbers in use (boards, PLCs, transformers,
+  primary substations), so a new device never takes a number used by an installation in unloaded chunks.
+  `/function elec:reg/liste` lists them; `/function elec:reg/raz` rebuilds the list from the loaded devices.
+
 ## Industrial power
 
 - **Motor starters**: a starter is wired to a PLC output Q, and the motor to the same output; the starter
@@ -218,7 +243,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=ac4d0cfeea54a28ae544ef93ae3db7600b57d386
+resource-pack-sha1=880bb7116934702c30c0208f38c02018dcbadbe8
 require-resource-pack=true
 ```
 

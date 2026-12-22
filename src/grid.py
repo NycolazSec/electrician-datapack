@@ -14,6 +14,8 @@ def patch(path, old, new, count=1):
 # Each network adds its loads phase by phase (n<N> elec.l1/l2/l3, VA); line current = S of the phase / 230 V.
 WATT = {"lampe": 84, "moteur": 2315, "conv": 1333, "radiateur": 2000, "mse": 3}
 TRI = ("moteur", "conv", "borne")          # three-phase loads (the others: single phase)
+from geom import GROS_VA, GROS_DEV           # big hospital loads (1.7): three-phase, soft-started (no inrush)
+TRI = TRI + GROS_DEV                         # their power is set by grid/gros_va: one test per load and per tick
 VA_INRUSH = {"moteur": 13890, "conv": 8000}  # direct-on-line start: 6 x In for 1 s
 VA_BORNE, VA_API = 22170, 55               # 22 kW three-phase charger (32 A), PLC supply
 GRID_OBJ = ["elec.load", "elec.heat", "elec.cal", "elec.kva", "elec.src", "elec.tr", "elec.cause", "elec.amp", "elec.pct", "elec.hpos",
@@ -111,11 +113,13 @@ fn("grid/ph_init",
 load_lines = ["execute unless score @s elec.sig matches 1 run return 0", "scoreboard players set #w elec 0"]
 for t, w in WATT.items():
     load_lines.append(f"execute if entity @s[tag=elec.{t}] run scoreboard players set #w elec {w}")
+load_lines.append("execute if entity @s[tag=elec.gros] run function elec:grid/gros_va")
 load_lines += [f"execute if entity @s[tag=elec.{t}] if score @s elec.tmr matches 1.. run scoreboard players set #w elec {VA_INRUSH[t]}" for t in ("moteur", "conv")]
 load_lines += ["execute if entity @s[tag=elec.moteur] if score @s elec.tmr matches 1.. run scoreboard players remove @s elec.tmr 1",
                "execute if entity @s[tag=elec.conv] if score @s elec.tmr matches 1.. run scoreboard players remove @s elec.tmr 1",
                "function elec:grid/addload with entity @s data"]
 fn("grid/outload", load_lines)
+fn("grid/gros_va", [f"execute if entity @s[tag=elec.{t}] run return run scoreboard players set #w elec {va}" for t, va in GROS_VA.items()])
 patch("dev/out", "execute if score @s elec.sig matches 1 if entity @s[tag=elec.conv] run function elec:dev/conv_move",
       "function elec:grid/outload\nexecute if score @s elec.sig matches 1 if entity @s[tag=elec.conv] run function elec:dev/conv_move")
 # motor inrush current at start-up (6 x In for 1 s)
@@ -380,6 +384,7 @@ fn("tool/pince",
    "function elec:dev/pwr with entity @s data",
    "scoreboard players set #w elec 0",
    [f"execute if entity @s[tag=elec.{t}] if score @s elec.sig matches 1 run scoreboard players set #w elec {w}" for t, w in WATT.items()],
+   "execute if entity @s[tag=elec.gros] if score @s elec.sig matches 1 run function elec:grid/gros_va",
    f"execute if entity @s[tag=elec.borne] if score @s elec.st matches 1 if score @s elec.pwr matches 1 run scoreboard players set #w elec {VA_BORNE}",
    f"execute if entity @s[tag=elec.api] if score @s elec.pwr matches 1 run scoreboard players set #w elec {VA_API}",
    "execute unless score @s elec.ph matches 0..3 run function elec:grid/ph_init",
