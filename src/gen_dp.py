@@ -1037,6 +1037,7 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sch.py"), en
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "htb.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "secours.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gros.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ecrans.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reg.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 

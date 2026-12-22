@@ -694,11 +694,52 @@ def s_asi_bip(rng):
     return Buf(0.32).add(beep(2050, 0.24, 0.2), 0.02, 0.8).x
 
 
+# ------------------------------------------------------------------ server racks (1.8)
+# Server fans: many small fans (40 mm, ~12 000 rpm at full speed: blade tone ~1 kHz), broadband air rush, a few
+# beating tones; at power-on every server runs its fans at full speed for the self-test, then slows them down.
+def fans(rng, d, speed, noise=None):
+    """speed: array 0..1 (1 = full speed); noise(lo, hi) as in engine()"""
+    noise = noise or (lambda lo, hi: filt(rng.standard_normal(n_(d)), lo, hi) / 0.3)
+    x = noise(400, 6000) * (0.25 + 0.75 * speed) * 0.5 + noise(120, 900) * 0.25 * speed
+    for f0, a in ((780, 0.05), (830, 0.04), (905, 0.035), (1560, 0.02)):
+        ph = 2 * np.pi * np.cumsum(f0 * (0.45 + 0.55 * speed)) / SR + rng.uniform(0, 2 * np.pi)
+        x = x + a * np.sin(ph)
+    return x * (0.35 + 0.65 * speed)
+
+
+def s_baie_marche(rng):
+    d = PERIOD + XF
+    return loop(fans(rng, d, np.full(n_(d), 0.55), lambda lo, hi: pnoise(rng, lo, hi)))
+
+
+def s_baie_demarrage(rng):
+    """power-on: relay clicks of the power supplies, fans spin up to full speed, hold, then settle"""
+    d = 6.0
+    t = tt(d)
+    sp = np.clip(t / 1.2, 0, 1) * np.where(t < 3.8, 1.0, 0.55 + 0.45 * np.exp(-(t - 3.8) / 0.6))
+    x = fans(rng, d, sp)
+    x[-n_(0.6):] *= np.linspace(1, 0, n_(0.6))
+    b = Buf(d).add(x)
+    for i in range(3):
+        b.add(click(rng, 1500, 7000, 0.003), 0.02 + 0.07 * i, 0.5)
+    return b.x
+
+
+def s_baie_arret(rng):
+    """power lost or servers shut down: the fans run down"""
+    d = 2.6
+    t = tt(d)
+    x = fans(rng, d, 0.55 * np.exp(-t / 0.6))
+    x[-n_(0.3):] *= np.linspace(1, 0, n_(0.3))
+    return Buf(d).add(click(rng, 1500, 7000, 0.003), 0, 0.4).add(x).x
+
+
 # ------------------------------------------------------------------ output
 PEAK_DB = {"moteur_marche": -9, "convoyeur": -10, "moteur_bloque": -7, "variateur": -14, "progressif": -11, "moteur_grille": -3, "transfo": -9, "poste": -8, "moteur_demarrage": -5,
            "moteur_arret": -7, "mise_sous_tension": -4, "relais": -6, "clavier": -8, "vat_absence": -6,
            "transfert": -6, "cpi_alarme": -3, "vat_ht": -3, "vat_presence": -3, "choc": -4, "acr_alarme": -4, "acr_bip": -8, "omt": -2,
-           "ge_marche": -6, "ge_demarrage": -3, "ge_arret": -5, "ais_bascule": -2, "asi_bip": -9}
+           "ge_marche": -6, "ge_demarrage": -3, "ge_arret": -5, "ais_bascule": -2, "asi_bip": -9,
+           "baie_marche": -14, "baie_demarrage": -8, "baie_arret": -12}
 
 
 def finish(name, x):
@@ -706,7 +747,7 @@ def finish(name, x):
     k = n_(0.004)
     x[-k:] *= np.linspace(1, 0, k)
     base = name.rsplit("_", 1)[0] if name[-1].isdigit() else name
-    if base not in ("moteur_marche", "convoyeur", "transfo", "poste", "moteur_bloque", "variateur", "progressif", "ge_marche"):
+    if base not in ("moteur_marche", "convoyeur", "transfo", "poste", "moteur_bloque", "variateur", "progressif", "ge_marche", "baie_marche"):
         x[:n_(0.0005)] *= np.linspace(0, 1, n_(0.0005))
     peak = 10 ** (PEAK_DB.get(base, -1) / 20)
     return (x / np.max(np.abs(x)) * peak).astype(np.float32)

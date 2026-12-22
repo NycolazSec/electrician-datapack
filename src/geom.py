@@ -950,7 +950,7 @@ TYPES.update({
     "asi": dict(name="Onduleur (ASI) on-line double conversion", color="aqua", cat="sec", mount="stand",
                 solid="minecraft:barrier", volt=None,
                 lore=["Alimentation sans interruption d'un tableau",
-                      "10 à 40 kVA · 10 min d'autonomie à pleine charge",
+                      "10 à 200 kVA · 10 min d'autonomie à pleine charge",
                       "Tient le tableau le temps que le groupe démarre",
                       "Clic droit : marche / arrêt · bip : sur batterie"]),
 })
@@ -1064,7 +1064,7 @@ PARTS.update({
 # network (the default when placed). Their apparent power is that of real equipment of the kind (generic designs,
 # no brand): it is what makes a 400 kVA hospital with a few devices instead of hundreds of heaters.
 GROS_VA = {"gfroid": 100000, "cta": 25000, "irm": 80000, "scanner": 60000, "sterilo": 45000, "four": 40000,
-           "baie": 8000, "ascenseur": 18000}
+           "baie": 8000, "ascenseur": 18000, "baie_sto": 5000, "baie_res": 3000}
 _amps = lambda va: round(va / (3 ** 0.5 * 400))
 TYPES.update({
     "gfroid": dict(name="Groupe froid à condensation par air 100 kVA", color="aqua", cat="out", mount="stand",
@@ -1091,12 +1091,20 @@ TYPES.update({
                  lore=["20 niveaux · vapeur et air pulsé", f"400 V triphasé · 40 kVA ({_amps(40000)} A par phase)"]),
     "baie": dict(name="Baie informatique (serveurs) 8 kVA", color="dark_aqua", cat="out", mount="stand",
                  solid="minecraft:barrier", volt="v400",
-                 lore=["42 U : serveurs, stockage, réseau", f"400 V triphasé · 8 kVA ({_amps(8000)} A par phase)",
-                       "À secourir par un onduleur"]),
+                 lore=["42 U : 17 serveurs, switchs, console", f"400 V triphasé · 8 kVA maxi ({_amps(8000)} A par phase)",
+                       "La charge suit l'activité des serveurs", "À secourir par un onduleur"]),
     "ascenseur": dict(name="Machinerie d'ascenseur 18 kVA", color="gray", cat="out", mount="stand",
                       solid="minecraft:barrier", volt="v400",
                       lore=["Treuil sans réducteur et armoire de manœuvre", "Ascenseur de lits 2 500 kg",
                             f"400 V triphasé · 18 kVA ({_amps(18000)} A par phase)"]),
+    "baie_sto": dict(name="Baie de stockage (baies de disques) 5 kVA", color="dark_aqua", cat="out", mount="stand",
+                     solid="minecraft:barrier", volt="v400",
+                     lore=["42 U : contrôleurs, 216 disques, sauvegarde sur bandes", f"400 V triphasé · 5 kVA maxi ({_amps(5000)} A par phase)",
+                           "Sauvegardes la nuit", "À secourir par un onduleur"]),
+    "baie_res": dict(name="Baie réseau (cœur de réseau) 3 kVA", color="dark_aqua", cat="out", mount="stand",
+                     solid="minecraft:barrier", volt="v400",
+                     lore=["42 U : brassage, commutateur de cœur, routeur, pare-feu", f"400 V triphasé · 3 kVA maxi ({_amps(3000)} A par phase)",
+                           "À secourir par un onduleur"]),
 })
 GROS_DEV = tuple(GROS_VA)
 ORDER += list(GROS_DEV)
@@ -1104,9 +1112,11 @@ for _t in ("gfroid", "cta", "irm", "scanner"):
     BODY_SCALE[_t] = 2
 FOOT.update({"gfroid": ((-1, 0, 1), (0, -1), 2), "cta": ((-1, 0, 1), (0,), 2), "irm": ((-1, 0, 1), (0, -1), 2),
              "scanner": ((-1, 0, 1), (0, -1), 2), "sterilo": ((0, 1), (0,), 2), "four": ((0,), (0,), 2),
-             "baie": ((0,), (0,), 2), "ascenseur": ((0, 1), (0,), 2)})
-HIT_H.update({"gfroid": 1.95, "cta": 1.95, "irm": 2.0, "scanner": 1.95, "sterilo": 1.95, "four": 1.9, "baie": 1.95, "ascenseur": 1.9})
-GROS_STAT_Y = {"gfroid": 1.95, "cta": 1.85, "irm": 2.1, "scanner": 1.95, "sterilo": 1.8, "four": 1.75, "baie": 1.75, "ascenseur": 1.7}
+             "baie": ((0,), (0,), 2), "ascenseur": ((0, 1), (0,), 2), "baie_sto": ((0,), (0,), 2), "baie_res": ((0,), (0,), 2)})
+HIT_H.update({"gfroid": 1.95, "cta": 1.95, "irm": 2.0, "scanner": 1.95, "sterilo": 1.95, "four": 1.9, "baie": 1.98, "ascenseur": 1.9,
+              "baie_sto": 1.98, "baie_res": 1.98})
+GROS_STAT_Y = {"gfroid": 1.95, "cta": 1.85, "irm": 2.1, "scanner": 1.95, "sterilo": 1.8, "four": 1.75, "baie": 1.78, "ascenseur": 1.7,
+               "baie_sto": 1.78, "baie_res": 1.78}
 GROS_CX = {"sterilo": 0.5, "ascenseur": 0.5}       # centre of the two-block devices (x), for the status display
 
 
@@ -1197,12 +1207,70 @@ def _four():
             E((-0.25, 1.45, -0.25), (0.1, 0.1, 0.1), "metal_fonce")]
 
 
-# ---- server rack: 42 U cabinet, perforated front door showing the servers, rear door, roof, feet
-def _baie():
-    return [E((x, -0.48, z), (0.06, 0.04, 0.06), "noir") for x in (-0.26, 0.26) for z in (-0.4, 0.4)] + [
-        E((0, 0.47, 0), (0.62, 1.9, 0.94), {"all": "noir_mat", "front": ("baie_face", "full"), "back": ("baie_dos", "full")}),
-        E((0, 1.44, 0), (0.64, 0.04, 0.96), "noir"),
-        E((0.27, 0.5, 0.475), (0.02, 0.2, 0.02), "metal")]
+# ---- server racks (1.8): 42 U cabinets 600 x 1070 x 2000 mm, perforated front door and split rear door, 19"
+# equipment drawn unit by unit (1 U = 44.45 mm), vertical PDUs at the rear. Three kinds, as in a real data room:
+# compute (servers), storage (disk arrays, tape backup) and network (patching, core switch, router, firewalls).
+# Equipment, from the top: (kind, height in U). Kinds: pp patch panel, cm cable manager, sw 48-port switch,
+# fo fibre patch panel, s1 1 U server, s2 2 U server, sff 2 U array of 24 small drives, lff 2 U shelf of 12 large
+# drives, kvm console drawer, lto tape autoloader, core modular core switch, rt router, fw firewall, v and v2 blanking panels (1 and 2 U).
+RACK_U = 42
+RACKS = {
+    "baie": [("pp", 1), ("cm", 1), ("sw", 1), ("cm", 1), ("sw", 1), ("fo", 1), ("v", 1)] + [("s1", 1)] * 6 + [("v", 1)]
+            + [("s2", 2)] * 5 + [("kvm", 1), ("v", 1)] + [("s2", 2)] * 4 + [("v2", 2)] + [("s2", 2)] * 2 + [("v2", 2)],
+    "baie_sto": [("pp", 1), ("cm", 1), ("sw", 1), ("sw", 1), ("fo", 1), ("v", 1)] + [("sff", 2)] * 5 + [("lff", 2)] * 4
+                + [("v", 1), ("kvm", 1)] + [("s2", 2)] * 2 + [("v2", 2)] + [("lto", 2)] * 2 + [("v2", 2)] * 3,
+    "baie_res": [("pp", 1), ("cm", 1)] * 4 + [("fo", 1)] * 2 + [("sw", 1), ("cm", 1)] * 3 + [("v", 1), ("core", 7), ("v", 1),
+                ("rt", 2), ("fw", 1), ("fw", 1), ("v", 1), ("s1", 1), ("s1", 1)] + [("v2", 2)] * 5,
+}
+assert all(sum(u for _k, u in lay) == RACK_U for lay in RACKS.values())
+RACK_DEV = tuple(RACKS)
+# kinds whose front has lights (an overlay of animated lights, lit only when the rack is on)
+RACK_LIT = ("sw", "s1", "s2", "sff", "lff", "kvm", "lto", "core", "rt", "fw")
+RACK_REAR = {"s1": "eq_ar1", "s2": "eq_ar2", "sff": "eq_ar2", "lff": "eq_ar2", "lto": "eq_ar2", "rt": "eq_ar2",
+             "sw": "eq_arn", "fw": "eq_arn", "kvm": "noir", "core": "eq_arc", "pp": "eq_arp", "cm": "eq_arp", "fo": "eq_arp",
+             "v": "noir", "v2": "noir"}
+RACK_Y0, RACK_UH = -0.41, 1.84 / RACK_U          # bottom of the 19" rails, height of 1 U (scaled to the cabinet)
+RACK_ZF = 0.40                                   # front of the equipment (the door is 6 cm in front)
+RACK_STATES = ("on", "boot", "veille")           # lights: running, starting (POST), servers shut down
+
+
+def _rack_slots(t):
+    """(kind, U, index of the kind, y bottom, y top) from the top of the cabinet"""
+    top, seen = RACK_Y0 + RACK_U * RACK_UH, {}
+    for k, u in RACKS[t]:
+        i = seen[k] = seen.get(k, -1) + 1
+        yield k, u, i, top - u * RACK_UH, top
+        top -= u * RACK_UH
+
+
+def _rack(t):
+    els = [E((x, -0.485, z), (0.05, 0.03, 0.05), "metal_fonce") for x in (-0.25, 0.25) for z in (-0.43, 0.43)]   # levelling feet
+    els += [E((0, -0.45, 0), (0.58, 0.04, 0.94), "noir"),                                                         # plinth
+            E((0, 1.465, 0), (0.6, 0.04, 0.98), {"all": "noir_mat", "up": ("baie_toit", "full")}),               # roof, cable entries
+            E((-0.29, 0.5, 0), (0.02, 1.9, 0.94), {"all": "noir_mat", "nx": ("baie_cote", "full")}),              # side panels
+            E((0.29, 0.5, 0), (0.02, 1.9, 0.94), {"all": "noir_mat", "px": ("baie_cote", "full")}),
+            E((0, 0.5, 0.47), (0.6, 1.9, 0.02), {"all": "noir_mat", "front": ("baie_porte", "full"), "back": ("baie_porte", "full")}),
+            E((0, 0.5, -0.47), (0.6, 1.9, 0.02), {"all": "noir_mat", "back": ("baie_porte_ar", "full"), "front": ("baie_porte_ar", "full")}),
+            E((0.255, 0.56, 0.488), (0.03, 0.18, 0.016), "metal"),                                               # swing handle
+            E((0.255, 0.62, 0.497), (0.018, 0.018, 0.004), "metal_fonce")]                                       # its lock
+    els += [E((-0.296, y, 0.47), (0.012, 0.07, 0.03), "metal_fonce") for y in (-0.25, 0.5, 1.25)]               # hinges
+    els += [E((x, 0.52, -0.488), (0.02, 0.14, 0.016), "metal") for x in (-0.03, 0.03)]                          # rear handles
+    els += [E((x, 0.5, RACK_ZF - 0.01), (0.03, 1.88, 0.02), {"all": "metal_fonce", "front": ("baie_rail", "full")})
+            for x in (-0.255, 0.255)]                                                                             # 19" rails
+    els += [E((x, 0.5, -0.4), (0.035, 1.72, 0.05), {"all": "noir", "back": ("pdu", "full")}) for x in (-0.262, 0.262)]  # PDUs
+    for k, u, i, y0, y1 in _rack_slots(t):
+        zf = RACK_ZF + {"cm": 0.018, "pp": 0.006, "fo": 0.006}.get(k, 0)
+        back = RACK_REAR[k]
+        els.append(E((0, (y0 + y1) / 2, (zf - 0.4) / 2), (0.48, y1 - y0 - 0.002, zf + 0.4),
+                     {"all": "noir", "front": (f"eq_{k}", "full"), "back": (back, "full") if back != "noir" else "noir"}))
+    return els
+
+
+def _rack_lights(t, state):
+    """overlay of the lights (item display at full brightness), 4 mm in front of the equipment"""
+    return [E((0, (y0 + y1) / 2, RACK_ZF + 0.004), (0.48, y1 - y0 - 0.002, 0.001),
+              {"all": None, "front": (f"led_{k}_{state}_{(i + u) % 3}", "full")})
+            for k, u, i, y0, y1 in _rack_slots(t) if k in RACK_LIT]
 
 
 # ---- lift machine room: gearless machine (motor, traction sheave, brake) on its bedplate, ropes going up
@@ -1218,9 +1286,15 @@ def _ascenseur():
 
 
 for _k, _f in (("gfroid", _gfroid), ("cta", _cta), ("irm", _irm), ("scanner", _scanner), ("sterilo", _sterilo),
-               ("four", _four), ("baie", _baie), ("ascenseur", _ascenseur)):
+               ("four", _four), ("ascenseur", _ascenseur)):
     MODELS[_k] = _f()
     DISPLAY[_k] = DISPLAY["tgbt"]
+for _k in RACK_DEV:
+    MODELS[_k] = _rack(_k)
+    DISPLAY[_k] = DISPLAY["tgbt"]
+    for _s in RACK_STATES:
+        MODELS[f"{_k}_{_s}"] = _rack_lights(_k, _s)
+MODELS["baie_off"] = []                          # lights out: an empty model
 _STAT3 = lambda t: P("text", tag="elec.stat", c=(GROS_CX.get(t, 0), GROS_STAT_Y[t], 0 if t not in ("gfroid", "irm", "scanner") else -0.5),
                      scale=0.22, text='{text:""}', bg=-14671840, lw=300, billboard="vertical")
 GROS_LENS = {"gfroid": ((GF_CTRL[0] + 0.25, GF_CTRL[1] + 0.18, GF_CTRL[2] + 0.017), (0.05, 0.05, 0.006)),
@@ -1229,8 +1303,44 @@ GROS_LENS = {"gfroid": ((GF_CTRL[0] + 0.25, GF_CTRL[1] + 0.18, GF_CTRL[2] + 0.01
              "scanner": ((0, 1.25, TDM_ZF + 0.004), (0.6, 0.03, 0.006)),
              "sterilo": ((1.23, 1.05, 0.443), (0.05, 0.05, 0.006)),
              "four": ((0.36, 1.2, 0.434), (0.04, 0.04, 0.006)),
-             "baie": ((0.2, 0.5, 0.4715), (0.02, 1.2, 0.006)),
+             "baie": ((0, 1.405, 0.4815), (0.36, 0.014, 0.006)),        # status bar at the top of the door
+             "baie_sto": ((0, 1.405, 0.4815), (0.36, 0.014, 0.006)),
+             "baie_res": ((0, 1.405, 0.4815), (0.36, 0.014, 0.006)),
              "ascenseur": ((1.25, 1.2, 0.153), (0.05, 0.05, 0.006))}
 for _t in GROS_DEV:
     _c, _s = GROS_LENS[_t]
     PARTS[_t] = [_STAT3(_t), P("block", tag="elec.lens", block="minecraft:gray_concrete", c=_c, s=_s)]
+for _t in RACK_DEV:
+    PARTS[_t].append(P("item", tag="elec.leds", model="elec:baie_off", c=(0, 0, 0)))
+
+# ---- status screens (1.8): no text floats above a device any more. The live status of these devices is written on a
+# flat screen laid on their front (+z), beside their controls; it sits just in front of the front-most surface of the
+# model behind it. (x, bottom edge y, scale, line width in font pixels): width = lw x 0.025 x scale.
+SCREEN = {"transfo": (0, 0.0, 0.1, 230), "source": (0, 0.0, 0.12, 220),
+          "sht": (0, 0.79, 0.06, 300), "dht": (0, 0.74, 0.065, 300), "tht": (0.82, 0.5, 0.06, 300),
+          "rch": (0, 0.45, 0.075, 300), "jdb": (-1.15, 0.2, 0.06, 300), "bcd": (0, -0.14, 0.06, 300),
+          "ge": (-0.95, 1.08, 0.1, 300), "ais": (0, 0.84, 0.12, 240), "asi": (0, 0.66, 0.085, 260),
+          "gfroid": (-0.4, 0.14, 0.11, 160), "cta": (1.25, 1.05, 0.12, 160), "irm": (0, 1.28, 0.12, 160),
+          "scanner": (0, 1.33, 0.12, 160), "sterilo": (0.25, 1.2, 0.12, 160), "four": (-0.15, 1.12, 0.12, 160),
+          "ascenseur": (1.0, 0.95, 0.1, 160), "baie": (0, 1.3, 0.1, 200), "baie_sto": (0, 1.3, 0.1, 200),
+          "baie_res": (0, 1.3, 0.1, 200)}
+
+
+def front_z(t, x0, x1, y0, y1):
+    """front-most z of the model of t over the rectangle x0..x1, y0..y1 (elements turned on an axis are left out)"""
+    zs = [e["c"][2] + e["s"][2] / 2 for e in MODELS[t] if "rot" not in e
+          and e["c"][0] - e["s"][0] / 2 < x1 and e["c"][0] + e["s"][0] / 2 > x0
+          and e["c"][1] - e["s"][1] / 2 < y1 and e["c"][1] + e["s"][1] / 2 > y0]
+    return max(zs)
+
+
+for _t, (_x, _y, _s, _lw) in SCREEN.items():
+    _w, _h = _lw * 0.025 * _s, 3 * 10 * 0.025 * _s
+    _z = round(front_z(_t, _x - _w / 2, _x + _w / 2, _y, _y + _h) + 0.004, 4)
+    PARTS[_t] = [dict(p, c=(_x, _y, _z), scale=_s, lw=_lw, billboard=None) if p.get("billboard") else p for p in PARTS[_t]]
+# the motor's label: flat on the top of its frame, read from the front
+_mt = max(e["c"][1] + e["s"][1] / 2 for e in MODELS["moteur"] if "rot" not in e
+          and abs(e["c"][0]) < e["s"][0] / 2 and abs(e["c"][2] - 0.05) < e["s"][2] / 2)
+PARTS["moteur"] = [dict(p, c=(0, round(_mt + 0.003, 4), 0.14), rotx=-90, billboard=None) if p.get("billboard") else p
+                   for p in PARTS["moteur"]]
+assert not any(p.get("billboard") for _ps in PARTS.values() for p in _ps), "a text still turns to the player"

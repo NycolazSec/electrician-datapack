@@ -159,15 +159,26 @@ de neutre.
 - **Inverseur de sources automatique** I · 0 · II : après 1 s sans Normal, il démarre le groupe et bascule
   les tableaux de son transformateur dessus dès qu'il est prêt, puis revient sur le Normal 10 s après son
   retour stable. Maj + clic droit : essai (coupure simulée) ; MANU pour manœuvrer la poignée soi-même.
-- **Onduleur (ASI)** on-line double conversion 10 / 20 / 40 kVA sur un tableau : tient le tableau sur
+- **Onduleur (ASI)** on-line double conversion de 10 à 200 kVA sur un tableau : tient le tableau sur
   batterie, sans coupure, le temps que le groupe démarre (10 min à pleine charge), bipe sur batterie, se
   recharge sur le secteur.
 - **Gros équipements d'hôpital** triphasés 400 V, dans la rubrique **ÉQUIPEMENTS HÔPITAL** du catalogue : groupe
   froid à condensation par air 100 kVA, centrale de traitement d'air 25 kVA, IRM 1,5 tesla 80 kVA, scanner 60 kVA,
-  stérilisateur à vapeur 45 kVA, four mixte 40 kVA, baie serveurs 8 kVA et ascenseur de lits 18 kVA. À la pose,
+  stérilisateur à vapeur 45 kVA, four mixte 40 kVA, ascenseur de lits 18 kVA et trois baies informatiques
+  (ci-dessous). À la pose,
   chacun est câblé en direct sur le tableau le plus proche et démarre dès que son disjoncteur est fermé (il peut
   aussi marcher sur une sortie d'automate). Il occupe sa vraie emprise, jusqu'à 3 × 2 blocs, et son écran indique
   en marche (kVA, ampères par phase), à l'arrêt ou hors tension.
+- **Baies informatiques avec de vrais serveurs** : baie serveurs 8 kVA, baie de stockage 5 kVA (baies de
+  disques, robot de sauvegarde) et baie réseau 3 kVA (cœur de réseau, pare-feu, panneaux de brassage),
+  chacune avec ses équipements et ses voyants d'activité. Quand le courant arrive, les serveurs démarrent
+  pendant 24 s, ventilateurs à fond. Leur charge suit ensuite leur activité : chargés le jour, calmes la nuit
+  pendant que le stockage fait ses sauvegardes. Maj + clic droit les arrête proprement en 10 s. Une coupure
+  les arrête brutalement : ils vérifient leurs disques au redémarrage suivant (40 s). Mets-les derrière un
+  onduleur.
+- **Écrans d'état sur les appareils** : le poste source, le secours, les gros équipements et les moteurs
+  affichent leur état sur un écran plat fixé sur leur face avant, et non plus sur un texte qui flotte
+  au-dessus. Les appareils posés avec une ancienne version reçoivent leur écran quand leur chunk se charge.
 - **Des numéros de réseau uniques** : le pack tient un registre des numéros pris (tableaux, automates,
   transformateurs, postes sources) ; un nouvel appareil ne reprend jamais un numéro utilisé par une installation
   dans des chunks non chargés. `/function elec:reg/liste` les affiche ; `/function elec:reg/raz` refait la liste
@@ -255,7 +266,7 @@ Le resource pack peut être envoyé automatiquement aux joueurs. Dans `server.pr
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=880bb7116934702c30c0208f38c02018dcbadbe8
+resource-pack-sha1=e637f971ba3ef602896c76e78024da6abb2ad969
 require-resource-pack=true
 ```
 

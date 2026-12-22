@@ -55,6 +55,9 @@ EVENTS = {
     "ge.arret":       (["ge_arret"], "Groupe électrogène s'arrête", "Generating set stops", {"attenuation_distance": 32}),
     "ais.bascule":    (["ais_bascule"], "Inverseur de sources bascule", "Transfer switch operates", {"attenuation_distance": 16}),
     "asi.bip":        (["asi_bip"], "Onduleur sur batterie", "UPS on battery", {}),
+    "baie.demarrage": (["baie_demarrage"], "Serveurs démarrent", "Servers start", {"attenuation_distance": 16}),
+    "baie.marche":    (["baie_marche"], "Ventilateurs des serveurs", "Server fans", {"attenuation_distance": 16}),
+    "baie.arret":     (["baie_arret"], "Serveurs s'arrêtent", "Servers stop", {"attenuation_distance": 16}),
     # faults
     "arc.petit":      (["arc_petit_1", "arc_petit_2"], "Arc électrique", "Electric arc", {"attenuation_distance": 24}),
     "arc.fort":       (["arc_fort"], "Court-circuit violent", "Violent short circuit", {"attenuation_distance": 48}),

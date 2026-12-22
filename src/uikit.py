@@ -205,6 +205,8 @@ ICONS = {
     "sterilo": ["gggggggg", "gwwwwwgb", "gwkkkwgb", "gwkkkwgg", "gwkkkwge", "gwwwwwgg", "gggggggg", "dddddddd"],
     "four": ["gggggggg", "gkkkkkbg", "gkoookgg", "gkoookyg", "gkkkkkgg", "gggggggg", "g.g..g.g", "g.g..g.g"],
     "baie": [".kkkkkk.", ".kGGGek.", ".kGGGek.", ".kGGGbk.", ".kGGGek.", ".kGGGbk.", ".kGGGek.", ".kkkkkk."],
+    "baie_sto": [".kkkkkk.", ".kbbbbk.", ".kGGGGk.", ".kbbbbk.", ".kGGGGk.", ".kbbbbk.", ".kGGGGk.", ".kkkkkk."],
+    "baie_res": [".kkkkkk.", ".kyyyyk.", ".kGGGGk.", ".kbybyk.", ".kGGGGk.", ".keeeek.", ".kGGGGk.", ".kkkkkk."],
     "ascenseur": ["...gg...", "...gg...", "..dddd..", ".dGGGGd.", ".dGkkGd.", ".dGGGGd.", "..dddd..", "GGGGGGGG"],
     # tools
     "tournevis": ["......yy", ".....yyy", "....yyy.", "...Gy...", "..G.....", ".G......", "G.......", "........"],
@@ -224,7 +226,8 @@ TYPE_ICON = {"source": "source", "transfo": "transfo", "coffret": "coffret", "tg
              "progressif": "drv", "variateur": "drv", "im": "hta", "qm": "hta", "dm": "hta", "cm": "hta", "acr": "acr",
              "sht": "sect", "dht": "disj", "tht": "trhtb", "rch": "regl", "jdb": "jdb", "bcd": "condo",
              "ge": "ge", "ais": "ais", "asi": "asi", "gfroid": "gfroid", "cta": "cta", "irm": "irm", "scanner": "scanner",
-             "sterilo": "sterilo", "four": "four", "baie": "baie", "ascenseur": "ascenseur"}
+             "sterilo": "sterilo", "four": "four", "baie": "baie", "ascenseur": "ascenseur",
+             "baie_sto": "baie_sto", "baie_res": "baie_res"}
 TINT = {"bpv": HEX["green"], "bpr": HEX["red"], "vv": HEX["green"], "vr": HEX["red"], "vo": HEX["orange"]}
 
 

@@ -153,13 +153,22 @@ The screwdriver keeps the settings: rating, curve, Ir, breaking capacity, transf
   the boards of its transformer over to it once the set is ready, then goes back to the Normal 10 s after
   the Normal has stayed stable. Shift + right-click runs a test (simulated power cut); MANU to move the
   handle yourself.
-- **UPS** on-line double conversion 10 / 20 / 40 kVA on a board: holds the board on its battery with no
+- **UPS** on-line double conversion 10 to 200 kVA on a board: holds the board on its battery with no
   break while the set starts (10 min at full load), beeps on battery, recharges on mains.
 - **Big hospital loads**, three-phase 400 V, in the **HOSPITAL EQUIPMENT** group of the catalogue: air-cooled
   chiller 100 kVA, air handling unit 25 kVA, MRI 1.5 tesla 80 kVA, CT scanner 60 kVA, steam steriliser 45 kVA,
-  combi oven 40 kVA, server rack 8 kVA and bed lift 18 kVA. Placed, each one is wired direct on the nearest
+  combi oven 40 kVA, bed lift 18 kVA and three IT racks (below). Placed, each one is wired direct on the nearest
   board and runs as soon as its breaker is closed (it can also run from a PLC output). It fills its real
   footprint, up to 3 × 2 blocks, and its screen shows running (kVA, amps per phase), stopped or no voltage.
+- **IT racks with real servers**: server rack 8 kVA, storage rack 5 kVA (disk arrays, tape library) and
+  network rack 3 kVA (core switches, firewalls, patch panels), each with its own equipment and activity
+  LEDs. When the power comes, the servers boot for 24 s with their fans at full speed. Their load then
+  follows their activity: busy by day, quiet at night, while the storage runs its backups. Shift +
+  right-click shuts them down cleanly in 10 s. A power cut stops them hard: they check their disks on the
+  next start (40 s). Put them behind a UPS.
+- **Status screens on the devices**: the substation, the backup power, the big loads and the motors show
+  their state on a flat screen fixed on their front, not on a text floating above them. Devices placed
+  with an older version get their screen when their chunk loads.
 - **Network numbers stay unique**: the pack keeps a registry of the numbers in use (boards, PLCs, transformers,
   primary substations), so a new device never takes a number used by an installation in unloaded chunks.
   `/function elec:reg/liste` lists them; `/function elec:reg/raz` rebuilds the list from the loaded devices.
@@ -243,7 +252,7 @@ The resource pack can be sent to players automatically. In `server.properties`:
 
 ```properties
 resource-pack=https://raw.githubusercontent.com/NycolazSec/electrician-datapack/main/dist/ElectricienRealiste_RP.zip
-resource-pack-sha1=880bb7116934702c30c0208f38c02018dcbadbe8
+resource-pack-sha1=e637f971ba3ef602896c76e78024da6abb2ad969
 require-resource-pack=true
 ```
 
