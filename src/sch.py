@@ -42,7 +42,7 @@ COMP = "@e[type=minecraft:marker,tag=elec.comp"
 NEARSEL = COMP + ",distance=..48]"
 SELD = "elec.sdev"               # the selected device, found within 48 blocks
 MAXD = 16                        # deepest tree level drawn
-MAXL = 300                       # lines at most
+MAXL = 100                       # lines at most: a row costs ~360 commands, 65536 per tick (hospital: 350+ devices)
 NAMELEN = 24
 
 # ---------------------------------------------------------------- static tables
@@ -215,7 +215,11 @@ HINTS = [("elec.cof", "un TGBT ou un tableau, un transformateur, ou « Réseau p
          ("elec.drv", "l'automate (puis la sortie Q) ou un tableau (en direct, sans automate)"),
          ("elec.borne", "le tableau qui l'alimente"),
          ("elec.transfo", "un poste source, ou « Réseau HTA » (raccordement direct)"),
-         ("elec.cpi", "le transformateur surveillé")]
+         ("elec.cpi", "le transformateur surveillé"),
+         ("elec.htb", "le poste source dont il fait partie"),
+         ("elec.ge", "le transformateur qu'il secourt"),
+         ("elec.ais", "le transformateur dont il bascule les tableaux"),
+         ("elec.asi", "le tableau qu'il secourt")]
 # columns of a row (octopus): prefix 2, icon 2, space, id 6, name 26, space, dot, space, state 11, value 15
 assert 2 + 2 + 1 + 6 + 26 + 1 + 1 + 1 + 11 + 15 == NC
 
@@ -265,6 +269,7 @@ def kit_tokens(lang):
         "h1": para(x("Cliquez un appareil pour le sélectionner (brancher, nommer, régler)."), HX["dim"], "home"),
         "hint": [para(x("(" + h + ")", _tr("\n(" + h + ")").strip() if not fr else None), HX["dim"]) for _t, h in HINTS],
         "none": Ln("mid").g(U.TREE["end"], 2).t("   ").t(x("(rien en aval)"), DARK).done(),
+        "more": Ln("mid").g(U.TREE["end"], 2).t("   ").t(x(f"(liste limitée à {MAXL} lignes : vue Pieuvre pour la suite)"), DARK).done(),
         "pub": [vrow("pub", "BT", pub_n, "/trigger elec.sca set 30", "Brancher le tableau sur le réseau public (TT, Icc 3 kA)", c, "SOUS TENS.", "TT · 3 kA") for c in (0, 1)],
         "hta": [vrow("hta", "HTA", hta_n, "/trigger elec.sca set 31", "Raccorder le transformateur directement au réseau HTA", c) for c in (0, 1)],
         "legend": leg.done(),
@@ -554,6 +559,7 @@ fn("sch/n/dev",
    "function elec:sch/node")
 fn("sch/node",
    "tag @s add elec.sdone",
+   f"execute if score #sl elec matches {MAXL}.. run return 0",
    "function elec:sch/desc",
    'execute if entity @s[tag=elec.spath] run data modify storage elec:sch f.col set value "yellow"',
    'execute if entity @s[tag=elec.sfoc] run data modify storage elec:sch f merge value {col:"aqua",mk:1b}',
@@ -566,7 +572,12 @@ SHORT = {"api": "Automate", "pc": "Poste de programmation", "bpv": "BP vert", "b
          "radiateur": "Radiateur 2 kW", "borne": "Borne de recharge 22 kW", "source": "Poste source 63/20 kV",
          "cpi": "Contrôleur d'isolement", "dmot": "Départ-moteur", "etoile": "Démarreur étoile-triangle",
          "progressif": "Démarreur progressif", "variateur": "Variateur de vitesse", "im": "Interrupteur arrivée",
-         "qm": "Interrupteur-fusibles", "dm": "Disjoncteur HTA", "cm": "Mesure de tension", "acr": "Pupitre de téléconduite"}
+         "qm": "Interrupteur-fusibles", "dm": "Disjoncteur HTA", "cm": "Mesure de tension", "acr": "Pupitre de téléconduite",
+         "sht": "Sectionneur HTB", "dht": "Disjoncteur HTB", "tht": "Transfo HTB/HTA 36 MVA", "rch": "Régleur en charge",
+         "jdb": "Jeu de barres 20 kV", "bcd": "Condensateurs 3 × 3 Mvar", "ge": "Groupe électrogène",
+         "ais": "Inverseur de sources", "asi": "Onduleur (ASI)", "gfroid": "Groupe froid 100 kVA", "cta": "CTA 25 kVA",
+         "irm": "IRM 80 kVA", "scanner": "Scanner 60 kVA", "sterilo": "Stérilisateur 45 kVA", "four": "Four mixte 40 kVA",
+         "baie": "Baie informatique 8 kVA", "ascenseur": "Ascenseur 18 kVA"}
 assert set(SHORT) | {"coffret", "tgbt", "armoire", "transfo"} == set(TYPES), set(TYPES) ^ set(SHORT)
 def ICONS_OF(t):
     """icon (2 cells), icon of the card (4 cells), tint of a type of device"""
@@ -1114,7 +1125,7 @@ fn("sch/c/autoch",
 fn("sch/line",
    f"execute if score #sl elec matches {MAXL}.. run return 0",
    "scoreboard players add #sl elec 1",
-   f"execute if score #sl elec matches {MAXL} run return run data modify storage elec:sch L append from storage elec:tok k.blank",
+   f"execute if score #sl elec matches {MAXL} run return run data modify storage elec:sch L append from storage elec:tok k.more",
    "execute store result storage elec:sch f.d int 1 run scoreboard players get #sd elec",
    f"execute if score #sd elec matches {MAXD + 1}.. run data modify storage elec:sch f.d set value {MAXD}",
    "data modify storage elec:sch P set value []",
@@ -1413,6 +1424,9 @@ RES = {
     26: ("Un transformateur se raccorde à un poste source, ou au « Réseau HTA ».", "red"),
     27: ("Le CPI surveille un transformateur : cliquez un transformateur.", "red"),
     28: ("Cet appareil se règle au tournevis (numéros, liaisons HTA).", "red"),
+    29: ("Un appareil HTB se rattache à son poste source : cliquez un poste source.", "red"),
+    30: ("Un groupe électrogène ou un inverseur de sources se rattache au transformateur qu'il secourt : cliquez un transformateur.", "red"),
+    31: ("Un onduleur se branche sur le tableau qu'il secourt : cliquez un tableau.", "red"),
 }
 fn("sch/c/done",
    [f"execute if score #res elec matches {k} run " + tell("@s", tc(t, c)) for k, (t, c) in RES.items()],
@@ -1546,10 +1560,10 @@ fn("sch/name_clear",
    "function elec:sch/open")
 patch("sch/name_op", "function elec:sch/open", tell("@s", tc("✔ Nom enregistré.", "green")) + "\nfunction elec:sch/open")
 # placement: an item renamed in an anvil gives its name to the device
-patch("place/run", "execute as @e[type=minecraft:marker,tag=elec.new] at @s run function elec:place/setup",
+patch("place/run", "kill @s\n",
       "data remove storage elec:sch nm\n"
       "execute if data entity @s CustomName run data modify storage elec:sch nm set string entity @s CustomName\n"
-      "execute as @e[type=minecraft:marker,tag=elec.new] at @s run function elec:place/setup")
+      "kill @s\n")
 assert F["data/elec/function/place/setup.mcfunction"].count("\nfunction elec:lbl/upd\n") == 1
 F["data/elec/function/place/setup.mcfunction"] = F["data/elec/function/place/setup.mcfunction"].replace(
     "\nfunction elec:lbl/upd\n", "\nexecute if data storage elec:sch nm run function elec:sch/name_place\nfunction elec:lbl/upd\n", 1)
@@ -1617,7 +1631,10 @@ CAT_GROUPS = [
     (("AUTOMATISME", "AUTOMATION"), ["api", "pc", "bpv", "bpr", "au", "com", "cap", "mee"]),
     (("SORTIES ET CHARGES", "OUTPUTS AND LOADS"), ["vv", "vr", "vo", "lampe", "moteur", "conv", "mse", "radiateur", "borne"]),
     (("DÉMARREURS", "STARTERS"), ["dmot", "etoile", "progressif", "variateur"]),
-    (("HTA ET SOURCES", "MV AND SOURCES"), ["source", "transfo", "im", "qm", "dm", "cm", "cpi", "acr"]),
+    (("POSTE SOURCE 63 / 20 kV", "PRIMARY SUBSTATION 63 / 20 kV"), ["source", "sht", "dht", "tht", "rch", "jdb", "bcd"]),
+    (("RÉSEAU HTA", "MV NETWORK"), ["transfo", "im", "qm", "dm", "cm", "cpi", "acr"]),
+    (("SECOURS HÔPITAL", "HOSPITAL BACKUP POWER"), ["ge", "ais", "asi"]),
+    (("ÉQUIPEMENTS HÔPITAL", "HOSPITAL EQUIPMENT"), ["gfroid", "cta", "irm", "scanner", "sterilo", "four", "baie", "ascenseur"]),
     (("OUTILS", "TOOLS"), list(TOOLS) + ["notice"]),
 ]
 assert sorted(t for _, g in CAT_GROUPS for t in g) == sorted(ALL_ITEMS), set(ALL_ITEMS) ^ {t for _, g in CAT_GROUPS for t in g}
@@ -1639,7 +1656,17 @@ CATN = {"api": ("Automate (API)", "PLC"), "pc": ("PC AutoLadder", "AutoLadder PC
         "acr": ("Pupitre de téléconduite", "Remote control desk"), "tournevis": ("Tournevis 1000 V", "Insulated screwdriver"),
         "schema": ("Outil Schéma", "Diagram tool"), "vat": ("VAT", "Voltage tester"), "multimetre": ("Multimètre", "Multimeter"),
         "gants": ("Gants isolants", "Insulating gloves"), "cadenas": ("Cadenas", "Padlock"),
-        "pince": ("Pince ampèremétrique", "Clamp meter"), "notice": ("Notice", "Manual")}
+        "pince": ("Pince ampèremétrique", "Clamp meter"), "notice": ("Notice", "Manual"),
+        "sht": ("Sectionneur HTB 63 kV", "HV disconnector 63 kV"), "dht": ("Disjoncteur HTB 63 kV", "HV circuit breaker 63 kV"),
+        "tht": ("Transfo HTB/HTA 36 MVA", "HV/MV transformer 36 MVA"), "rch": ("Régleur en charge", "On-load tap changer"),
+        "jdb": ("Jeu de barres 20 kV", "20 kV busbar"), "bcd": ("Condensateurs 3 × 3 Mvar", "Capacitor bank 3 × 3 Mvar"),
+        "ge": ("Groupe électrogène 400 V", "Diesel generating set 400 V"),
+        "ais": ("Inverseur de sources auto", "Automatic transfer switch"),
+        "asi": ("Onduleur ASI 10 à 40 kVA", "UPS 10 to 40 kVA"),
+        "gfroid": ("Groupe froid 100 kVA", "Chiller 100 kVA"), "cta": ("Traitement d'air 25 kVA", "Air handling unit 25 kVA"),
+        "irm": ("IRM 1,5 T 80 kVA", "MRI 1.5 T 80 kVA"), "scanner": ("Scanner 60 kVA", "CT scanner 60 kVA"),
+        "sterilo": ("Stérilisateur 45 kVA", "Steriliser 45 kVA"), "four": ("Four mixte 40 kVA", "Combi oven 40 kVA"),
+        "baie": ("Baie serveurs 8 kVA", "Server rack 8 kVA"), "ascenseur": ("Ascenseur 18 kVA", "Lift machine 18 kVA")}
 CATW = NC // 2                                   # 33 cells a column: space, icon, space, name 28, space
 assert all(len(a) <= CATW - 5 and len(b) <= CATW - 5 for a, b in CATN.values())
 

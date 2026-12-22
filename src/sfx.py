@@ -49,6 +49,12 @@ EVENTS = {
     "malt":           (["malt"], "Sectionneur de terre manœuvré", "Earthing switch operated", {"attenuation_distance": 16}),
     "acr.alarme":     (["acr_alarme"], "Alarme de téléconduite", "Control room alarm", {"attenuation_distance": 16}),
     "acr.bip":        (["acr_bip"], "Commande à distance envoyée", "Remote command sent", {}),
+    # hospital backup power
+    "ge.demarrage":   (["ge_demarrage"], "Groupe électrogène démarre", "Generating set starts", {"attenuation_distance": 32}),
+    "ge.marche":      (["ge_marche"], "Groupe électrogène tourne", "Generating set runs", {"attenuation_distance": 24}),
+    "ge.arret":       (["ge_arret"], "Groupe électrogène s'arrête", "Generating set stops", {"attenuation_distance": 32}),
+    "ais.bascule":    (["ais_bascule"], "Inverseur de sources bascule", "Transfer switch operates", {"attenuation_distance": 16}),
+    "asi.bip":        (["asi_bip"], "Onduleur sur batterie", "UPS on battery", {}),
     # faults
     "arc.petit":      (["arc_petit_1", "arc_petit_2"], "Arc électrique", "Electric arc", {"attenuation_distance": 24}),
     "arc.fort":       (["arc_fort"], "Court-circuit violent", "Violent short circuit", {"attenuation_distance": 48}),

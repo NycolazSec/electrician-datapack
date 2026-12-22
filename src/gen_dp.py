@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from paths import BUILD, REF
 import json, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
-from geom import TYPES, ORDER, TOOLS, PARTS, ANIM, VOYANT, COF_X
+from geom import TYPES, ORDER, TOOLS, PARTS, ANIM, VOYANT, COF_X, BODY_SCALE
 from util import snbt, tc, fl, tf, block_tf, quat_axis, argb, num, snd
 
 F = {}
@@ -342,16 +342,20 @@ for t in ORDER:
     for tg in tags[1:]:
         place_tags.append(f"execute if entity @s[tag=elec.t.{t}] as @e[type=minecraft:marker,tag=elec.new] run tag @s add {tg}")
 
+# the frame goes before the setup: if a tick is cut short (command limit), the frame is not placed again tick
+# after tick (that would add one device per tick)
 fn("place/run",
+   "tag @a[tag=elec.placer] remove elec.placer",
    "scoreboard players add #uidmax elec 1",
    "scoreboard players operation #uid elec = #uidmax elec",
    "execute store result score #face elec run data get entity @s Facing",
-   "tag @p[distance=..10] add elec.placer",
+   # #quiet 1: placed by a datapack (a building being built): no placer, so no diagram, no message
+   "execute unless score #quiet elec matches 1 run tag @p[distance=..10] add elec.placer",
    'execute align xyz positioned ~0.5 ~0.5 ~0.5 run summon minecraft:marker ~ ~ ~ {Tags:["elec.comp","elec.new"],data:{net:1,ch:0,c1:1}}',
    place_tags,
+   "kill @s",
    "execute as @e[type=minecraft:marker,tag=elec.new] at @s run function elec:place/setup",
-   "tag @a[tag=elec.placer] remove elec.placer",
-   "kill @s")
+   "tag @a[tag=elec.placer] remove elec.placer")
 
 fn("place/setup",
    "scoreboard players operation @s elec.uid = #uid elec",
@@ -455,8 +459,10 @@ for t in ORDER:
     d = TYPES[t]
     lines = []
     if t not in ("mee", "mse"):
+        k = BODY_SCALE.get(t, 1)        # life-size models: stored k times smaller, shown k times larger, floor kept
+        body_tf = f",transformation:{tf((0, (k - 1) / 2, 0), (k, k, k))}" if k != 1 else ""
         lines.append(f'summon minecraft:item_display ~ ~ ~ {{Tags:{taglist("elec.body")},item:{{id:"minecraft:item_frame",count:1,'
-                     f'components:{{"minecraft:item_model":"elec:{t}"}}}},item_display:"none"}}')
+                     f'components:{{"minecraft:item_model":"elec:{t}"}}}},item_display:"none"{body_tf}}}')
     for p in PARTS.get(t, []):
         part = dict(p)
         if t == "pc" and p["tag"] == "elec.scr":
@@ -1028,6 +1034,10 @@ exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "indus.py"), 
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "hta.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "td.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sch.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "htb.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "secours.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "gros.py"), encoding="utf-8").read())
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "reg.py"), encoding="utf-8").read())
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lang.py"), encoding="utf-8").read())
 
 # =====================================================================  PACK FILES

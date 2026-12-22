@@ -587,6 +587,7 @@ def htick(loads=None):
     for s_ in ents("elec.source"):
         if S(s_, "st") == 1:
             vm.run_function("elec:grid/src_pub", s_, s_.nbt["data"])
+    vm.run_function("elec:htb/tick", None)
     vm.run_function("elec:hta/tick", None)
     for t_ in ents("elec.transfo"):
         vm.run_function("elec:grid/tr_pub", t_)
@@ -828,4 +829,241 @@ g = board(net=1, tr=3, cal=250, icu=36000, ddr=0, tgbt=True, pos=(4, 64, 0))
 nb = mk(["elec.cof", "elec.coffret", "elec.new"], {"net": 2}, (8, 64, 0), net=2)
 vm.run_function("elec:place/link_tr", nb)
 check(S(nb, "up") == 1 and S(nb, "tr") == 3 and nb.nbt["data"]["tr"] == 3, "the new board is fed by TGBT n°1 (and inherits TR3)")
+# ---------------------------------------------------------------- 1.7: primary substation, HV side
+print("Primary substation, HV side: disconnector -> breaker -> HV/MV transformer -> MV feeder")
+hreset()
+for k in [k for k in vm.scores if isinstance(k[0], str) and _re.fullmatch(r"(ph|pt)\d+", k[0])]:
+    del vm.scores[k]
+vm.skip |= {"elec:htb/vis", "elec:acr/alarm"}
+ps1 = source(1)
+tr1 = transfo(kva=400)
+b1 = board(cal=63)
+
+
+def hv(kind, **sc):
+    tags = ["elec.htb", f"elec.{kind}"] + (["elec.vhtb"] if kind in ("sht", "dht", "tht") else ["elec.vhta"] if kind in ("jdb", "bcd") else [])
+    d = dict(dict(mo=1, csg=2050, vil=28, last=-1), **sc)
+    st = d.pop("st", 1)
+    e = mk(tags, {"net": 1}, (40, 64, 0), net=1, **d)
+    vm.ss("@s", "elec.st", st, e)
+    vm.run_function("elec:htb/def_tap", e, e.nbt["data"])
+    return e
+
+
+def hslow(n=1):
+    for _ in range(n):
+        htick()
+        vm.run_function("elec:htb/slow", None)
+
+
+def P(o, s=1):
+    return vm.gs(f"ph{s}", f"elec.{o}", None)
+
+
+htick()
+check(G("s1") == 1 and G("t1") == 1 and P("has") is None, "no HV/MV transformer: the substation is an ideal source, as before")
+sht, dht, tht = hv("sht"), hv("dht"), hv("tht")
+rch, jdb, bcd = hv("rch"), hv("jdb"), hv("bcd", st=0)
+htick()
+check(G("s1") == 1 and P("has") == 1 and P("cut") == 0 and P("dc") == 1 and P("tap") == 9, "HV chain closed: feeder live, breaker closed, tap 9")
+vm.ss("@s", "elec.st", 0, dht)
+htick()
+check(G("s1") == 0 and G("t1") == 0 and P("cut") == 1, "HV breaker open: the MV feeder and its transformers are dead")
+vm.ss("@s", "elec.st", 1, dht)
+htick()
+vm.run_function("elec:use/sht", sht, sht.nbt["data"])
+check(S(sht, "st") == 1, "interlock: the disconnector cannot be opened while the HV breaker is closed")
+vm.ss("@s", "elec.st", 0, dht)
+htick()
+vm.run_function("elec:use/sht", sht, sht.nbt["data"])
+vm.ss("@s", "elec.st", 1, dht)
+htick()
+check(S(sht, "st") == 0 and P("so") == 1 and G("s1") == 0, "breaker open: the disconnector opens, the substation stays dead with the breaker closed again")
+vm.ss("@s", "elec.st", 0, dht); htick()
+vm.run_function("elec:use/sht", sht, sht.nbt["data"])
+vm.ss("@s", "elec.st", 1, dht)
+vm.daytime = 1000                    # 7 h: town at 72 % of its 28 MW peak
+hslow()
+check(G("s1") == 1 and P("pp") == 2016 and P("qq") == 1249 and P("sa") == 2371 and P("cos") == 85 and P("chg") == 65,
+      f"load flow at 7 h: P 20.16 MW, Q 12.49 Mvar, S 23.7 MVA, cos phi 0.85, load 65 % (got {P('pp')} {P('qq')} {P('sa')} {P('cos')} {P('chg')})")
+check(P("uh") == 996 and P("u") == 1960 and P("ih") == 217 and P("ia") == 684,
+      f"HV 99.6 %, MV 19.60 kV before regulation, I 217 A at 63 kV, 684 A at 20 kV (got {P('uh')} {P('u')} {P('ih')} {P('ia')})")
+hslow(9)
+check(P("tap") == 10 and S(bcd, "st") == 1, f"AUTO: tap + after 5 s out of the band, first capacitor step in (tap {P('tap')}, steps {S(bcd, 'st')})")
+hslow(40)
+check(P("tap") == 11 and 2030 <= P("u") <= 2070 and S(bcd, "st") == 1 and P("qc") == 1,
+      f"regulated: U within ±1 % of 20.5 kV, 1 step (Q 9.49 Mvar, tan phi < 0.4) (tap {P('tap')}, U {P('u')}, steps {S(bcd, 'st')})")
+vm.ss("#val", "elec", 522, None); vm.run_function("elec:htb/cfg", rch)
+vm.ss("@s", "elec.st", 0, bcd); vm.ss("@s", "elec.mo", 0, bcd)
+hslow()
+u_before = P("u")
+vm.run_function("elec:use/rch", rch, rch.nbt["data"])
+hslow()
+check(S(rch, "mo") == 0 and P("rmo") == 2 and P("tap") == 12 and P("u") > u_before, f"MANU: a tap by hand raises U ({u_before} -> {P('u')})")
+print("MV metering cell: voltage of the substation")
+im1 = cell("im", 1, lnk=1, tc=1, st=1, pos=(30, 64, 0))
+cm1 = cell("cm", 1, st=1, pos=(31, 64, 0))
+hslow()
+vm.run_function("elec:hta/cm_calc", cm1, cm1.nbt["data"])
+v = vm.storage["elec:scr"]["v"]
+check(G("hb1") == 1 and v["ua"] * 10 + v["ub"] == P("u") // 10, f"CM shows the regulated voltage of PS1 ({v['ua']},{v['ub']} kV, ph1 {P('u')})")
+print("Overload of the HV/MV transformer: 40 MW town at 19 h")
+vm.daytime = 13000
+vm.ss("@s", "elec.vil", 40, tht)
+vm.ss("@s", "elec.st", 3, bcd)
+hslow(25)
+check(S(dht, "st") == 1 and 101 <= P("chg") <= 120, f"3 capacitor steps: 119 %, alarm but no trip (load {P('chg')} %)")
+vm.ss("@s", "elec.st", 0, bcd)
+hslow(19)
+check(S(dht, "st") == 1 and P("chg") > 120, f"130 % for 9.5 s: not yet ({P('chg')} %)")
+hslow(2)
+check(S(dht, "st") == 2 and G("s1") == 0 and any("surcharge" in l or "overload" in l for l in log()),
+      "130 % for 10 s: the HV breaker trips, the substation is dead, logged at the remote control desk")
+vm.ss("@s", "elec.st", 2, bcd)
+hslow()
+check(S(bcd, "st") == 0 and P("u") == 0, "loss of voltage: the capacitor steps trip")
+vm.run_function("elec:htb/forget", tht, tht.nbt["data"])
+vm.ents.remove(tht)
+htick()
+check(P("has") is None and G("s1") == 1, "HV/MV transformer removed: back to the ideal source")
+# ---------------------------------------------------------------- 1.7: hospital backup power
+print("Hospital backup power: transformer -> transfer switch <- generating set, UPS on the board")
+hreset()
+for k in [k for k in vm.scores if isinstance(k[0], str) and _re.fullmatch(r"(ph|pt|a|g)\d+", k[0])]:
+    del vm.scores[k]
+vm.skip |= {"elec:sec/vis", "elec:sec/ge_vis", "elec:sec/ais_vis", "elec:sec/ups_vis", "elec:sec/ge_fx", "elec:sec/ge_puff"}
+ps1 = source(1)
+tr1 = transfo(kva=400)
+b1 = board(cal=630, tgbt=True, icu=50000)
+
+
+def sdev(kind, **sc):
+    d = dict(mo=1, last=-1, tst=0, hrs=0, sig=0, pct=0, tmr=0)
+    d.update({"ge": dict(st=0, kva=250, fuel=1000000), "ais": dict(st=1), "asi": dict(st=1, kva=20, bat=1200000)}[kind])
+    d.update(sc)
+    st = d.pop("st")
+    e = mk(["elec.sec", f"elec.{kind}"], {"net": 1}, (20, 64, 0), net=1, **d)
+    vm.ss("@s", "elec.st", st, e)
+    return e
+
+
+def stick(loads=None):
+    t = (vm.gs("#tick", "elec", None) or 0) + 1
+    vm.ss("#tick", "elec", t, None)
+    for m in (4, 10, 40):
+        vm.ss(f"#m{m}", "elec", t % m, None)
+    for s_ in ents("elec.source"):
+        vm.run_function("elec:hta/src_tick", s_, s_.nbt["data"])
+    vm.run_function("elec:hta/rec", None)
+    vm.run_function("elec:bus/reset", None)
+    for s_ in ents("elec.source"):
+        if S(s_, "st") == 1:
+            vm.run_function("elec:grid/src_pub", s_, s_.nbt["data"])
+    vm.run_function("elec:htb/tick", None)
+    vm.run_function("elec:hta/tick", None)
+    for t_ in ents("elec.transfo"):
+        vm.run_function("elec:grid/tr_pub", t_)
+    vm.run_function("elec:sec/tick", None)
+    vm.run_function("elec:grid/pub_all", None)
+    for N, w in (loads or {}).items():
+        if vm.gs(f"n{N}", "elec.pw", None) == 1:
+            vm.ss(f"n{N}", "elec.load", w, None)
+            for k in (1, 2, 3):
+                vm.ss(f"n{N}", f"elec.l{k}", w // 3, None)
+    vm.run_function("elec:grid/prot_all", None)
+    for t_ in ents("elec.transfo"):
+        vm.run_function("elec:grid/tr_prot", t_)
+    vm.run_function("elec:sec/after", None)
+
+
+def until(cond, n_max, loads):
+    for n in range(1, n_max + 1):
+        stick(loads)
+        if cond():
+            return n
+    return None
+
+
+L12 = {1: 12000}
+gen, ats, ups = sdev("ge"), sdev("ais"), sdev("asi")
+stick(L12)
+check(G("t1") == 1 and G("n1") == 1 and S(ats, "st") == 1 and S(gen, "st") == 0 and S(ups, "sig") == 1,
+      "Normal: board 1 fed by TR1, transfer switch on I, set stopped, UPS on mains")
+vm.ss("@s", "elec.st", 0, ps1)
+stick(L12)
+check(G("n1") == 1 and S(ups, "sig") == 2 and S(ats, "sig") == 1 and S(ats, "st") == 1,
+      "power cut: the UPS holds board 1 on its battery at once, the transfer switch confirms the loss")
+n1 = until(lambda: G("a1", "elec.req") == 1, 40, L12)
+check(n1 is not None and 18 <= n1 <= 21 and until(lambda: S(gen, "st") == 2, 2, L12) is not None,
+      f"loss confirmed after 1 s ({n1} ticks): the set is asked to start and cranks")
+n2 = until(lambda: S(gen, "st") == 1, 200, L12)
+check(n2 is not None and 135 <= n2 <= 142 and S(ats, "st") == 0, f"set ready after 7 s ({n2} ticks): the switch opens I (0, dead time)")
+n3 = until(lambda: S(ats, "st") == 2, 20, L12)
+check(n3 is not None and 8 <= n3 <= 11 and G("t1") == 1 and G("n1") == 1 and G("g1") == 1,
+      f"0.5 s later ({n3} ticks): position II, the boards of TR1 are fed by the set")
+stick(L12)
+check(S(ups, "sig") == 1 and S(gen, "pct") == 4 and S(tr1, "pct") == 0,
+      f"UPS back on mains (from the set), set loaded at 4 % (12 kVA / 250 kVA, got {S(gen, 'pct')}), TR1 unloaded")
+bat = S(ups, "bat")
+check(1180000 <= bat < 1200000, f"the UPS bridged the 8.5 s gap: battery {bat * 100 // 1200000} %")
+vm.ss("@s", "elec.st", 1, ps1)
+n4 = until(lambda: S(ats, "st") == 0, 260, L12)
+check(n4 is not None and 198 <= n4 <= 202 and S(ups, "sig") == 2 and G("n1") == 1,
+      f"Normal back: retransfer after 10 s ({n4} ticks), the UPS holds the board during the dead time")
+n5 = until(lambda: S(ats, "st") == 1, 20, L12)
+stick(L12)
+check(n5 is not None and G("a1", "elec.req") == 0 and S(gen, "st") == 3, f"back on I ({n5} ticks), the request drops: the set cools down")
+n6 = until(lambda: S(gen, "st") == 0, 700, L12)
+check(n6 is not None and 595 <= n6 <= 602 and S(gen, "fuel") < 1000000 and S(gen, "hrs") > 0,
+      f"the set stops after 30 s of cooling down ({n6} ticks), fuel {S(gen, 'fuel') // 10000} %, {S(gen, 'hrs')} ticks run")
+print("Test of the transfer switch, overload of the generating set")
+vm.ss("@s", "elec.tst", 1, ats)
+n7 = until(lambda: S(ats, "st") == 2, 220, {1: 300000})
+check(n7 is not None and G("t1") == 1 and G("s1") == 1, f"test: Normal still there, the boards go on the set anyway ({n7} ticks)")
+check(S(ats, "sn") == 1, "test: the Normal lamp and label still show the Normal as live")
+n8 = until(lambda: S(gen, "st") == 4, 150, {1: 300000})
+stick({1: 300000})
+check(n8 is not None and 95 <= n8 <= 102 and S(gen, "cause") == 1 and G("t1") == 0,
+      f"300 kVA on 250 kVA (120 %): the set trips on overload after 5 s ({n8} ticks), the boards are dead")
+stick({1: 300000})
+check(S(ups, "sig") == 4 and G("n1") == 0, "the 20 kVA UPS cannot hold 300 kVA: it stops on overload")
+vm.ss("@s", "elec.tst", 0, ats)
+n9 = until(lambda: S(ats, "st") == 1, 30, L12)
+check(n9 is not None and G("n1") == 1 and S(ups, "sig") == 1, f"end of the test, set in fault: back on Normal at once ({n9} ticks), UPS restarts")
+vm.run_function("elec:sec/ge_ack", gen)
+check(S(gen, "st") == 0 and S(gen, "cause") == 0, "fault acknowledged")
+print("Generating set out of fuel, UPS end of backup time")
+vm.ss("@s", "elec.fuel", 50, gen)
+vm.run_function("elec:sec/mode", gen, {"m": 0})
+vm.ss("@s", "elec.sig", 1, gen)
+until(lambda: S(gen, "st") == 4, 60, L12)
+check(S(gen, "st") == 4 and S(gen, "cause") == 2, "MANU start with 50 units of fuel: out of fuel during the start")
+vm.run_function("elec:sec/refuel", gen)
+vm.run_function("elec:sec/ge_ack", gen)
+vm.run_function("elec:sec/mode", gen, {"m": 1})
+vm.ss("@s", "elec.lock", 7, gen)
+vm.ss("@s", "elec.bat", 6000, ups)
+vm.ss("@s", "elec.st", 0, ps1)
+n10 = until(lambda: S(ups, "sig") == 3, 300, L12)
+stick(L12)
+check(n10 is not None and 95 <= n10 <= 105 and G("n1") == 0 and S(gen, "st") == 0,
+      f"set locked out: it does not start; the UPS runs flat after {n10} ticks (60 % load) and the board goes dead")
+vm.ss("@s", "elec.lock", 0, gen)
+n11 = until(lambda: S(ats, "st") == 2, 200, L12)
+check(n11 is not None and G("n1") == 1 and S(ups, "sig") == 1, f"padlock removed: the set starts and takes the board ({n11} ticks), UPS recharging")
+vm.ss("@s", "elec.st", 1, ps1)
+print("Transfer switch in MANU")
+vm.run_function("elec:sec/mode", ats, {"m": 0})
+vm.run_function("elec:sec/ais_set", ats, {"p": 0})
+stick(L12)
+check(S(ats, "st") == 0 and G("t1") == 0 and G("a1", "elec.req") == 0, "MANU, sneak + right-click from II: position 0, the request drops")
+vm.run_function("elec:use/ais", ats)
+stick(L12)
+check(S(ats, "st") == 2, "right-click: position II")
+vm.run_function("elec:use/ais", ats)
+check(S(ats, "st") == 2, "right-click on II: stays on II (sneak + right-click to go back)")
+vm.run_function("elec:sec/forget", ats, ats.nbt["data"])
+vm.ents.remove(ats)
+stick(L12)
+check(G("a1", "elec.pos") == 1 and G("t1") == 1, "transfer switch removed: TR1 feeds its boards again")
 print("failures:", fails)

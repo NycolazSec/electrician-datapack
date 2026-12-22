@@ -195,6 +195,10 @@ SEL_KEYS = {"type", "tag", "scores", "distance", "dx", "dy", "dz", "x", "y", "z"
             "name", "nbt", "predicate", "level", "team", "x_rotation", "y_rotation", "advancements"}
 ENTITY_TYPES = set(REG["entity_type"])
 ETYPE_TAGS = {"elec:ignore"}
+for _d, _, _fs in os.walk(ROOT):           # entity type tags defined by the pack being checked
+    _rel = os.path.relpath(_d, ROOT).split(os.sep)
+    if len(_rel) >= 4 and _rel[0] == "data" and _rel[2:4] == ["tags", "entity_type"]:
+        ETYPE_TAGS |= {_rel[1] + ":" + "/".join(_rel[4:] + [f[:-5]]) for f in _fs if f.endswith(".json")}
 
 
 def parse_selector_opts(body):
@@ -371,6 +375,15 @@ def p_resource_or_inline(s, i, arg):
     return p_regex(RL)(s, i, arg)
 
 
+def p_feature(s, i, arg):
+    """place feature <configured feature>"""
+    j = p_regex(RL)(s, i, arg)
+    v = s[i:j]
+    if (":" not in v or v.startswith("minecraft:")) and v.split(":")[-1] not in REG["worldgen/feature"]:
+        raise PErr(f"{v} absent du registre worldgen/feature")
+    return j
+
+
 def p_resource(s, i, arg):
     """resource id; a vanilla id must exist in its registry (e.g. time query <timeline>)"""
     j = p_regex(RL)(s, i, arg)
@@ -395,8 +408,8 @@ PARSERS = {
     "minecraft:resource_location": p_regex(RL), "minecraft:function": p_regex(RL), "minecraft:resource": p_resource,
     "minecraft:resource_or_tag": p_regex(RL), "minecraft:dimension": p_regex(RL), "minecraft:loot_table": p_resource_or_inline,
     "minecraft:loot_predicate": p_resource_or_inline, "minecraft:loot_modifier": p_resource_or_inline,
-    "minecraft:dialog": p_resource_or_inline,
-    "minecraft:particle": p_regex(RL), "minecraft:entity_anchor": p_regex(r"(feet|eyes)"),
+    "minecraft:dialog": p_resource_or_inline, "minecraft:feature": p_feature,
+    "minecraft:particle": p_regex(RL + r"(\{[^ ]*\})?"), "minecraft:entity_anchor": p_regex(r"(feet|eyes)"),
     "minecraft:swizzle": p_regex(r"[xyz]{1,3}"), "minecraft:operation": p_regex(r"(\+=|-=|\*=|/=|%=|=|<|>|><)"),
     "minecraft:item_slot": p_regex(r"[a-z_.0-9*]+"), "minecraft:slot_source": p_regex(r"[a-z_.0-9*]+"),
     "minecraft:gamemode": p_regex(r"(survival|creative|adventure|spectator)"), "minecraft:bool": p_regex(r"(true|false)"),
@@ -606,6 +619,7 @@ for v in ("ot", "ok", "on", "op", "onet", "och"):
 for i in range(8):
     SAMPLE[f"q{i}"] = "( ) %Q0.0"
 BTN = '{label:{text:"I1",color:"white"},width:42,tooltip:"x",action:{type:"minecraft:run_command",command:"trigger elec.ui set 9"}}'
+SAMPLE.setdefault("f", "elec:place/run")      # function name passed to a macro (hopital:interne/el)
 SAMPLE["g"] = "[" + BTN + "," + BTN + "]"
 # industrial: starters, drives, feeders
 SAMPLE.update({"im": "330", "id": "1", "ys": "5", "o": "fbm", "m": "2", "fb": "0", "rv": "3", "dep": "0", "fa": "0", "rp": "10", "hz": "50",
@@ -633,6 +647,15 @@ SAMPLE.update({"T": '{text:"",extra:[{text:"x",font:"elec:ui"},{text:"SCHÉMA",f
                "X": '"Fermer"', "gn": "5",
                "hb": '{type:"minecraft:plain_message",width:350,contents:{text:"",extra:[{text:"x",font:"elec:mono"}]}}'})
 
+# primary substation, HV side (1.7)
+SAMPLE.update({"ps": "1", "chg": "78", "tap": "9", "ih": "302", "mv": "6", "pa": "24", "pb": "1", "qa": "8", "qb": "2", "qs": "−",
+               "za": "62", "zb": "1", "ka": "20", "kb": "5", "c1": "0", "c2": "93", "cp": ""})
+# hospital backup power (1.7)
+SAMPLE.update({"sg": "4", "mo": "AUTO", "cd": "6", "pct": "45", "fu": "87", "amp": "162", "mn": "12", "b": "93", "hu": "1", "hx": "4",
+               "kw": "90", "un": "1"})
+# number registry (1.7): a tellraw line built in storage
+SAMPLE.update({"rl": '[{text:"  Tableaux : ",color:"gray"},{text:"1 ",color:"yellow"}]'})
+
 
 def subst(line, fname):
     def rep(m):
@@ -653,6 +676,7 @@ def main():
     n_lines = 0
     errors = []
     funcs = set()
+    v_called = set()                       # functions called "with storage elec:scr v"
     refs = []
     for dp, _, files in os.walk(os.path.join(ROOT, "data")):
         for f in files:
@@ -661,6 +685,8 @@ def main():
                 ns = rel.split(os.sep)[1]
                 name = ns + ":" + "/".join(rel.split(os.sep)[3:])[:-11]
                 funcs.add(name)
+                v_called.update(re.findall(r"function (elec:[a-z0-9_/]+) with storage elec:scr v(?![.\w])",
+                                           open(os.path.join(dp, f), encoding="utf-8").read()))
     for dp, _, files in os.walk(os.path.join(ROOT, "data")):
         for f in files:
             full = os.path.join(dp, f)
@@ -696,6 +722,12 @@ def main():
                 continue
             fname = "elec:" + "/".join(rel.split(os.sep)[3:])[:-11]
             has_macro = False
+            # macro arguments are bound when the function is called: writing v.K inside the function that reads $(K)
+            # comes too late, the call fails ("missing argument") and the whole function is skipped without a word
+            body = open(full, encoding="utf-8").read() if fname in v_called else ""
+            used = set(re.findall(r"\$\(([a-z_]+)\)", "\n".join(l for l in body.split("\n") if l.startswith("$"))))
+            for k in sorted(used & set(re.findall(r"data modify storage elec:scr v\.([a-z_]+) set", body))):
+                errors.append(f"{fname}: $({k}) lu par la macro mais v.{k} écrit dans la même fonction (trop tard)")
             for ln, line in enumerate(open(full, encoding="utf-8").read().split("\n"), 1):
                 if not line.strip() or line.startswith("#"):
                     continue
@@ -718,8 +750,8 @@ def main():
                     errors.append(f"{fname}:{ln}: INVALIDE: {line[:160]}\n      -> {LAST_ERR[-3:]}")
                     continue
                 for m in re.finditer(r"(?:^| )function (elec:[a-z0-9_/]+)", line):
-                    if m.group(1) not in funcs:
-                        errors.append(f"{fname}:{ln}: fonction inexistante {m.group(1)}")
+                    if m.group(1) not in funcs and os.path.isdir(os.path.join(ROOT, "data", "elec")):
+                        errors.append(f"{fname}:{ln}: fonction inexistante {m.group(1)}")   # another pack: elec is a dependency
                 for m in re.finditer(r"loot (?:give @s|spawn ~ ~ ~) loot (elec:[a-z0-9_/]+)", line):
                     p = os.path.join(ROOT, "data/elec/loot_table", m.group(1).split(":")[1] + ".json")
                     if not os.path.exists(p):

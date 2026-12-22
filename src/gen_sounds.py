@@ -624,10 +624,81 @@ def s_acr_bip(rng):
     return Buf(0.35).add(beep(1320, 0.07, 0.1), 0, 0.6).add(beep(1760, 0.1, 0.1), 0.09, 0.6).x
 
 
+# ------------------------------------------------------------------ hospital backup power (1.7)
+# Diesel generating set: 6 cylinders, 4 strokes, 1500 rpm -> 12.5 cycles/s, 75 firing pulses/s (harmonics of 12.5 Hz,
+# strongest at multiples of 75 Hz), combustion and injector clatter gated by the firing, radiator fan air.
+ENGINE_H = ((1, 0.15), (2, 0.1), (3, 0.12), (4, 0.08), (6, 0.5), (12, 0.3), (18, 0.18), (24, 0.1), (30, 0.06))
+
+
+def engine(rng, d, rpm, noise=None):
+    """engine at a speed profile rpm (array); noise(lo, hi) gives the noise sources (periodic for the loop)"""
+    noise = noise or (lambda lo, hi: filt(rng.standard_normal(n_(d)), lo, hi) / 0.3)
+    f0 = rpm / 120.0
+    ph = 2 * np.pi * np.cumsum(f0) / SR
+    x = sum(a * np.sin(k * ph + rng.uniform(0, 2 * np.pi)) for k, a in ENGINE_H)
+    x = x + 0.6 * noise(300, 3000) * (0.5 + 0.5 * np.cos(6 * ph)) ** 6
+    x = x + 0.25 * noise(2500, 8000) * (0.5 + 0.5 * np.cos(6 * ph + 1.0)) ** 16
+    return x + 0.25 * np.clip(rpm / 1500, 0, 1.1) * noise(150, 1500)
+
+
+def s_ge_marche(rng):
+    d = PERIOD + XF
+    x = engine(rng, d, np.full(n_(d), 1500.0), lambda lo, hi: pnoise(rng, lo, hi))
+    return loop(x + 0.02 * np.sin(2 * np.pi * 3200 * tt(d)))                   # turbocharger
+
+
+def s_ge_demarrage(rng):
+    """starter motor cranking (compressions), the engine fires and runs up to 1500 rpm"""
+    d = 2.7
+    t = tt(d)
+    crank = t < 0.85
+    st = buzz(d, 460, 2.0) * 0.25 + filt(rng.standard_normal(n_(d)), 1500, 6000) * 0.08
+    st *= crank * (0.6 + 0.4 * (0.5 + 0.5 * np.cos(2 * np.pi * 4.5 * t)) ** 2) * np.minimum(1, t / 0.03)
+    rpm = np.where(t < 0.8, 160 + 40 * np.sin(2 * np.pi * 4.5 * t), 1520 - 1360 * np.exp(-np.maximum(t - 0.8, 0) / 0.35))
+    eng = engine(rng, d, rpm) * np.clip((t - 0.7) / 0.15, 0.15, 1) * np.clip(rpm / 1500, 0.2, 1)
+    b = Buf(d).add(st + eng).add(click(rng, 800, 5000, 0.004), 0.0, 0.6)
+    for k, tk in enumerate((0.8, 0.86, 0.93)):                                   # first firings: puffs
+        b.add(thump(90, 50, 0.05), tk, 0.6 - 0.15 * k)
+    x = b.x
+    x[-n_(0.35):] *= np.linspace(1, 0, n_(0.35))
+    return x
+
+
+def s_ge_arret(rng):
+    """fuel shut-off solenoid, the engine runs down"""
+    d = 3.0
+    t = tt(d)
+    rpm = 1500 * np.exp(-t / 0.7)
+    x = engine(rng, d, rpm) * np.clip(rpm / 1500, 0, 1) ** 0.6
+    x = Buf(d).add(x).add(click(rng, 1500, 7000, 0.003), 0, 0.5).add(thump(70, 40, 0.15), 2.1, 0.3).x
+    x[-n_(0.4):] *= np.linspace(1, 0, n_(0.4))
+    return x
+
+
+def s_ais_bascule(rng):
+    """motorised changeover switch: geared motor charging the spring, release, main contacts closing"""
+    b = Buf(1.1)
+    t = tt(0.42)
+    whine = np.sin(2 * np.pi * np.cumsum(220 + 160 * t / 0.42) / SR) * 0.3 + filt(rng.standard_normal(len(t)), 600, 4000) * 0.1
+    b.add(whine * np.hanning(len(t)) ** 0.3, 0, 0.8)
+    for i in range(6):                                                           # ratchet of the gear train
+        b.add(click(rng, 2000, 8000, 0.0015), 0.04 + 0.06 * i, 0.12)
+    b.add(thump(110, 50, 0.1), 0.45, 1.3).add(click(rng, 500, 7000, 0.005), 0.45, 1.0)
+    b.add(modes(rng, [210, 520, 930, 1480, 2240], [0.3, 0.22, 0.16, 0.1, 0.07], [0.5, 0.4, 0.3, 0.18, 0.1]), 0.45, 0.55)
+    b.add(click(rng, 1200, 6000, 0.003), 0.53, 0.35)
+    return b.x
+
+
+def s_asi_bip(rng):
+    """UPS on battery: one beep of its buzzer"""
+    return Buf(0.32).add(beep(2050, 0.24, 0.2), 0.02, 0.8).x
+
+
 # ------------------------------------------------------------------ output
 PEAK_DB = {"moteur_marche": -9, "convoyeur": -10, "moteur_bloque": -7, "variateur": -14, "progressif": -11, "moteur_grille": -3, "transfo": -9, "poste": -8, "moteur_demarrage": -5,
            "moteur_arret": -7, "mise_sous_tension": -4, "relais": -6, "clavier": -8, "vat_absence": -6,
-           "transfert": -6, "cpi_alarme": -3, "vat_ht": -3, "vat_presence": -3, "choc": -4, "acr_alarme": -4, "acr_bip": -8, "omt": -2}
+           "transfert": -6, "cpi_alarme": -3, "vat_ht": -3, "vat_presence": -3, "choc": -4, "acr_alarme": -4, "acr_bip": -8, "omt": -2,
+           "ge_marche": -6, "ge_demarrage": -3, "ge_arret": -5, "ais_bascule": -2, "asi_bip": -9}
 
 
 def finish(name, x):
@@ -635,7 +706,7 @@ def finish(name, x):
     k = n_(0.004)
     x[-k:] *= np.linspace(1, 0, k)
     base = name.rsplit("_", 1)[0] if name[-1].isdigit() else name
-    if base not in ("moteur_marche", "convoyeur", "transfo", "poste", "moteur_bloque", "variateur", "progressif"):
+    if base not in ("moteur_marche", "convoyeur", "transfo", "poste", "moteur_bloque", "variateur", "progressif", "ge_marche"):
         x[:n_(0.0005)] *= np.linspace(0, 1, n_(0.0005))
     peak = 10 ** (PEAK_DB.get(base, -1) / 20)
     return (x / np.max(np.abs(x)) * peak).astype(np.float32)
@@ -644,7 +715,9 @@ def finish(name, x):
 def main():
     os.makedirs(OUT, exist_ok=True)
     total = 0
-    for name in FILES:
+    names = sys.argv[1:] or FILES                                                # or only the ones given
+    assert set(names) <= set(FILES), set(names) - set(FILES)
+    for name in names:
         base = name.rsplit("_", 1)[0] if name[-1].isdigit() else name             # variants: name_1, name_2...
         rng = np.random.default_rng(zlib_seed(name))
         x = finish(name, globals()["s_" + base](rng))
@@ -653,7 +726,7 @@ def main():
         fix_serial(path, zlib_seed(name))
         total += os.path.getsize(path)
         print(f"{name:20s} {len(x) / SR:5.2f} s  {os.path.getsize(path) // 1024:3d} KiB")
-    print(f"{len(FILES)} files, {total // 1024} KiB")
+    print(f"{len(names)} files, {total // 1024} KiB")
 
 
 def zlib_seed(s):
