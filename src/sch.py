@@ -577,7 +577,8 @@ SHORT = {"api": "Automate", "pc": "Poste de programmation", "bpv": "BP vert", "b
          "jdb": "Jeu de barres 20 kV", "bcd": "Condensateurs 3 × 3 Mvar", "ge": "Groupe électrogène",
          "ais": "Inverseur de sources", "asi": "Onduleur (ASI)", "gfroid": "Groupe froid 100 kVA", "cta": "CTA 25 kVA",
          "irm": "IRM 80 kVA", "scanner": "Scanner 60 kVA", "sterilo": "Stérilisateur 45 kVA", "four": "Four mixte 40 kVA",
-         "baie": "Baie informatique 8 kVA", "ascenseur": "Ascenseur 18 kVA"}
+         "baie": "Baie informatique 8 kVA", "ascenseur": "Ascenseur 18 kVA",
+         "baie_sto": "Baie de stockage 5 kVA", "baie_res": "Baie réseau 3 kVA"}
 assert set(SHORT) | {"coffret", "tgbt", "armoire", "transfo"} == set(TYPES), set(TYPES) ^ set(SHORT)
 def ICONS_OF(t):
     """icon (2 cells), icon of the card (4 cells), tint of a type of device"""
@@ -1634,7 +1635,7 @@ CAT_GROUPS = [
     (("POSTE SOURCE 63 / 20 kV", "PRIMARY SUBSTATION 63 / 20 kV"), ["source", "sht", "dht", "tht", "rch", "jdb", "bcd"]),
     (("RÉSEAU HTA", "MV NETWORK"), ["transfo", "im", "qm", "dm", "cm", "cpi", "acr"]),
     (("SECOURS HÔPITAL", "HOSPITAL BACKUP POWER"), ["ge", "ais", "asi"]),
-    (("ÉQUIPEMENTS HÔPITAL", "HOSPITAL EQUIPMENT"), ["gfroid", "cta", "irm", "scanner", "sterilo", "four", "baie", "ascenseur"]),
+    (("ÉQUIPEMENTS HÔPITAL", "HOSPITAL EQUIPMENT"), ["gfroid", "cta", "irm", "scanner", "sterilo", "four", "baie", "baie_sto", "baie_res", "ascenseur"]),
     (("OUTILS", "TOOLS"), list(TOOLS) + ["notice"]),
 ]
 assert sorted(t for _, g in CAT_GROUPS for t in g) == sorted(ALL_ITEMS), set(ALL_ITEMS) ^ {t for _, g in CAT_GROUPS for t in g}
@@ -1662,11 +1663,12 @@ CATN = {"api": ("Automate (API)", "PLC"), "pc": ("PC AutoLadder", "AutoLadder PC
         "jdb": ("Jeu de barres 20 kV", "20 kV busbar"), "bcd": ("Condensateurs 3 × 3 Mvar", "Capacitor bank 3 × 3 Mvar"),
         "ge": ("Groupe électrogène 400 V", "Diesel generating set 400 V"),
         "ais": ("Inverseur de sources auto", "Automatic transfer switch"),
-        "asi": ("Onduleur ASI 10 à 40 kVA", "UPS 10 to 40 kVA"),
+        "asi": ("Onduleur ASI 10 à 200 kVA", "UPS 10 to 200 kVA"),
         "gfroid": ("Groupe froid 100 kVA", "Chiller 100 kVA"), "cta": ("Traitement d'air 25 kVA", "Air handling unit 25 kVA"),
         "irm": ("IRM 1,5 T 80 kVA", "MRI 1.5 T 80 kVA"), "scanner": ("Scanner 60 kVA", "CT scanner 60 kVA"),
         "sterilo": ("Stérilisateur 45 kVA", "Steriliser 45 kVA"), "four": ("Four mixte 40 kVA", "Combi oven 40 kVA"),
-        "baie": ("Baie serveurs 8 kVA", "Server rack 8 kVA"), "ascenseur": ("Ascenseur 18 kVA", "Lift machine 18 kVA")}
+        "baie": ("Baie serveurs 8 kVA", "Server rack 8 kVA"), "ascenseur": ("Ascenseur 18 kVA", "Lift machine 18 kVA"),
+        "baie_sto": ("Baie stockage 5 kVA", "Storage rack 5 kVA"), "baie_res": ("Baie réseau 3 kVA", "Network rack 3 kVA")}
 CATW = NC // 2                                   # 33 cells a column: space, icon, space, name 28, space
 assert all(len(a) <= CATW - 5 and len(b) <= CATW - 5 for a, b in CATN.values())
 

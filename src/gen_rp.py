@@ -983,24 +983,7 @@ for v in range(3, 14, 3):
 d.rectangle([0, 0, 1, 15], fill=(120, 124, 128))
 d.rectangle([30, 0, 31, 15], fill=(120, 124, 128))
 save(noise(img, 2, 216), "four_bas")
-img, d = new(16, 48, (24, 24, 27, 255))                          # server rack, front door: servers behind the mesh
-for v in range(3, 44, 3):
-    d.rectangle([2, v, 13, v + 1], fill=(56, 58, 64))
-    d.point([3, v], fill=(60, 220, 90) if (v // 3) % 3 else (80, 160, 255))
-    d.point([5, v], fill=(60, 220, 90))
-for v in range(0, 48, 2):
-    for u in range(1 + (v // 2) % 2, 15, 2):
-        d.point([u, v], fill=(14, 14, 16))
-d.rectangle([0, 0, 15, 47], outline=(40, 40, 44))
-save(img, "baie_face")
-img, d = new(16, 48, (24, 24, 27, 255))                          # rear door: perforated, cable bundles
-for v in range(0, 48, 2):
-    for u in range((v // 2) % 2, 16, 2):
-        d.point([u, v], fill=(40, 42, 46))
-d.rectangle([5, 4, 7, 43], fill=(40, 90, 160))
-d.rectangle([9, 4, 10, 43], fill=(230, 200, 40))
-d.rectangle([0, 0, 15, 47], outline=(40, 40, 44))
-save(img, "baie_dos")
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "rack_rp.py"), encoding="utf-8").read())   # server racks (1.8)
 flat("asc_moteur", (70, 96, 104), 4)
 img, d = new(32, 32, (100, 104, 110, 255))                       # traction sheave: grooves, hub
 d.ellipse([1, 1, 30, 30], fill=(120, 124, 130), outline=(60, 62, 66))

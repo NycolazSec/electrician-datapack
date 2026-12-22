@@ -31,7 +31,7 @@ TSELS = TSEL.replace("distance=..2]", f"distance={SR_}]")
 BSELS = BSEL.replace("distance=..2]", f"distance={SR_}]")
 assert TSELS != TSEL and BSELS != BSEL
 GE_KVA = (100, 250, 500)
-ASI_KVA = (10, 20, 40)
+ASI_KVA = (10, 20, 40, 80, 120, 200)
 GE_FUEL = 1000000               # consumption per tick: 4 + 0.38 x load % (42 at full load)
 BAT_MAX = 1200000               # drain per tick: load % (3 at least): 12000 ticks = 10 min at full load
 T_CONF, T_DEAD, T_RET = 20, 10, 200

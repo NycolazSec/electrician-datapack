@@ -620,6 +620,7 @@ for i in range(8):
     SAMPLE[f"q{i}"] = "( ) %Q0.0"
 BTN = '{label:{text:"I1",color:"white"},width:42,tooltip:"x",action:{type:"minecraft:run_command",command:"trigger elec.ui set 9"}}'
 SAMPLE.setdefault("f", "elec:place/run")      # function name passed to a macro (hopital:interne/el)
+SAMPLE.update({"kv": "6", "kd": "9", "cd": "12"})   # server racks (1.8): kVA, tenths, countdown
 SAMPLE["g"] = "[" + BTN + "," + BTN + "]"
 # industrial: starters, drives, feeders
 SAMPLE.update({"im": "330", "id": "1", "ys": "5", "o": "fbm", "m": "2", "fb": "0", "rv": "3", "dep": "0", "fa": "0", "rp": "10", "hz": "50",
